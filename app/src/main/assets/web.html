@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aura Explorer</title>
+<style>
+:root{--bg:#0b0a0e;--card:#15131a;--line:#2a2631;--text:#f2f0f4;--sub:#968f9f;--red:#ff1744}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--text);font:14px system-ui,Segoe UI,sans-serif;min-height:100vh;display:flex;flex-direction:column}
+header{display:flex;gap:12px;align-items:center;padding:16px 24px;border-bottom:1px solid var(--line)}
+h1{font-size:16px;letter-spacing:.2em;text-shadow:0 0 14px var(--red);margin-right:auto}
+button,input{font:inherit;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 14px}
+button{cursor:pointer}button:hover{border-color:var(--red);box-shadow:0 0 12px #ff174455}
+main{flex:1;padding:16px 24px}
+#path{color:var(--sub);margin-bottom:12px;word-break:break-all}
+table{width:100%;border-collapse:collapse;background:var(--card);border-radius:12px;overflow:hidden}
+td{padding:11px 14px;border-bottom:1px solid var(--line)}
+tr.row{cursor:pointer}tr.row:hover{background:#ff17441f}
+td.s{color:var(--sub);text-align:right;white-space:nowrap}
+.d{color:var(--red);font-weight:600}
+#login{margin:18vh auto;text-align:center;display:flex;flex-direction:column;gap:14px}
+#login input{font-size:28px;text-align:center;letter-spacing:.3em;width:260px}
+body.drag main{outline:2px dashed var(--red);outline-offset:-8px}
+#status{color:var(--red);min-height:20px;margin-bottom:8px}
+footer{text-align:center;color:var(--sub);font-size:11px;letter-spacing:.15em;padding:12px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <h1>AURA EXPLORER</h1>
+  <span id="tools" hidden>
+    <button id="up">Up</button>
+    <button id="folder">New folder</button>
+    <button id="send">Send files</button>
+  </span>
+</header>
+<main>
+  <form id="login">
+    <div>Type the PIN shown on your phone</div>
+    <input id="pin" inputmode="numeric" maxlength="6" autocomplete="off" autofocus>
+    <button>Connect</button>
+    <div id="error" style="color:var(--red)"></div>
+  </form>
+  <section id="files" hidden>
+    <div id="path"></div>
+    <div id="status"></div>
+    <table><tbody id="list"></tbody></table>
+  </section>
+  <input id="picker" type="file" multiple hidden>
+</main>
+<footer>Atlas Company · v1.0.0</footer>
+<script>
+const $ = id => document.getElementById(id);
+let path = '';
+const api = (url, opts = {}) => fetch(url, {...opts, headers: {'X-Aura': '1'}});
+const q = o => new URLSearchParams(o).toString().replace(/\+/g, '%20');
+const size = b => { const u = ['B','KB','MB','GB','TB']; let i = 0; while (b >= 1024 && i < 4) { b /= 1024; i++; } return b.toFixed(i ? 1 : 0) + ' ' + u[i]; };
+
+async function load() {
+  const r = await api('/api/list?' + q({path}));
+  const logged = r.ok;
+  $('login').hidden = logged; $('files').hidden = !logged; $('tools').hidden = !logged;
+  if (!logged) return;
+  const items = await r.json();
+  items.sort((a, b) => (b.dir - a.dir) || a.name.localeCompare(b.name));
+  $('path').textContent = 'Phone storage' + (path ? ' / ' + path.split('/').join(' / ') : '');
+  $('list').replaceChildren(...items.map(f => {
+    const tr = document.createElement('tr'); tr.className = 'row';
+    const name = document.createElement('td'); name.textContent = f.name + (f.dir ? ' /' : ''); if (f.dir) name.className = 'd';
+    const info = document.createElement('td'); info.className = 's'; info.textContent = f.dir ? 'Folder' : size(f.size) + '  ·  Download';
+    tr.append(name, info);
+    tr.onclick = () => {
+      const full = path ? path + '/' + f.name : f.name;
+      if (f.dir) { path = full; load(); } else location.href = '/api/download?' + q({path: full});
+    };
+    return tr;
+  }));
+}
+
+async function upload(files) {
+  const dest = path;
+  let failed = 0;
+  for (const [i, f] of [...files].entries()) {
+    $('status').textContent = `Sending ${i + 1} of ${files.length}: ${f.name}`;
+    try {
+      const r = await api('/api/upload?' + q({path: dest, name: f.name}), {method: 'PUT', body: f});
+      if (!r.ok) failed++;
+    } catch { failed++; }
+  }
+  $('status').textContent = failed ? failed + ' file(s) could not be sent' : 'Sent';
+  load();
+}
+
+$('login').onsubmit = async e => {
+  e.preventDefault();
+  const r = await api('/api/login?' + q({pin: $('pin').value}), {method: 'POST'});
+  $('error').textContent = r.ok ? '' : await r.text();
+  if (r.ok) load();
+};
+$('up').onclick = () => { path = path.split('/').slice(0, -1).join('/'); load(); };
+$('folder').onclick = async () => { const name = prompt('Folder name'); if (name) { await api('/api/mkdir?' + q({path, name}), {method: 'POST'}); load(); } };
+$('send').onclick = () => $('picker').click();
+$('picker').onchange = e => { upload(e.target.files); };
+addEventListener('dragover', e => { e.preventDefault(); if (!$('files').hidden) document.body.classList.add('drag'); });
+addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('drag'); });
+addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('drag'); if (!$('files').hidden && e.dataTransfer.files.length) upload(e.dataTransfer.files); });
+load();
+</script>
+</body>
+</html>

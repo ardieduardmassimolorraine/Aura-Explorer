@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="AppDark" parent="android:Theme.Material.NoActionBar" />
+    <style name="AppLight" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <style name="AccentRed"><item name="android:colorAccent">#FF1744</item></style>
+    <style name="AccentPurple"><item name="android:colorAccent">#B14CFF</item></style>
+    <style name="AccentCyan"><item name="android:colorAccent">#00BCD4</item></style>
+    <style name="AccentGreen"><item name="android:colorAccent">#00C853</item></style>
+    <style name="AccentGold"><item name="android:colorAccent">#D4A017</item></style>
+</resources>
