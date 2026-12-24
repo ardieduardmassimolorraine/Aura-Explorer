@@ -28,6 +28,15 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /** ZIP creation (optionally AES encrypted) and extraction of ZIP, RAR, RAR5, 7z, TAR and more. */
 final class Archives {
+    private static boolean ready;
+
+    /** Loads the native 7-Zip engine explicitly; its desktop auto-setup cannot find files on Android. */
+    private static synchronized void load() throws Exception {
+        if (ready) return;
+        System.loadLibrary("7-Zip-JBinding");
+        SevenZip.initLoadedLibraries();
+        ready = true;
+    }
 
     static void zip(List<File> sources, File out, String password, AtomicBoolean cancel, FileOps.Progress p) throws IOException {
         boolean encrypt = password != null && !password.isEmpty();
@@ -52,6 +61,11 @@ final class Archives {
 
     static void extract(File archive, File destDir, String password, AtomicBoolean cancel, FileOps.Progress p) throws IOException {
         if (!destDir.isDirectory() && !destDir.mkdirs()) throw new IOException("Cannot create " + destDir.getName());
+        try {
+            load();
+        } catch (Exception | UnsatisfiedLinkError e) {
+            throw new IOException("The archive engine could not start on this phone: " + e.getMessage(), e);
+        }
         try (Opener opener = new Opener(archive, password == null ? "" : password);
              IInArchive in = SevenZip.openInArchive(null, opener.first(), opener)) {
             Extractor ex = new Extractor(in, archive, destDir, password == null ? "" : password, cancel, p);
