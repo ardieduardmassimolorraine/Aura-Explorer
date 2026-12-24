@@ -2,7 +2,6 @@ package com.atlascompany.aura;
 
 import android.Manifest;
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
@@ -13,86 +12,130 @@ import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.view.DragEvent;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
-import android.webkit.MimeTypeMap;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.CheckBox;
+import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.PopupMenu;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import androidx.core.content.FileProvider;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewpager2.widget.ViewPager2;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 
 public class MainActivity extends Activity implements Panel.Host {
-    private final Panel[] panels = new Panel[2];
+    private static final int[] FILTERS = {0, Ui.IMAGE, Ui.VIDEO, Ui.AUDIO, Ui.DOC, Ui.ARCHIVE};
+    private static final String[] FILTER_NAMES = {"All", "Images", "Videos", "Audio", "Documents", "Archives"};
+
+    final Panel[] panels = new Panel[2];
     private final TextView[] tabs = new TextView[2];
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
     private final List<File> clipboard = new ArrayList<>();
-    private boolean clipboardMove, busy;
-    private int active;
+    private boolean clipboardMove, busy, searchOpen;
+    private int active, filter;
     private String themeKey;
     private FrameLayout container;
     private ViewPager2 pager;
-    private LinearLayout actions, navigation;
+    private LinearLayout actions, navigation, topBar, searchBar, filterRow;
+    private HorizontalScrollView filterScroll;
+    private EditText query;
     private TextView title;
+    private ImageView viewToggle, closeSelection;
+    private Runnable pageFlip;
+    private int flipTarget = -1;
 
     @Override protected void onCreate(Bundle state) {
         Ui.apply(this);
-        themeKey = themeKey();
+        themeKey = Ui.themeKey(this);
         super.onCreate(state);
-        File home = Environment.getExternalStorageDirectory();
-        File a = restore(state, "a", home);
-        File b = restore(state, "b", new File(home, "Download").isDirectory() ? new File(home, "Download") : home);
-        panels[0] = new Panel(this, this, a);
-        panels[1] = new Panel(this, this, b);
+        panels[0] = new Panel(this, this, start(state, "a"));
+        panels[1] = new Panel(this, this, start(state, "b"));
+        if (state != null) active = state.getInt("active");
         // In side-by-side view, touching a list makes that panel the active one.
         for (int i = 0; i < 2; i++) {
             final int index = i;
-            findList(panels[i].view).addOnItemTouchListener(new RecyclerView.SimpleOnItemTouchListener() {
-                @Override public boolean onInterceptTouchEvent(RecyclerView rv, android.view.MotionEvent e) {
-                    if (e.getAction() == android.view.MotionEvent.ACTION_DOWN && wide()) setActive(index);
+            panels[i].list.addOnItemTouchListener(new RecyclerView.SimpleOnItemTouchListener() {
+                @Override public boolean onInterceptTouchEvent(RecyclerView rv, MotionEvent e) {
+                    if (e.getAction() == MotionEvent.ACTION_DOWN && wide()) setActive(index);
                     return false;
                 }
             });
         }
         build();
         if (!hasAccess()) requestAccess();
+        else handle(getIntent());
     }
 
-    private static File restore(Bundle s, String key, File fallback) {
-        if (s == null || s.getString(key) == null) return fallback;
-        File f = new File(s.getString(key));
-        return f.isDirectory() ? f : fallback;
+    /** Both panels begin in internal storage, or where they were left if that option is on. */
+    private File start(Bundle s, String key) {
+        String path = s != null ? s.getString(key) : null;
+        if (path == null && Ui.prefs(this).getInt("start", 0) == 0) path = Ui.prefs(this).getString("last_" + key, null);
+        if (path != null) {
+            File f = new File(path);
+            if (f.isDirectory()) return f;
+        }
+        return Places.home();
     }
 
     @Override protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         out.putString("a", panels[0].dir.getPath());
         out.putString("b", panels[1].dir.getPath());
+        out.putInt("active", active);
     }
 
-    private String themeKey() {
-        return Ui.prefs(this).getInt("mode", 0) + ":" + Ui.prefs(this).getInt("accent", 0);
+    @Override protected void onPause() {
+        super.onPause();
+        Ui.prefs(this).edit().putString("last_a", panels[0].dir.getPath()).putString("last_b", panels[1].dir.getPath()).apply();
     }
 
     @Override protected void onResume() {
         super.onResume();
-        if (!themeKey.equals(themeKey())) { recreate(); return; }
-        if (hasAccess()) for (Panel p : panels) p.refresh();
+        if (!themeKey.equals(Ui.themeKey(this))) { recreate(); return; }
+        if (hasAccess()) {
+            applyView();
+            for (Panel p : panels) if (!p.searching) p.refresh();
+            handle(getIntent()); // a request that arrived before access was granted
+        }
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handle(intent);
+    }
+
+    private void handle(Intent i) {
+        String go = i.getStringExtra("goto"), reveal = i.getStringExtra("reveal"), extract = i.getStringExtra("extract");
+        i.removeExtra("goto");
+        i.removeExtra("reveal");
+        i.removeExtra("extract");
+        if (go == null && reveal == null && extract == null) return;
+        closeSearch();
+        if (go != null) current().open(new File(go));
+        if (reveal != null) current().reveal(new File(reveal));
+        if (extract != null) main.post(() -> extract(new File(extract)));
     }
 
     @Override protected void onDestroy() {
@@ -109,10 +152,10 @@ public class MainActivity extends Activity implements Panel.Host {
     }
 
     private void requestAccess() {
-        new AlertDialog.Builder(this)
-                .setTitle("Allow access to your files")
-                .setMessage("Aura Explorer reads your phone's files directly. Nothing is uploaded anywhere.\n\nTurn on \"Allow access to manage all files\" on the next screen.")
-                .setPositiveButton("Allow", (d, w) -> {
+        new Sheet(this, L.t("Allow access to your files"))
+                .message(L.t("Aura Explorer reads your phone's files directly. Nothing is uploaded anywhere. Turn on \"Allow access to manage all files\" on the next screen."))
+                .button(L.t("Not now"), false, null)
+                .button(L.t("Allow"), true, () -> {
                     if (Build.VERSION.SDK_INT >= 30) {
                         try {
                             startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
@@ -123,8 +166,7 @@ public class MainActivity extends Activity implements Panel.Host {
                     } else {
                         requestPermissions(new String[]{Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE}, 1);
                     }
-                })
-                .setNegativeButton("Not now", null).show();
+                }).show();
     }
 
     @Override public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
@@ -142,27 +184,32 @@ public class MainActivity extends Activity implements Panel.Host {
         LinearLayout root = Ui.column(this);
         root.setBackgroundColor(Ui.bg);
 
-        LinearLayout bar = Ui.row(this);
-        bar.setPadding(Ui.dp(this, 16), Ui.dp(this, 6), Ui.dp(this, 4), Ui.dp(this, 6));
+        topBar = Ui.row(this);
+        topBar.setPadding(Ui.dp(this, 16), Ui.dp(this, 6), Ui.dp(this, 4), Ui.dp(this, 6));
+        closeSelection = Ui.iconButton(this, R.drawable.ic_close, "Close", v -> current().clearSelection());
+        topBar.addView(closeSelection);
         title = Ui.title(this, "AURA EXPLORER");
-        title.setSingleLine();
-        bar.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-        bar.addView(Ui.iconButton(this, R.drawable.ic_search, "Search", v -> search()));
-        bar.addView(Ui.iconButton(this, R.drawable.ic_more, "Menu", this::menu));
-        root.addView(bar);
+        topBar.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+        topBar.addView(Ui.iconButton(this, R.drawable.ic_search, "Search", v -> openSearch()));
+        viewToggle = Ui.iconButton(this, R.drawable.ic_grid, "Grid view", v -> {
+            Ui.prefs(this).edit().putInt("view", 1 - Ui.prefs(this).getInt("view", 0)).apply();
+            applyView();
+        });
+        topBar.addView(viewToggle);
+        topBar.addView(Ui.iconButton(this, R.drawable.ic_more, "Menu", v -> menu()));
+        root.addView(topBar);
+        buildSearch(root);
 
         LinearLayout tabRow = Ui.row(this);
-        tabRow.setPadding(Ui.dp(this, 10), 0, Ui.dp(this, 10), Ui.dp(this, 6));
+        tabRow.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 8), Ui.dp(this, 2));
         for (int i = 0; i < 2; i++) {
             final int index = i;
-            tabs[i] = Ui.label(this, "", 13, Ui.text);
+            tabs[i] = Ui.medium(this, "", 13, Ui.text);
             tabs[i].setGravity(Gravity.CENTER);
             tabs[i].setSingleLine();
-            tabs[i].setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8));
-            tabs[i].setOnClickListener(v -> {
-                if (pager != null) pager.setCurrentItem(index);
-                setActive(index);
-            });
+            tabs[i].setPadding(Ui.dp(this, 8), Ui.dp(this, 9), Ui.dp(this, 8), Ui.dp(this, 9));
+            tabs[i].setOnClickListener(v -> show(index));
+            tabs[i].setOnDragListener((v, e) -> onTabDrag(index, e));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
             lp.setMargins(Ui.dp(this, 4), 0, Ui.dp(this, 4), 0);
             tabRow.addView(tabs[i], lp);
@@ -177,12 +224,15 @@ public class MainActivity extends Activity implements Panel.Host {
         actions.setBackgroundColor(Ui.surface);
         navigation = Ui.row(this);
         navigation.setBackgroundColor(Ui.surface);
-        navigation.addView(Ui.action(this, R.drawable.ic_up, "Up", v -> current().up()));
-        navigation.addView(Ui.action(this, R.drawable.ic_home, "Places", v -> places()));
-        navigation.addView(Ui.action(this, R.drawable.ic_add, "New", v -> create()));
-        navigation.addView(Ui.action(this, R.drawable.ic_chart, "Analyze", v ->
-                startActivity(new Intent(this, AnalyzerActivity.class).putExtra("path", current().dir.getPath()))));
-        navigation.addView(Ui.action(this, R.drawable.ic_computer, "PC link", v -> startActivity(new Intent(this, PcLinkActivity.class))));
+        navigation.addView(Ui.action(this, R.drawable.ic_home, L.t("Home"), v -> Opener.screen(this, new Intent(this, HomeActivity.class))));
+        TextView up = Ui.action(this, R.drawable.ic_up, L.t("Up"), v -> current().up());
+        up.setOnLongClickListener(v -> { current().open(Places.home()); return true; });
+        navigation.addView(up);
+        navigation.addView(Ui.action(this, R.drawable.ic_star, L.t("Places"), v -> places()));
+        navigation.addView(Ui.action(this, R.drawable.ic_add, L.t("New"), v -> create()));
+        navigation.addView(Ui.action(this, R.drawable.ic_chart, L.t("Analyze"), v ->
+                Opener.screen(this, new Intent(this, AnalyzerActivity.class).putExtra("path", current().dir.getPath()))));
+        navigation.addView(Ui.action(this, R.drawable.ic_computer, L.t("PC link"), v -> Opener.screen(this, new Intent(this, PcLinkActivity.class))));
         root.addView(navigation);
         root.addView(actions);
         TextView footer = Ui.footer(this);
@@ -192,12 +242,97 @@ public class MainActivity extends Activity implements Panel.Host {
         arrange();
     }
 
+    private void buildSearch(LinearLayout root) {
+        searchBar = Ui.row(this);
+        searchBar.setPadding(Ui.dp(this, 4), Ui.dp(this, 6), Ui.dp(this, 10), Ui.dp(this, 6));
+        searchBar.addView(Ui.iconButton(this, R.drawable.ic_up, "Back", v -> closeSearch()));
+        query = new EditText(this);
+        query.setSingleLine();
+        query.setTextSize(15);
+        query.setTextColor(Ui.text);
+        query.setHintTextColor(Ui.subtext);
+        query.setHint(L.t("Search this folder and subfolders"));
+        query.setBackground(Ui.round(this, Ui.raised, Ui.accent, 22));
+        query.setPadding(Ui.dp(this, 18), Ui.dp(this, 10), Ui.dp(this, 18), Ui.dp(this, 10));
+        Runnable search = () -> { if (searchOpen) current().search(query.getText().toString().trim(), filter); };
+        query.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            public void onTextChanged(CharSequence s, int a, int b, int c) {
+                main.removeCallbacks(search);
+                main.postDelayed(search, 220);
+            }
+            public void afterTextChanged(Editable e) { }
+        });
+        searchBar.addView(query, new LinearLayout.LayoutParams(0, -2, 1));
+        searchBar.setVisibility(View.GONE);
+        root.addView(searchBar);
+        filterScroll = new HorizontalScrollView(this);
+        filterScroll.setHorizontalScrollBarEnabled(false);
+        filterRow = Ui.row(this);
+        filterRow.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), Ui.dp(this, 8));
+        filterScroll.addView(filterRow);
+        filterScroll.setVisibility(View.GONE);
+        root.addView(filterScroll);
+    }
+
+    private void buildFilters() {
+        filterRow.removeAllViews();
+        for (int i = 0; i < FILTERS.length; i++) {
+            final int kind = FILTERS[i];
+            TextView chip = Ui.chip(this, L.t(FILTER_NAMES[i]), filter == kind);
+            chip.setOnClickListener(v -> {
+                filter = kind;
+                buildFilters();
+                current().search(query.getText().toString().trim(), filter);
+            });
+            filterRow.addView(chip);
+        }
+    }
+
+    private void openSearch() {
+        searchOpen = true;
+        filter = 0;
+        topBar.setVisibility(View.GONE);
+        searchBar.setVisibility(View.VISIBLE);
+        filterScroll.setVisibility(View.VISIBLE);
+        if (Ui.animations(this)) {
+            searchBar.setAlpha(0f);
+            searchBar.setTranslationY(-Ui.dp(this, 16));
+            searchBar.animate().alpha(1f).translationY(0).setDuration(180).start();
+        }
+        query.setText("");
+        buildFilters();
+        current().search("", 0);
+        query.requestFocus();
+        InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        imm.showSoftInput(query, InputMethodManager.SHOW_IMPLICIT);
+    }
+
+    private void closeSearch() {
+        if (!searchOpen) return;
+        searchOpen = false;
+        InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        imm.hideSoftInputFromWindow(query.getWindowToken(), 0);
+        searchBar.setVisibility(View.GONE);
+        filterScroll.setVisibility(View.GONE);
+        topBar.setVisibility(View.VISIBLE);
+        for (Panel p : panels) if (p.searching) p.refresh();
+    }
+
+    private void applyView() {
+        boolean grid = Ui.prefs(this).getInt("view", 0) == 1;
+        viewToggle.setImageResource(grid ? R.drawable.ic_list : R.drawable.ic_grid);
+        viewToggle.setContentDescription(L.t(grid ? "List view" : "Grid view"));
+        for (Panel p : panels) p.applyLayout();
+    }
+
     /** Portrait phone: two pages you swipe between. Landscape or tablet: side by side. */
     private void arrange() {
         container.removeAllViews();
         for (Panel p : panels) {
             ViewGroup parent = (ViewGroup) p.view.getParent();
             if (parent != null) parent.removeView(p.view);
+            p.applyLayout();
         }
         if (wide()) {
             pager = null;
@@ -213,6 +348,11 @@ public class MainActivity extends Activity implements Panel.Host {
             pager.setAdapter(new Pages());
             pager.setOffscreenPageLimit(1);
             pager.setCurrentItem(active, false);
+            if (Ui.animations(this)) pager.setPageTransformer((page, position) -> {
+                float d = Math.min(1f, Math.abs(position));
+                page.setAlpha(1f - d * 0.55f);
+                page.setScaleY(1f - d * 0.06f);
+            });
             pager.registerOnPageChangeCallback(new ViewPager2.OnPageChangeCallback() {
                 @Override public void onPageSelected(int position) { setActive(position); }
             });
@@ -221,21 +361,10 @@ public class MainActivity extends Activity implements Panel.Host {
         update();
     }
 
-    private static RecyclerView findList(ViewGroup g) {
-        for (int i = 0; i < g.getChildCount(); i++) {
-            View c = g.getChildAt(i);
-            if (c instanceof RecyclerView) return (RecyclerView) c;
-            if (c instanceof ViewGroup) {
-                RecyclerView r = findList((ViewGroup) c);
-                if (r != null) return r;
-            }
-        }
-        return null;
-    }
-
     @Override public void onConfigurationChanged(Configuration c) {
         super.onConfigurationChanged(c);
         arrange();
+        for (Panel p : panels) p.refresh();
     }
 
     private final class Pages extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
@@ -255,8 +384,14 @@ public class MainActivity extends Activity implements Panel.Host {
     private Panel current() { return panels[active]; }
     private Panel other() { return panels[1 - active]; }
 
+    private void show(int index) {
+        if (pager != null) pager.setCurrentItem(index, Ui.animations(this));
+        setActive(index);
+    }
+
     private void setActive(int index) {
         if (active != index) {
+            closeSearch();
             panels[active].clearSelection();
             active = index;
         }
@@ -265,28 +400,32 @@ public class MainActivity extends Activity implements Panel.Host {
 
     @Override public void panelChanged(Panel p) { update(); }
 
+    @Override public void openInOther(File folder) {
+        other().open(folder);
+        show(1 - active);
+    }
+
     private void update() {
         if (actions == null || panels[1] == null) return;
         for (int i = 0; i < 2; i++) {
-            File d = panels[i].dir;
-            String name = d.equals(Environment.getExternalStorageDirectory()) ? "Internal storage" : d.getName();
-            tabs[i].setText(name.isEmpty() ? "/" : name);
+            tabs[i].setText((i + 1) + "  ·  " + Places.name(panels[i].dir));
             boolean on = i == active;
             tabs[i].setTextColor(on ? Ui.text : Ui.subtext);
-            tabs[i].setBackground(Ui.round(this, on ? Ui.alpha(Ui.accent, 0x2A) : Ui.surface, on ? Ui.accent : Ui.line, 12));
+            tabs[i].setBackground(Ui.round(this, on ? Ui.alpha(Ui.accent, 0x2A) : Ui.surface, on ? Ui.accent : Ui.line, 14));
         }
         int n = current().selected.size();
-        title.setText(n == 0 ? "AURA EXPLORER" : n + " SELECTED");
+        title.setText(n == 0 ? "AURA EXPLORER" : L.f("%d selected", n));
+        closeSelection.setVisibility(n == 0 ? View.GONE : View.VISIBLE);
         actions.removeAllViews();
         if (n > 0) {
-            actions.addView(Ui.action(this, R.drawable.ic_copy, "Copy to " + (2 - active), v -> send(false)));
-            actions.addView(Ui.action(this, R.drawable.ic_move, "Move to " + (2 - active), v -> send(true)));
-            actions.addView(Ui.action(this, R.drawable.ic_delete, "Delete", v -> delete()));
-            actions.addView(Ui.action(this, R.drawable.ic_archive, "Compress", v -> compress()));
-            actions.addView(Ui.action(this, R.drawable.ic_more, "More", this::selectionMenu));
+            actions.addView(Ui.action(this, R.drawable.ic_copy, L.f("Copy to %d", 2 - active), v -> send(false)));
+            actions.addView(Ui.action(this, R.drawable.ic_move, L.f("Move to %d", 2 - active), v -> send(true)));
+            actions.addView(Ui.action(this, R.drawable.ic_delete, L.t("Delete"), v -> delete()));
+            actions.addView(Ui.action(this, R.drawable.ic_archive, L.t("Compress"), v -> compress()));
+            actions.addView(Ui.action(this, R.drawable.ic_more, L.t("More"), v -> selectionMenu()));
         } else if (!clipboard.isEmpty()) {
-            actions.addView(Ui.action(this, R.drawable.ic_paste, "Paste " + clipboard.size() + " here", v -> paste()));
-            actions.addView(Ui.action(this, R.drawable.ic_close, "Cancel", v -> { clipboard.clear(); update(); }));
+            actions.addView(Ui.action(this, R.drawable.ic_paste, L.f("Paste %d here", clipboard.size()), v -> paste()));
+            actions.addView(Ui.action(this, R.drawable.ic_close, L.t("Cancel"), v -> { clipboard.clear(); update(); }));
         }
         actions.setVisibility(actions.getChildCount() == 0 ? View.GONE : View.VISIBLE);
         navigation.setVisibility(n > 0 ? View.GONE : View.VISIBLE);
@@ -294,119 +433,203 @@ public class MainActivity extends Activity implements Panel.Host {
 
     @Override public void onBackPressed() {
         if (!current().selected.isEmpty()) current().clearSelection();
-        else if (current().searching) current().refresh();
-        else if (current().dir.equals(Environment.getExternalStorageDirectory()) || !current().up()) super.onBackPressed();
+        else if (searchOpen) closeSearch();
+        else if (current().dir.equals(Places.home()) || !current().up()) super.onBackPressed();
+    }
+
+    // ---------- drag and drop ----------
+
+    private void cancelFlip() {
+        if (pageFlip != null) main.removeCallbacks(pageFlip);
+        pageFlip = null;
+        flipTarget = -1;
+    }
+
+    private void flipAfter(int page, long delay) {
+        if (flipTarget == page) return;
+        cancelFlip();
+        flipTarget = page;
+        pageFlip = () -> {
+            pageFlip = null;
+            flipTarget = -1;
+            if (pager != null) pager.setCurrentItem(page, true);
+        };
+        main.postDelayed(pageFlip, delay);
+    }
+
+    /** Dragging over a panel: folders light up, and the screen edge turns to the other panel. */
+    @Override public boolean onDrag(Panel target, DragEvent e) {
+        if (!(e.getLocalState() instanceof Panel.Drag)) return false;
+        Panel.Drag drag = (Panel.Drag) e.getLocalState();
+        File folder = e.getAction() == DragEvent.ACTION_DRAG_LOCATION || e.getAction() == DragEvent.ACTION_DROP
+                ? target.folderAt(e.getX(), e.getY()) : null;
+        if (folder != null && drag.files.contains(folder)) folder = null;
+        switch (e.getAction()) {
+            case DragEvent.ACTION_DRAG_LOCATION:
+                target.setHover(folder);
+                if (pager != null) {
+                    int edge = Ui.dp(this, 44);
+                    int index = target == panels[0] ? 0 : 1;
+                    if (e.getX() > target.frame.getWidth() - edge && index == 0) flipAfter(1, 450);
+                    else if (e.getX() < edge && index == 1) flipAfter(0, 450);
+                    else cancelFlip();
+                }
+                break;
+            case DragEvent.ACTION_DRAG_EXITED:
+                target.setHover(null);
+                break;
+            case DragEvent.ACTION_DROP:
+                cancelFlip();
+                target.setHover(null);
+                File dest = folder != null ? folder : target.dir;
+                if (folder == null && (target == drag.source || dest.equals(drag.source.dir))) return true;
+                drop(drag, dest);
+                break;
+            case DragEvent.ACTION_DRAG_ENDED:
+                cancelFlip();
+                target.setHover(null);
+                break;
+        }
+        return true;
+    }
+
+    private boolean onTabDrag(int index, DragEvent e) {
+        if (!(e.getLocalState() instanceof Panel.Drag)) return false;
+        Panel.Drag drag = (Panel.Drag) e.getLocalState();
+        if (e.getAction() == DragEvent.ACTION_DRAG_ENTERED) {
+            tabs[index].setBackground(Ui.round(this, Ui.alpha(Ui.accent, 0x66), Ui.accent, 14));
+            flipAfter(index, 550);
+        } else if (e.getAction() == DragEvent.ACTION_DRAG_EXITED) {
+            cancelFlip();
+            update();
+        } else if (e.getAction() == DragEvent.ACTION_DROP) {
+            cancelFlip();
+            if (panels[index] != drag.source && !panels[index].dir.equals(drag.source.dir)) drop(drag, panels[index].dir);
+            update();
+        }
+        return true;
+    }
+
+    private void drop(Panel.Drag drag, File dest) {
+        // Posted so the sheet opens after the drag gesture has fully finished.
+        main.post(() -> {
+            int mode = Ui.prefs(this).getInt("drop", 0);
+            if (mode != 0) {
+                drag.source.clearSelection();
+                transfer(drag.files, dest, mode == 2);
+                return;
+            }
+            String what = drag.files.size() == 1 ? drag.files.get(0).getName() : L.f("%d selected", drag.files.size());
+            new Sheet(this, what)
+                    .message(L.f("To: %s", shorten(dest)))
+                    .item(R.drawable.ic_copy, L.t("Copy"), () -> { drag.source.clearSelection(); transfer(drag.files, dest, false); })
+                    .item(R.drawable.ic_move, L.t("Move"), () -> { drag.source.clearSelection(); transfer(drag.files, dest, true); })
+                    .item(R.drawable.ic_close, L.t("Cancel"), () -> { })
+                    .show();
+        });
+    }
+
+    private static String shorten(File f) {
+        return f.getPath().replace(Places.home().getPath(), L.t("Internal"));
     }
 
     // ---------- menus ----------
 
-    private void menu(View anchor) {
-        PopupMenu m = new PopupMenu(this, anchor);
-        String[] names = {"Select all", "Sort by…", "Refresh", "Bookmark this folder", "Open this folder in other panel", "Settings"};
-        for (int i = 0; i < names.length; i++) m.getMenu().add(0, i, i, names[i]);
-        m.setOnMenuItemClickListener(item -> {
-            switch (item.getItemId()) {
-                case 0: current().selectAll(); break;
-                case 1: sortDialog(); break;
-                case 2: current().refresh(); break;
-                case 3: bookmark(current().dir); break;
-                case 4: other().open(current().dir); break;
-                default: startActivity(new Intent(this, SettingsActivity.class));
-            }
-            return true;
-        });
-        m.show();
+    private void menu() {
+        File dir = current().dir;
+        new Sheet(this, Places.name(dir))
+                .item(R.drawable.ic_check, L.t("Select all"), () -> current().selectAll())
+                .item(R.drawable.ic_sort, L.t("Sort by"), this::sortSheet)
+                .item(R.drawable.ic_star, L.t(Places.isPinned(this, dir) ? "Remove from Places" : "Add to Places"), () -> Places.toggle(this, dir))
+                .item(R.drawable.ic_move, L.t("Open in other panel"), () -> openInOther(dir))
+                .item(R.drawable.ic_refresh, L.t("Refresh"), () -> { Panel.FOLDER_SIZES.clear(); for (Panel p : panels) p.refresh(); })
+                .item(R.drawable.ic_settings, L.t("Settings"), () -> Opener.screen(this, new Intent(this, SettingsActivity.class)))
+                .show();
     }
 
-    private void selectionMenu(View anchor) {
+    private void selectionMenu() {
         List<File> sel = new ArrayList<>(current().selected);
         if (sel.isEmpty()) return;
         File first = sel.get(0);
-        PopupMenu m = new PopupMenu(this, anchor);
-        m.getMenu().add(0, 0, 0, "Cut");
-        m.getMenu().add(0, 1, 1, "Copy");
-        m.getMenu().add(0, 2, 2, "Select all");
-        if (sel.size() == 1) {
-            m.getMenu().add(0, 3, 3, "Rename");
-            m.getMenu().add(0, 4, 4, "Details");
-            if (Ui.isArchive(first)) m.getMenu().add(0, 5, 5, "Extract");
-            if (!first.isDirectory()) {
-                m.getMenu().add(0, 6, 6, "Open with…");
-                m.getMenu().add(0, 7, 7, "Edit as text");
-            }
-        }
-        m.getMenu().add(0, 8, 8, "Share");
-        m.setOnMenuItemClickListener(item -> {
-            switch (item.getItemId()) {
-                case 0: case 1:
-                    clipboard.clear();
-                    clipboard.addAll(sel);
-                    clipboardMove = item.getItemId() == 0;
-                    current().clearSelection();
-                    break;
-                case 2: current().selectAll(); break;
-                case 3: rename(first); break;
-                case 4: details(first); break;
-                case 5: extract(first); break;
-                case 6: external(first, "*/*"); break;
-                case 7: edit(first); break;
-                default: share(sel);
-            }
-            return true;
+        boolean one = sel.size() == 1;
+        boolean pinned = Places.isPinned(this, first);
+        Sheet s = new Sheet(this, one ? first.getName() : L.f("%d selected", sel.size()));
+        s.item(R.drawable.ic_cut, L.t("Cut"), () -> clip(sel, true));
+        s.item(R.drawable.ic_copy, L.t("Copy"), () -> clip(sel, false));
+        s.item(R.drawable.ic_star, L.t(pinned ? "Unpin" : "Pin to top"), () -> {
+            for (File f : sel) if (Places.isPinned(this, f) == pinned) Places.toggle(this, f);
+            current().clearSelection();
+            for (Panel p : panels) p.refresh();
         });
-        m.show();
+        if (one && first.isFile()) {
+            if (Ui.isArchive(first)) s.item(R.drawable.ic_archive, L.t("Extract"), () -> extract(first));
+            s.item(R.drawable.ic_file, L.t("Open with…"), () -> Opener.external(this, first));
+            s.item(R.drawable.ic_text, L.t("Edit as text"), () ->
+                    Opener.screen(this, new Intent(this, EditorActivity.class).putExtra("path", first.getPath())));
+        }
+        if (one) {
+            s.item(R.drawable.ic_edit, L.t("Rename"), () -> rename(first));
+            s.item(R.drawable.ic_info, L.t("Details"), () -> details(first));
+            if (first.isDirectory()) s.item(R.drawable.ic_move, L.t("Open in other panel"), () -> { current().clearSelection(); openInOther(first); });
+        }
+        s.item(R.drawable.ic_folder, L.t("New folder with these"), () -> gather(sel));
+        s.item(R.drawable.ic_share, L.t("Share"), () -> Opener.share(this, sel));
+        s.item(R.drawable.ic_check, L.t("Select all"), () -> current().selectAll());
+        s.show();
     }
 
-    private void sortDialog() {
-        new AlertDialog.Builder(this).setTitle("Sort by")
-                .setSingleChoiceItems(new String[]{"Name", "Newest", "Largest", "Type"}, Ui.prefs(this).getInt("sort", 0), (d, w) -> {
-                    Ui.prefs(this).edit().putInt("sort", w).apply();
-                    for (Panel p : panels) p.refresh();
-                    d.dismiss();
-                }).show();
+    private void clip(List<File> files, boolean move) {
+        clipboard.clear();
+        clipboard.addAll(files);
+        clipboardMove = move;
+        current().clearSelection();
+        update();
     }
 
-    private void bookmark(File f) {
-        java.util.Set<String> set = new java.util.HashSet<>(Ui.prefs(this).getStringSet("bookmarks", new java.util.HashSet<>()));
-        boolean added = set.add(f.getPath());
-        if (!added) set.remove(f.getPath());
-        Ui.prefs(this).edit().putStringSet("bookmarks", set).apply();
-        toast(added ? "Bookmarked" : "Bookmark removed");
+    private void sortSheet() {
+        String[] names = {"Name", "Newest", "Largest", "Type"};
+        Sheet s = new Sheet(this, L.t("Sort by"));
+        for (int i = 0; i < names.length; i++) {
+            final int mode = i;
+            s.choice(L.t(names[i]), Ui.prefs(this).getInt("sort", 0) == i, () -> {
+                Ui.prefs(this).edit().putInt("sort", mode).apply();
+                for (Panel p : panels) p.refresh();
+            });
+        }
+        s.show();
     }
-
-    private File trashDir() { return new File(Environment.getExternalStorageDirectory(), ".AuraTrash"); }
 
     private void places() {
-        List<String> names = new ArrayList<>();
-        List<File> dirs = new ArrayList<>();
-        File home = Environment.getExternalStorageDirectory();
-        names.add("Internal storage   (" + Ui.size(home.getFreeSpace()) + " free)");
-        dirs.add(home);
-        for (File f : getExternalFilesDirs(null)) {
-            if (f == null) continue;
-            int i = f.getPath().indexOf("/Android/");
-            if (i < 0) continue;
-            File volume = new File(f.getPath().substring(0, i));
-            if (!volume.equals(home)) {
-                names.add("SD card / USB  " + volume.getName() + "   (" + Ui.size(volume.getFreeSpace()) + " free)");
-                dirs.add(volume);
-            }
+        Sheet s = new Sheet(this, L.t("Places"));
+        File home = Places.home();
+        s.item(R.drawable.ic_home, L.t("Internal storage") + "   ·   " + L.f("%s free", Ui.size(home.getFreeSpace())), () -> current().open(home));
+        for (File v : Places.volumes(this))
+            s.item(R.drawable.ic_folder, L.t("SD card") + " " + v.getName() + "   ·   " + L.f("%s free", Ui.size(v.getFreeSpace())), () -> current().open(v));
+        for (String path : Places.pins(this)) {
+            File f = new File(path);
+            if (!f.exists()) continue;
+            s.item(f.isDirectory() ? R.drawable.ic_star : Ui.iconFor(f, false), f.getName(), () -> {
+                if (f.isDirectory()) current().open(f);
+                else current().reveal(f);
+            }, () -> editPin(f));
         }
-        for (String s : new String[]{"Download", "DCIM", "Pictures", "Music", "Movies", "Documents"}) {
-            File f = new File(home, s);
-            if (f.isDirectory()) { names.add(s); dirs.add(f); }
-        }
-        for (String s : Ui.prefs(this).getStringSet("bookmarks", new java.util.HashSet<>())) {
-            File f = new File(s);
-            if (f.isDirectory()) { names.add("★  " + f.getName()); dirs.add(f); }
-        }
-        if (trashDir().isDirectory()) { names.add("Trash"); dirs.add(trashDir()); }
-        new AlertDialog.Builder(this).setTitle("Places")
-                .setItems(names.toArray(new String[0]), (d, w) -> current().open(dirs.get(w))).show();
+        for (File f : Places.standard(this))
+            s.item(R.drawable.ic_folder, f.getName(), () -> current().open(f), () -> new Sheet(this, f.getName())
+                    .item(R.drawable.ic_close, L.t("Remove from Places"), () -> { Places.hide(this, f); places(); }).show());
+        if (Places.trash().isDirectory()) s.item(R.drawable.ic_delete, L.t("Trash"), () -> current().open(Places.trash()));
+        s.message(L.t("Hold a place to edit it"));
+        File dir = current().dir;
+        if (!Places.isPinned(this, dir) && !dir.equals(home))
+            s.item(R.drawable.ic_add, L.t("Add current folder"), () -> { Places.toggle(this, dir); places(); });
+        s.show();
     }
 
-    private void search() {
-        Ui.prompt(this, "Search in this folder", "", false, q -> { if (!q.trim().isEmpty()) current().search(q.trim()); });
+    private void editPin(File f) {
+        new Sheet(this, f.getName())
+                .item(R.drawable.ic_up, L.t("Move up"), () -> { Places.shift(this, f.getPath(), -1); places(); })
+                .item(R.drawable.ic_down, L.t("Move down"), () -> { Places.shift(this, f.getPath(), 1); places(); })
+                .item(R.drawable.ic_close, L.t("Remove from Places"), () -> { Places.toggle(this, f); current().refresh(); places(); })
+                .show();
     }
 
     // ---------- operations ----------
@@ -417,27 +640,46 @@ public class MainActivity extends Activity implements Panel.Host {
         if (busy) return;
         busy = true;
         AtomicBoolean cancel = new AtomicBoolean();
+        Sheet sheet = new Sheet(this, name);
+        sheet.dialog.setCancelable(false);
         LinearLayout box = Ui.column(this);
-        box.setPadding(Ui.dp(this, 24), Ui.dp(this, 16), Ui.dp(this, 24), 0);
+        box.setPadding(Ui.dp(this, 22), Ui.dp(this, 8), Ui.dp(this, 22), Ui.dp(this, 4));
         ProgressBar bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(1000);
         bar.setIndeterminate(true);
-        TextView file = Ui.label(this, "", 12, Ui.subtext);
+        TextView file = Ui.label(this, "", 13, Ui.text);
         file.setSingleLine();
+        TextView amount = Ui.label(this, "", 12, Ui.subtext);
         box.addView(bar);
         box.addView(file);
-        AlertDialog dialog = new AlertDialog.Builder(this).setTitle(name).setView(box)
-                .setCancelable(false).setNegativeButton("Cancel", null).show();
-        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(v -> { cancel.set(true); file.setText("Cancelling…"); });
+        box.addView(amount);
+        sheet.view(box);
+        sheet.addButton(L.t("Cancel"), false).setOnClickListener(v -> { cancel.set(true); file.setText(L.t("Cancelling…")); });
+        sheet.show();
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        final long[] last = {0};
+
+        AtomicLong total = new AtomicLong(), done = new AtomicLong();
+        final String[] last = {""};
+        Runnable tick = new Runnable() {
+            @Override public void run() {
+                if (!cancel.get()) file.setText(last[0]);
+                long t = total.get(), d = Math.min(done.get(), t);
+                if (t > 0) {
+                    bar.setIndeterminate(false);
+                    bar.setProgress((int) (d * 1000 / t));
+                    amount.setText(Ui.size(d) + " / " + Ui.size(t) + "   ·   " + d * 100 / t + "%");
+                }
+                main.postDelayed(this, 120);
+            }
+        };
+        main.post(tick);
         worker.execute(() -> {
             String error = null;
             try {
-                job.run(cancel, n -> {
-                    long now = System.currentTimeMillis();
-                    if (now - last[0] < 100) return;
-                    last[0] = now;
-                    main.post(() -> file.setText(n));
+                job.run(cancel, new FileOps.Progress() {
+                    @Override public void on(String n) { last[0] = n; }
+                    @Override public void total(long bytes) { total.set(bytes); done.set(0); }
+                    @Override public void add(long bytes) { done.addAndGet(bytes); }
                 });
             } catch (Throwable e) {
                 error = e.getMessage() == null ? e.toString() : e.getMessage();
@@ -445,27 +687,36 @@ public class MainActivity extends Activity implements Panel.Host {
             final String message = error;
             main.post(() -> {
                 busy = false;
+                main.removeCallbacks(tick);
                 getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                 if (isDestroyed()) return;
-                dialog.dismiss();
+                sheet.dialog.dismiss();
+                Panel.FOLDER_SIZES.clear();
                 for (Panel p : panels) { p.selected.clear(); p.refresh(); }
-                if (message == null) toast("Done");
-                else new AlertDialog.Builder(this).setTitle("Not completed").setMessage(message).setPositiveButton("OK", null).show();
+                update();
+                if (message != null) new Sheet(this, L.t("Not completed")).message(L.t(message)).button(L.t("OK"), true, null).show();
             });
         });
     }
 
+    /** Copies or moves, asking only about names that already exist. */
     private void transfer(List<File> files, File dest, boolean move) {
         boolean clash = false;
         for (File f : files) if (new File(dest, f.getName()).exists()) clash = true;
         if (!clash) { doTransfer(files, dest, move, FileOps.KEEP_BOTH); return; }
-        new AlertDialog.Builder(this).setTitle("Some names already exist")
-                .setItems(new String[]{"Keep both", "Replace existing", "Skip existing"}, (d, w) -> doTransfer(files, dest, move, w))
-                .setNegativeButton("Cancel", null).show();
+        new Sheet(this, L.t("Some names already exist"))
+                .item(R.drawable.ic_copy, L.t("Keep both"), () -> doTransfer(files, dest, move, FileOps.KEEP_BOTH))
+                .item(R.drawable.ic_check, L.t("Replace existing"), () -> doTransfer(files, dest, move, FileOps.REPLACE))
+                .item(R.drawable.ic_next, L.t("Skip existing"), () -> doTransfer(files, dest, move, FileOps.SKIP))
+                .item(R.drawable.ic_close, L.t("Cancel"), () -> { })
+                .show();
     }
 
     private void doTransfer(List<File> files, File dest, boolean move, int conflict) {
-        run(move ? "Moving" : "Copying", (cancel, p) -> {
+        run(L.t(move ? "Moving" : "Copying"), (cancel, p) -> {
+            long total = 0;
+            for (File f : files) total += FileOps.sizeOf(f, cancel);
+            p.total(total);
             for (File f : files) FileOps.transfer(f, dest, move, conflict, cancel, p);
         });
     }
@@ -473,10 +724,20 @@ public class MainActivity extends Activity implements Panel.Host {
     private void send(boolean move) {
         List<File> files = new ArrayList<>(current().selected);
         File dest = other().dir;
-        new AlertDialog.Builder(this).setTitle((move ? "Move " : "Copy ") + files.size() + " to panel " + (2 - active))
-                .setMessage(dest.getPath())
-                .setPositiveButton(move ? "Move" : "Copy", (d, w) -> transfer(files, dest, move))
-                .setNegativeButton("Cancel", null).show();
+        if (!Ui.prefs(this).getBoolean("ask_transfer", true)) {
+            current().clearSelection();
+            transfer(files, dest, move);
+            return;
+        }
+        Sheet s = new Sheet(this, L.f(move ? "Move %d item(s)" : "Copy %d item(s)", files.size()));
+        s.message(L.f("To: %s", shorten(dest)));
+        CheckBox never = s.check(L.t("Don't ask again"));
+        s.button(L.t("Cancel"), false, null);
+        s.button(L.t(move ? "Move" : "Copy"), true, () -> {
+            if (never.isChecked()) Ui.prefs(this).edit().putBoolean("ask_transfer", false).apply();
+            transfer(files, dest, move);
+        });
+        s.show();
     }
 
     private void paste() {
@@ -489,21 +750,21 @@ public class MainActivity extends Activity implements Panel.Host {
 
     private void delete() {
         List<File> files = new ArrayList<>(current().selected);
-        AlertDialog.Builder b = new AlertDialog.Builder(this).setTitle("Delete " + files.size() + " item(s)?")
-                .setMessage(files.size() == 1 ? files.get(0).getName() : "Trash keeps them recoverable. Permanent delete cannot be undone.")
-                .setNegativeButton("Cancel", null)
-                .setNeutralButton("Delete forever", (d, w) -> run("Deleting", (cancel, p) -> {
-                    for (File f : files) FileOps.delete(f, cancel, p);
-                }));
-        String home = Environment.getExternalStorageDirectory().getPath() + "/";
+        String home = Places.home().getPath() + "/";
         boolean canTrash = true;
-        for (File f : files) if (!f.getPath().startsWith(home) || f.getPath().startsWith(trashDir().getPath())) canTrash = false;
-        if (canTrash) b.setPositiveButton("To Trash", (d, w) -> run("Moving to Trash", (cancel, p) -> {
-            File trash = trashDir();
-            if (!trash.isDirectory() && !trash.mkdirs()) throw new java.io.IOException("Cannot create Trash");
+        for (File f : files) if (!f.getPath().startsWith(home) || f.getPath().startsWith(Places.trash().getPath())) canTrash = false;
+        Sheet s = new Sheet(this, L.f("Delete %d item(s)?", files.size()));
+        s.message(L.t("Trash keeps them recoverable. Deleting forever cannot be undone."));
+        s.button(L.t("Cancel"), false, null);
+        s.button(L.t("Delete forever"), !canTrash, () -> run(L.t("Deleting"), (cancel, p) -> {
+            for (File f : files) FileOps.delete(f, cancel, p);
+        }));
+        if (canTrash) s.button(L.t("To Trash"), true, () -> run(L.t("Moving to Trash"), (cancel, p) -> {
+            File trash = Places.trash();
+            if (!trash.isDirectory() && !trash.mkdirs()) throw new IOException("Cannot create Trash");
             for (File f : files) FileOps.transfer(f, trash, true, FileOps.KEEP_BOTH, cancel, p);
         }));
-        b.show();
+        s.show();
     }
 
     private static boolean validName(String n) {
@@ -511,67 +772,116 @@ public class MainActivity extends Activity implements Panel.Host {
     }
 
     private void rename(File f) {
-        Ui.prompt(this, "Rename", f.getName(), false, n -> {
-            File to = new File(f.getParentFile(), n.trim());
-            if (!validName(n.trim())) toast("Invalid name");
-            else if (to.exists() && !n.trim().equalsIgnoreCase(f.getName())) toast("That name already exists");
+        Sheet.input(this, L.t("Rename"), f.getName(), false, value -> {
+            String n = value.trim();
+            File to = new File(f.getParentFile(), n);
+            boolean wasPinned = Places.isPinned(this, f);
+            if (!validName(n)) toast("Invalid name");
+            else if (to.exists() && !n.equalsIgnoreCase(f.getName())) toast("That name already exists");
             else if (!f.renameTo(to)) toast("Could not rename");
-            current().selected.clear();
+            else if (wasPinned) {
+                Places.toggle(this, f);
+                Places.toggle(this, to);
+            }
+            current().clearSelection();
             current().refresh();
         });
     }
 
     private void create() {
-        new AlertDialog.Builder(this).setTitle("New").setItems(new String[]{"Folder", "Text file"}, (d, w) ->
-                Ui.prompt(this, w == 0 ? "Folder name" : "File name", w == 0 ? "" : "note.txt", false, n -> {
-                    File f = new File(current().dir, n.trim());
-                    boolean ok = false;
-                    if (validName(n.trim()) && !f.exists()) {
-                        try { ok = w == 0 ? f.mkdir() : f.createNewFile(); } catch (java.io.IOException ignored) { }
-                    }
-                    if (!ok) toast("Could not create it");
-                    current().refresh();
-                })).show();
+        new Sheet(this, L.t("New"))
+                .item(R.drawable.ic_folder, L.t("Folder"), () -> createNamed(true, "", L.t("Folder name")))
+                .item(R.drawable.ic_text, L.t("Text file"), () -> createNamed(false, "note.txt", L.t("File name")))
+                .item(R.drawable.ic_edit, L.t("Markdown note"), () -> createNamed(false, "note.md", L.t("File name")))
+                .show();
+    }
+
+    private void createNamed(boolean folder, String suggestion, String hint) {
+        Sheet.input(this, hint, suggestion, false, value -> {
+            String n = value.trim();
+            File f = new File(current().dir, n);
+            boolean ok = false;
+            if (validName(n) && !f.exists()) {
+                try { ok = folder ? f.mkdir() : f.createNewFile(); } catch (IOException ignored) { }
+            }
+            if (!ok) toast("Could not create it");
+            current().refresh();
+            if (ok && !folder) Opener.screen(this, new Intent(this, EditorActivity.class).putExtra("path", f.getPath()));
+        });
+    }
+
+    private void gather(List<File> files) {
+        Sheet.input(this, L.t("Folder name"), "", false, value -> {
+            String n = value.trim();
+            File folder = new File(current().dir, n);
+            if (!validName(n) || folder.exists() || !folder.mkdir()) { toast("Could not create it"); return; }
+            current().clearSelection();
+            doTransfer(files, folder, true, FileOps.KEEP_BOTH);
+        });
     }
 
     private void compress() {
         List<File> files = new ArrayList<>(current().selected);
-        String base = files.size() == 1 ? files.get(0).getName() : current().dir.getName();
-        Ui.prompt(this, "ZIP name", base + ".zip", false, name ->
-                Ui.prompt(this, "Password (leave empty for none)", "", true, password -> {
+        File dir = current().dir;
+        String base = files.size() == 1 ? files.get(0).getName() : dir.getName();
+        Sheet.input(this, L.t("ZIP name"), base + ".zip", false, name ->
+                Sheet.input(this, L.t("Password (leave empty for none)"), "", true, password -> {
                     String n = name.trim();
                     if (!validName(n)) { toast("Invalid name"); return; }
                     if (!n.toLowerCase().endsWith(".zip")) n += ".zip";
-                    File out = FileOps.unique(new File(current().dir, n));
-                    run("Compressing", (cancel, p) -> Archives.zip(files, out, password, cancel, p));
+                    File out = FileOps.unique(new File(dir, n));
+                    run(L.t("Compressing"), (cancel, p) -> Archives.zip(files, out, password, cancel, p));
                 }));
     }
 
-    private void extract(File archive) {
-        String n = archive.getName();
-        int dot = n.lastIndexOf('.');
-        String folder = dot > 0 ? n.substring(0, dot) : n + " files";
-        new AlertDialog.Builder(this).setTitle("Extract " + n)
-                .setItems(new String[]{"Here, into \"" + folder + "\"", "Into the other panel"}, (d, w) -> {
-                    File parent = w == 0 ? archive.getParentFile() : other().dir;
-                    Ui.prompt(this, "Password (leave empty if none)", "", true, password -> {
-                        File dest = FileOps.unique(new File(parent, folder));
-                        run("Extracting", (cancel, p) -> Archives.extract(archive, dest, password, cancel, p));
-                    });
-                }).show();
+    private static String folderName(File archive) {
+        String n = archive.getName().replaceFirst("(?i)\\.part0*1\\.rar$", "").replaceFirst("(?i)\\.tar\\.(gz|bz2|xz)$", "");
+        if (n.equals(archive.getName())) {
+            int dot = n.lastIndexOf('.');
+            n = dot > 0 ? n.substring(0, dot) : n + " files";
+        }
+        return n;
     }
 
-    private void details(File f) {
-        run("Calculating", (cancel, p) -> {
-            long[] t = new long[3];
-            measure(f, t, cancel);
-            String text = f.getPath() + "\n\nSize: " + Ui.size(t[0]) + (f.isDirectory() ? "\nFiles: " + t[1] + "\nFolders: " + (t[2] - 1) : "")
-                    + "\nModified: " + android.text.format.DateFormat.format("dd MMM yyyy HH:mm", f.lastModified());
-            main.post(() -> new AlertDialog.Builder(this).setTitle(f.getName()).setMessage(text).setPositiveButton("OK", null).show());
+    private void extract(File archive) {
+        String folder = folderName(archive);
+        new Sheet(this, archive.getName())
+                .item(R.drawable.ic_archive, L.f("Extract here, into \"%s\"", folder), () -> extractInto(archive, archive.getParentFile(), folder))
+                .item(R.drawable.ic_move, L.t("Extract into the other panel"), () -> extractInto(archive, other().dir, folder))
+                .item(R.drawable.ic_file, L.t("Open with…"), () -> Opener.external(this, archive))
+                .show();
+    }
+
+    /** Asks for a password only when the archive is really protected. */
+    private void extractInto(File archive, File parent, String folder) {
+        final boolean[] locked = {false};
+        run(L.t("Checking"), (cancel, p) -> {
+            locked[0] = Archives.needsPassword(archive);
+            main.post(() -> main.post(() -> {
+                if (locked[0]) Sheet.input(this, L.t("This archive needs a password"), "", true,
+                        password -> unpack(archive, parent, folder, password));
+                else unpack(archive, parent, folder, "");
+            }));
         });
     }
 
-    private static void measure(File f, long[] t, AtomicBoolean cancel) throws java.io.IOException {
+    private void unpack(File archive, File parent, String folder, String password) {
+        File dest = FileOps.unique(new File(parent, folder));
+        run(L.t("Extracting"), (cancel, p) -> Archives.extract(archive, dest, password, cancel, p));
+    }
+
+    private void details(File f) {
+        run(L.t("Calculating"), (cancel, p) -> {
+            long[] t = new long[3];
+            measure(f, t, cancel);
+            String text = shorten(f) + "\n\n" + L.t("Size") + ": " + Ui.size(t[0])
+                    + (f.isDirectory() ? "\n" + L.t("Files") + ": " + t[1] + "\n" + L.t("Folders") + ": " + (t[2] - 1) : "")
+                    + "\n" + L.t("Modified") + ": " + Ui.date(this, f.lastModified());
+            main.post(() -> main.post(() -> new Sheet(this, f.getName()).message(text).button(L.t("OK"), true, null).show()));
+        });
+    }
+
+    private static void measure(File f, long[] t, AtomicBoolean cancel) throws IOException {
         FileOps.check(cancel);
         if (f.isDirectory()) {
             t[2]++;
@@ -587,41 +897,8 @@ public class MainActivity extends Activity implements Panel.Host {
 
     @Override public void openFile(File f) {
         if (Ui.isArchive(f)) extract(f);
-        else if (Ui.isText(f) && f.length() <= EditorActivity.LIMIT) edit(f);
-        else external(f, mime(f));
+        else Opener.open(this, f);
     }
 
-    private void edit(File f) {
-        startActivity(new Intent(this, EditorActivity.class).putExtra("path", f.getPath()));
-    }
-
-    private static String mime(File f) {
-        if (Ui.ext(f).equals("apk")) return "application/vnd.android.package-archive";
-        String m = MimeTypeMap.getSingleton().getMimeTypeFromExtension(Ui.ext(f));
-        return m == null ? "*/*" : m;
-    }
-
-    private Uri uri(File f) {
-        return FileProvider.getUriForFile(this, getPackageName() + ".files", f);
-    }
-
-    private void external(File f, String type) {
-        try {
-            Intent i = new Intent(Intent.ACTION_VIEW).setDataAndType(uri(f), type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            startActivity(Intent.createChooser(i, "Open with"));
-        } catch (Exception e) {
-            toast("No app can open this file");
-        }
-    }
-
-    private void share(List<File> files) {
-        ArrayList<Uri> uris = new ArrayList<>();
-        for (File f : files) if (f.isFile()) uris.add(uri(f));
-        if (uris.isEmpty()) { toast("Folders cannot be shared. Compress them first."); return; }
-        Intent i = new Intent(Intent.ACTION_SEND_MULTIPLE).setType("*/*")
-                .putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        startActivity(Intent.createChooser(i, "Share"));
-    }
-
-    private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }
+    private void toast(String s) { Toast.makeText(this, L.t(s), Toast.LENGTH_SHORT).show(); }
 }

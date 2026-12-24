@@ -8,4 +8,12 @@
     <style name="AccentCyan"><item name="android:colorAccent">#00BCD4</item></style>
     <style name="AccentGreen"><item name="android:colorAccent">#00C853</item></style>
     <style name="AccentGold"><item name="android:colorAccent">#D4A017</item></style>
+    <style name="AccentBlue"><item name="android:colorAccent">#3D7BFF</item></style>
+    <style name="AccentPink"><item name="android:colorAccent">#FF3D9A</item></style>
+    <style name="AccentOrange"><item name="android:colorAccent">#FF6D1F</item></style>
+
+    <style name="SheetAnimation">
+        <item name="android:windowEnterAnimation">@anim/sheet_up</item>
+        <item name="android:windowExitAnimation">@anim/sheet_down</item>
+    </style>
 </resources>

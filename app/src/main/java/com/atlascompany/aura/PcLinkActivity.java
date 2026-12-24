@@ -1,12 +1,17 @@
 package com.atlascompany.aura;
 
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.res.ColorStateList;
 import android.os.Bundle;
-import android.os.Environment;
 import android.view.Gravity;
 import android.view.WindowManager;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.Switch;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -14,72 +19,113 @@ import java.io.InputStream;
 import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.NetworkInterface;
+import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 
 /** Turns the phone into a server for computers on the same Wi-Fi, while this screen is open. */
 public class PcLinkActivity extends Activity {
     private WebServer server;
     private TextView address, pin;
+    private Switch changes;
 
     @Override protected void onCreate(Bundle state) {
         Ui.apply(this);
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        LinearLayout page = Ui.column(this);
-        page.setBackgroundColor(Ui.bg);
-        LinearLayout bar = Ui.row(this);
-        bar.addView(Ui.iconButton(this, R.drawable.ic_up, "Back", v -> finish()));
-        bar.addView(Ui.title(this, "PC LINK"));
-        page.addView(bar);
+        LinearLayout root = Ui.column(this);
+        root.setBackgroundColor(Ui.bg);
+        root.addView(Ui.header(this, L.t("PC LINK")));
 
+        ScrollView scroll = new ScrollView(this);
         LinearLayout box = Ui.column(this);
-        box.setGravity(Gravity.CENTER);
-        int p = Ui.dp(this, 24);
-        box.setPadding(p, p, p, p);
-        box.addView(center("On your computer (same Wi-Fi), open the browser and type:", 14, Ui.subtext));
-        address = center("", 22, Ui.text);
+        int p = Ui.dp(this, 16);
+        box.setPadding(p, 0, p, p);
+        scroll.addView(box);
+        TextView headline = Ui.medium(this, L.t("No computer program needed"), 18, Ui.text);
+        headline.setPadding(Ui.dp(this, 4), Ui.dp(this, 4), 0, Ui.dp(this, 8));
+        box.addView(headline);
+
+        step(box, "1. Connect the phone and the computer to the same Wi-Fi");
+        LinearLayout second = step(box, "2. On the computer, open Chrome, Edge or Safari and type this address:");
+        address = Ui.medium(this, "", 21, Ui.accent);
+        address.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 6));
         address.setTextIsSelectable(true);
-        box.addView(address);
-        box.addView(center("PIN", 12, Ui.subtext));
-        pin = center("", 40, Ui.accent);
+        second.addView(address);
+        TextView copy = Ui.chip(this, L.t("Copy address"), false);
+        copy.setOnClickListener(v -> {
+            ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Aura", address.getText()));
+            Toast.makeText(this, L.t("Address copied"), Toast.LENGTH_SHORT).show();
+        });
+        second.addView(copy);
+        LinearLayout third = step(box, "3. Type this PIN");
+        pin = Ui.medium(this, "", 40, Ui.text);
+        pin.setGravity(Gravity.CENTER);
         pin.setLetterSpacing(0.25f);
         pin.setShadowLayer(Ui.dp(this, 12), 0, 0, Ui.accent);
-        box.addView(pin);
-        box.addView(center("Works with Windows, Mac and Linux. Keep this screen open. The connection is not encrypted, so use it only on a Wi-Fi you trust.", 12, Ui.subtext));
-        page.addView(box, new LinearLayout.LayoutParams(-1, 0, 1));
-        page.addView(Ui.footer(this));
-        setContentView(page);
+        third.addView(pin, new LinearLayout.LayoutParams(-1, -2));
+
+        changes = new Switch(this);
+        changes.setText(L.t("Allow the computer to change files"));
+        changes.setTextColor(Ui.text);
+        ColorStateList tint = new ColorStateList(new int[][]{{android.R.attr.state_checked}, {}}, new int[]{Ui.accent, Ui.subtext});
+        changes.setThumbTintList(tint);
+        changes.setTrackTintList(tint);
+        changes.setChecked(Ui.prefs(this).getBoolean("pc_changes", true));
+        changes.setPadding(Ui.dp(this, 4), Ui.dp(this, 14), Ui.dp(this, 4), Ui.dp(this, 10));
+        changes.setOnCheckedChangeListener((b, on) -> {
+            Ui.prefs(this).edit().putBoolean("pc_changes", on).apply();
+            if (server != null) server.allowChanges = on;
+        });
+        box.addView(changes);
+        TextView note = Ui.label(this, L.t("Keep this screen open. The connection is not encrypted, so use only a Wi-Fi you trust."), 12, Ui.subtext);
+        note.setPadding(Ui.dp(this, 4), 0, Ui.dp(this, 4), 0);
+        box.addView(note);
+
+        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        root.addView(Ui.footer(this));
+        setContentView(root);
     }
 
-    private TextView center(String s, float size, int color) {
-        TextView t = Ui.label(this, s, size, color);
-        t.setGravity(Gravity.CENTER);
-        t.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
-        return t;
+    private LinearLayout step(LinearLayout parent, String text) {
+        LinearLayout card = Ui.column(this);
+        card.setBackground(Ui.round(this, Ui.raised, Ui.line, 18));
+        int p = Ui.dp(this, 16);
+        card.setPadding(p, p, p, p);
+        card.addView(Ui.label(this, L.t(text), 14, Ui.text));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.setMargins(0, Ui.dp(this, 4), 0, Ui.dp(this, 4));
+        parent.addView(card, lp);
+        return card;
     }
 
     @Override protected void onStart() {
         super.onStart();
         String ip = localAddress();
         if (ip == null) {
-            address.setText("Connect the phone to Wi-Fi first");
-            pin.setText("");
+            address.setText(L.t("Connect the phone to Wi-Fi first"));
+            pin.setText("------");
             return;
         }
         try (InputStream in = getAssets().open("web.html")) {
-            ByteArrayOutputStream page = new ByteArrayOutputStream();
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
             byte[] buf = new byte[8192];
             int n;
-            while ((n = in.read(buf)) > 0) page.write(buf, 0, n);
+            while ((n = in.read(buf)) > 0) bytes.write(buf, 0, n);
+            byte[] page = new String(bytes.toByteArray(), StandardCharsets.UTF_8)
+                    .replace("{{VERSION}}", BuildConfig.VERSION_NAME)
+                    .replace("{{LANG}}", L.es ? "es" : "en")
+                    .replace("{{ACCENT}}", String.format("#%06x", Ui.accent & 0xFFFFFF))
+                    .getBytes(StandardCharsets.UTF_8);
             try {
-                server = new WebServer(Environment.getExternalStorageDirectory(), page.toByteArray(), 8765);
+                server = new WebServer(Places.home(), page, 8765, BuildConfig.VERSION_NAME);
             } catch (IOException busyPort) {
-                server = new WebServer(Environment.getExternalStorageDirectory(), page.toByteArray(), 0);
+                server = new WebServer(Places.home(), page, 0, BuildConfig.VERSION_NAME);
             }
+            server.allowChanges = changes.isChecked();
             address.setText("http://" + ip + ":" + server.port());
             pin.setText(server.pin);
         } catch (IOException e) {
-            address.setText("Could not start the connection");
+            address.setText(L.t("Could not start the connection"));
         }
     }
 

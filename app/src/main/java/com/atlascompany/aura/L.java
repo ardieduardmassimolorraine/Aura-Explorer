@@ -1,0 +1,95 @@
+package com.atlascompany.aura;
+
+import android.content.Context;
+
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
+
+/** English is the source text; Spanish is looked up from it. */
+final class L {
+    static boolean es;
+    private static final Map<String, String> ES = new HashMap<>();
+
+    static void load(Context c) {
+        int lang = c.getSharedPreferences("aura", Context.MODE_PRIVATE).getInt("lang", 0);
+        es = lang == 2 || (lang == 0 && "es".equals(Locale.getDefault().getLanguage()));
+    }
+
+    static String t(String s) {
+        if (!es) return s;
+        String v = ES.get(s);
+        return v == null ? s : v;
+    }
+
+    static String f(String s, Object... args) {
+        return String.format(Locale.getDefault(), t(s), args);
+    }
+
+    private static void add(String... pairs) {
+        for (int i = 0; i + 1 < pairs.length; i += 2) ES.put(pairs[i], pairs[i + 1]);
+    }
+
+    static {
+        add("Cannot open this file", "No se puede abrir este archivo");
+        add("Internal", "Interno", "Internal storage", "Almacenamiento interno", "SD card", "Tarjeta SD",
+            "Home", "Inicio", "Up", "Subir", "Places", "Lugares", "New", "Nuevo", "Analyze", "Analizar", "PC link", "Conectar PC",
+            "Search", "Buscar", "Menu", "Menú", "Close", "Cerrar", "Back", "Atrás", "Save", "Guardar", "Cancel", "Cancelar",
+            "OK", "Aceptar", "Done", "Listo", "Share", "Compartir", "Delete", "Eliminar", "Rename", "Renombrar", "Details", "Detalles",
+            "Cut", "Cortar", "Copy", "Copiar", "Move", "Mover", "Paste", "Pegar", "Extract", "Extraer", "Compress", "Comprimir", "More", "Más",
+            "Open", "Abrir", "Open with…", "Abrir con…", "Edit as text", "Editar como texto", "Select all", "Seleccionar todo",
+            "Pin to top", "Fijar arriba", "Unpin", "Desfijar", "Add to Places", "Agregar a Lugares", "Remove from Places", "Quitar de Lugares",
+            "Open in other panel", "Abrir en el otro panel", "New folder with these", "Nueva carpeta con estos",
+            "Sort by", "Ordenar por", "Name", "Nombre", "Newest", "Más recientes", "Largest", "Más grandes", "Type", "Tipo",
+            "Refresh", "Actualizar", "Settings", "Ajustes", "Grid view", "Vista en cuadrícula", "List view", "Vista en lista",
+            "Folder", "Carpeta", "Text file", "Archivo de texto", "Markdown note", "Nota Markdown", "Folder name", "Nombre de la carpeta", "File name", "Nombre del archivo",
+            "%d item", "%d elemento", "%d items", "%d elementos", "%d selected", "%d seleccionados", "Today", "Hoy", "Yesterday", "Ayer",
+            "Empty folder", "Carpeta vacía", "Android does not allow access to this folder", "Android no permite entrar a esta carpeta",
+            "Searching…", "Buscando…", "Nothing found", "Sin resultados", "Search this folder and subfolders", "Buscar en esta carpeta y subcarpetas",
+            "All", "Todo", "Images", "Imágenes", "Videos", "Videos", "Audio", "Audio", "Documents", "Documentos", "Archives", "Comprimidos", "Apps (APK)", "Apps (APK)",
+            "Downloads", "Descargas", "Recent", "Recientes", "%s free", "%s libres", "%s free of %s", "%s libres de %s", "%s used", "%s usados",
+            "Trash", "Papelera", "To Trash", "A la papelera", "Delete forever", "Borrar para siempre", "Delete %d item(s)?", "¿Eliminar %d elemento(s)?",
+            "Trash keeps them recoverable. Deleting forever cannot be undone.", "La papelera permite recuperarlos. Borrar para siempre no se puede deshacer.",
+            "Copy to %d", "Copiar a %d", "Move to %d", "Mover a %d", "Copy %d item(s)", "Copiar %d elemento(s)", "Move %d item(s)", "Mover %d elemento(s)",
+            "To: %s", "A: %s", "Don't ask again", "No volver a preguntar", "Paste %d here", "Pegar %d aquí",
+            "Some names already exist", "Algunos nombres ya existen", "Keep both", "Conservar ambos", "Replace existing", "Reemplazar", "Skip existing", "Omitir",
+            "Copying", "Copiando", "Moving", "Moviendo", "Deleting", "Eliminando", "Moving to Trash", "Enviando a la papelera",
+            "Compressing", "Comprimiendo", "Extracting", "Extrayendo", "Calculating", "Calculando", "Checking", "Revisando", "Cancelling…", "Cancelando…",
+            "Not completed", "No se completó", "Cancelled", "Cancelado",
+            "ZIP name", "Nombre del ZIP", "Password (leave empty for none)", "Contraseña (vacío = sin contraseña)", "Password", "Contraseña",
+            "Extract here, into \"%s\"", "Extraer aquí, en \"%s\"", "Extract into the other panel", "Extraer en el otro panel",
+            "This archive needs a password", "Este archivo necesita contraseña",
+            "Invalid name", "Nombre no válido", "That name already exists", "Ese nombre ya existe", "Could not rename", "No se pudo renombrar",
+            "Could not create it", "No se pudo crear", "No app can open this file", "Ninguna app puede abrir este archivo",
+            "Folders cannot be shared. Compress them first.", "Las carpetas no se comparten. Comprímelas primero.",
+            "Size", "Tamaño", "Files", "Archivos", "Folders", "Carpetas", "Modified", "Modificado",
+            "Allow access to your files", "Permite el acceso a tus archivos", "Allow", "Permitir", "Not now", "Ahora no",
+            "Aura Explorer reads your phone's files directly. Nothing is uploaded anywhere. Turn on \"Allow access to manage all files\" on the next screen.",
+            "Aura Explorer lee los archivos de tu teléfono directamente. Nada se sube a ningún lado. Activa \"Permitir acceso para administrar todos los archivos\" en la siguiente pantalla.",
+            "Pinned", "Fijados", "Add current folder", "Agregar la carpeta actual", "Hold a place to edit it", "Mantén presionado un lugar para editarlo",
+            "Move up", "Subir en la lista", "Move down", "Bajar en la lista", "Remove", "Quitar", "Restore default places", "Restaurar lugares originales",
+            "Storage", "Almacenamiento", "STORAGE", "ALMACENAMIENTO", "SETTINGS", "AJUSTES", "PC LINK", "CONECTAR PC",
+            "Largest files", "Archivos más grandes", "By folder", "Por carpetas", "Scanning… %s files, %s", "Analizando… %s archivos, %s",
+            "Open in panel", "Abrir en el panel", "Show in folder", "Mostrar en su carpeta", "Tap to enter. Hold for options.", "Toca para entrar. Mantén presionado para opciones.",
+            "Delete forever?", "¿Borrar para siempre?", "This cannot be undone.", "No se puede deshacer.",
+            "Appearance", "Apariencia", "Theme", "Tema", "Accent color", "Color principal", "Language", "Idioma", "Automatic", "Automático",
+            "Dark", "Oscuro", "Pure black", "Negro puro", "Graphite", "Grafito", "Light", "Claro",
+            "Neon red", "Rojo neón", "Violet", "Violeta", "Cyan", "Cian", "Emerald", "Esmeralda", "Gold", "Dorado", "Blue", "Azul", "Pink", "Rosa", "Orange", "Naranja",
+            "Animations", "Animaciones", "Compact list", "Lista compacta", "Panels", "Paneles", "Start panels in", "Los paneles inician en",
+            "Last folder used", "La última carpeta usada", "Ask before copy or move", "Preguntar antes de copiar o mover",
+            "When you drop files", "Al soltar archivos arrastrados", "Ask", "Preguntar", "Show hidden files", "Mostrar archivos ocultos",
+            "Show folder sizes", "Mostrar el peso de las carpetas", "Thumbnails", "Miniaturas", "Use built-in viewers and players", "Usar los visores y reproductores propios",
+            "Manage Places", "Administrar Lugares", "About", "Acerca de", "Empty Trash", "Vaciar la papelera", "Trash is empty", "La papelera está vacía",
+            "Unsaved changes", "Cambios sin guardar", "Discard", "Descartar", "Saved", "Guardado", "Could not save", "No se pudo guardar",
+            "This is not a UTF-8 text file", "No es un archivo de texto UTF-8", "Cannot open this file here (limit 512 KB)", "No se puede abrir aquí (límite 512 KB)",
+            "Cannot play this file", "No se puede reproducir este archivo", "Cannot show this file", "No se puede mostrar este archivo",
+            "Queue", "Lista de reproducción", "Shuffle", "Aleatorio", "Repeat", "Repetir", "Previous", "Anterior", "Next", "Siguiente", "Play", "Reproducir",
+            "No computer program needed", "No necesitas instalar nada en la PC",
+            "1. Connect the phone and the computer to the same Wi-Fi", "1. Conecta el teléfono y la computadora al mismo Wi-Fi",
+            "2. On the computer, open Chrome, Edge or Safari and type this address:", "2. En la computadora abre Chrome, Edge o Safari y escribe esta dirección:",
+            "3. Type this PIN", "3. Escribe este PIN", "Copy address", "Copiar dirección", "Address copied", "Dirección copiada",
+            "Allow the computer to change files", "Permitir que la PC modifique archivos",
+            "Keep this screen open. The connection is not encrypted, so use only a Wi-Fi you trust.", "Deja esta pantalla abierta. La conexión no está cifrada: usa solo un Wi-Fi de confianza.",
+            "Connect the phone to Wi-Fi first", "Conecta primero el teléfono al Wi-Fi", "Could not start the connection", "No se pudo iniciar la conexión");
+    }
+}

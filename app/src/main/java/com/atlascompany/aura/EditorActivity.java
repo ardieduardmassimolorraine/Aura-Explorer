@@ -1,7 +1,6 @@
 package com.atlascompany.aura;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.text.Editable;
@@ -79,7 +78,7 @@ public class EditorActivity extends Activity {
     }
 
     private void fail(String message) {
-        Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+        Toast.makeText(this, L.t(message), Toast.LENGTH_LONG).show();
         finish();
     }
 
@@ -91,20 +90,21 @@ public class EditorActivity extends Activity {
             }
             Files.move(part.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
             changed = false;
-            Toast.makeText(this, "Saved", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, L.t("Saved"), Toast.LENGTH_SHORT).show();
             return true;
         } catch (IOException e) {
             part.delete();
-            Toast.makeText(this, "Could not save", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, L.t("Could not save"), Toast.LENGTH_LONG).show();
             return false;
         }
     }
 
     @Override public void onBackPressed() {
         if (!changed) { finish(); return; }
-        new AlertDialog.Builder(this).setTitle("Save changes?")
-                .setPositiveButton("Save", (d, w) -> { if (save()) finish(); })
-                .setNegativeButton("Discard", (d, w) -> finish())
-                .setNeutralButton("Cancel", null).show();
+        new Sheet(this, L.t("Unsaved changes"))
+                .button(L.t("Cancel"), false, null)
+                .button(L.t("Discard"), false, this::finish)
+                .button(L.t("Save"), true, () -> { if (save()) finish(); })
+                .show();
     }
 }

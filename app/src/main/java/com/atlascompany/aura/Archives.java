@@ -1,7 +1,8 @@
 package com.atlascompany.aura;
 
-import net.lingala.zip4j.ZipFile;
+import net.lingala.zip4j.io.outputstream.ZipOutputStream;
 import net.lingala.zip4j.model.ZipParameters;
+import net.lingala.zip4j.model.enums.CompressionMethod;
 import net.lingala.zip4j.model.enums.EncryptionMethod;
 import net.sf.sevenzipjbinding.ExtractAskMode;
 import net.sf.sevenzipjbinding.ExtractOperationResult;
@@ -18,12 +19,16 @@ import net.sf.sevenzipjbinding.SevenZipException;
 import net.sf.sevenzipjbinding.impl.RandomAccessFileInStream;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.RandomAccessFile;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /** ZIP creation (optionally AES encrypted) and extraction of ZIP, RAR, RAR5, 7z, TAR and more. */
@@ -31,55 +36,139 @@ final class Archives {
     private static boolean ready;
 
     /** Loads the native 7-Zip engine explicitly; its desktop auto-setup cannot find files on Android. */
-    private static synchronized void load() throws Exception {
+    private static synchronized void load() throws IOException {
         if (ready) return;
-        System.loadLibrary("7-Zip-JBinding");
-        SevenZip.initLoadedLibraries();
-        ready = true;
+        try {
+            System.loadLibrary("7-Zip-JBinding");
+            SevenZip.initLoadedLibraries();
+            ready = true;
+        } catch (Exception | UnsatisfiedLinkError e) {
+            throw new IOException("The archive engine could not start on this phone: " + e.getMessage(), e);
+        }
     }
+
+    // ---------- create ----------
 
     static void zip(List<File> sources, File out, String password, AtomicBoolean cancel, FileOps.Progress p) throws IOException {
         boolean encrypt = password != null && !password.isEmpty();
+        long total = 0;
+        for (File f : sources) total += FileOps.sizeOf(f, cancel);
+        p.total(total);
         boolean done = false;
-        try (ZipFile zip = new ZipFile(out, encrypt ? password.toCharArray() : null)) {
-            for (File f : sources) {
-                FileOps.check(cancel);
-                p.on(f.getName());
-                ZipParameters params = new ZipParameters();
-                if (encrypt) {
-                    params.setEncryptFiles(true);
-                    params.setEncryptionMethod(EncryptionMethod.AES);
-                }
-                if (f.isDirectory()) zip.addFolder(f, params);
-                else zip.addFile(f, params);
-            }
+        try (ZipOutputStream zip = encrypt ? new ZipOutputStream(new FileOutputStream(out), password.toCharArray())
+                : new ZipOutputStream(new FileOutputStream(out))) {
+            byte[] buf = new byte[1 << 17];
+            for (File f : sources) add(zip, f, f.getName(), out.getCanonicalPath(), encrypt, buf, cancel, p);
             done = true;
         } finally {
             if (!done) out.delete();
         }
     }
 
-    static void extract(File archive, File destDir, String password, AtomicBoolean cancel, FileOps.Progress p) throws IOException {
-        if (!destDir.isDirectory() && !destDir.mkdirs()) throw new IOException("Cannot create " + destDir.getName());
-        try {
-            load();
-        } catch (Exception | UnsatisfiedLinkError e) {
-            throw new IOException("The archive engine could not start on this phone: " + e.getMessage(), e);
+    private static void add(ZipOutputStream zip, File f, String name, String self, boolean encrypt, byte[] buf,
+                            AtomicBoolean cancel, FileOps.Progress p) throws IOException {
+        FileOps.check(cancel);
+        if (Files.isSymbolicLink(f.toPath()) || f.getCanonicalPath().equals(self)) return;
+        p.on(f.getName());
+        ZipParameters params = new ZipParameters();
+        params.setLastModifiedFileTime(f.lastModified());
+        if (f.isDirectory()) {
+            params.setFileNameInZip(name + "/");
+            params.setCompressionMethod(CompressionMethod.STORE);
+            params.setEntrySize(0);
+            zip.putNextEntry(params);
+            zip.closeEntry();
+            File[] children = f.listFiles();
+            if (children == null) throw new IOException("Cannot read " + f.getName());
+            for (File c : children) add(zip, c, name + "/" + c.getName(), self, encrypt, buf, cancel, p);
+            return;
         }
-        try (Opener opener = new Opener(archive, password == null ? "" : password);
+        params.setFileNameInZip(name);
+        params.setCompressionMethod(CompressionMethod.DEFLATE);
+        if (encrypt) {
+            params.setEncryptFiles(true);
+            params.setEncryptionMethod(EncryptionMethod.AES);
+        }
+        zip.putNextEntry(params);
+        try (InputStream in = new FileInputStream(f)) {
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                FileOps.check(cancel);
+                zip.write(buf, 0, n);
+                p.add(n);
+            }
+        }
+        zip.closeEntry();
+    }
+
+    // ---------- read ----------
+
+    static boolean needsPassword(File archive) throws IOException {
+        load();
+        Opener opener = new Opener(archive, "");
+        try (Opener o = opener; IInArchive in = SevenZip.openInArchive(null, o.first(), o)) {
+            int n = in.getNumberOfItems();
+            for (int i = 0; i < n; i++)
+                if (Boolean.TRUE.equals(in.getProperty(i, PropID.ENCRYPTED))) return true;
+            return false;
+        } catch (Exception e) {
+            if (opener.askedPassword) return true;
+            throw new IOException("Could not open this archive. It may be damaged or incomplete.", e);
+        }
+    }
+
+    /**
+     * Extracts into destDir, which must not exist yet: it is removed again if anything fails,
+     * so a failed extraction never leaves half-written files behind.
+     */
+    static void extract(File archive, File destDir, String password, AtomicBoolean cancel, FileOps.Progress p) throws IOException {
+        load();
+        if (destDir.exists()) throw new IOException(destDir.getName() + " already exists");
+        if (!destDir.mkdirs()) throw new IOException("Cannot create " + destDir.getName());
+        boolean done = false;
+        try {
+            unpack(archive, destDir, password == null ? "" : password, cancel, p);
+            String n = archive.getName().toLowerCase(Locale.ROOT);
+            File[] made = destDir.listFiles();
+            if ((n.endsWith(".tar.gz") || n.endsWith(".tgz") || n.endsWith(".tar.bz2") || n.endsWith(".tar.xz"))
+                    && made != null && made.length == 1 && made[0].isFile()) {
+                File tar = new File(destDir, ".aura-tar-" + System.nanoTime());
+                if (made[0].renameTo(tar)) {
+                    unpack(tar, destDir, "", cancel, p);
+                    tar.delete();
+                }
+            }
+            done = true;
+        } finally {
+            if (!done) {
+                try { FileOps.delete(destDir, new AtomicBoolean(), x -> { }); } catch (IOException ignored) { }
+            }
+        }
+    }
+
+    private static void unpack(File archive, File destDir, String password, AtomicBoolean cancel, FileOps.Progress p) throws IOException {
+        String failure = password.isEmpty() ? "Could not extract. The archive may need a password, be damaged or incomplete."
+                : "Could not extract. Wrong password, or the archive is damaged or incomplete.";
+        Extractor ex = null;
+        try (Opener opener = new Opener(archive, password);
              IInArchive in = SevenZip.openInArchive(null, opener.first(), opener)) {
-            Extractor ex = new Extractor(in, archive, destDir, password == null ? "" : password, cancel, p);
+            long total = 0;
+            for (int i = 0; i < in.getNumberOfItems(); i++) {
+                Object size = in.getProperty(i, PropID.SIZE);
+                if (size instanceof Long) total += (Long) size;
+            }
+            p.total(total);
+            ex = new Extractor(in, archive, destDir, password, cancel, p);
             try {
                 in.extract(null, false, ex);
             } finally {
                 ex.closeCurrent();
             }
-            if (ex.error != null) throw new IOException(ex.error);
-        } catch (IOException e) {
-            throw e;
+            if (ex.failed) throw new IOException(failure);
         } catch (Exception e) {
-            String m = cancel.get() ? "Cancelled" : "Could not extract. The file may be damaged or need a password.";
-            throw new IOException(m, e);
+            if (cancel.get()) throw new IOException("Cancelled", e);
+            if (ex != null && ex.reason != null) throw new IOException(ex.reason, e);
+            throw new IOException(failure, e);
         }
     }
 
@@ -89,6 +178,7 @@ final class Archives {
         private final String password;
         private final List<RandomAccessFile> open = new ArrayList<>();
         private String current;
+        boolean askedPassword;
 
         Opener(File file, String password) { this.file = file; this.password = password; }
 
@@ -115,7 +205,11 @@ final class Archives {
             }
         }
 
-        @Override public String cryptoGetTextPassword() { return password; }
+        @Override public String cryptoGetTextPassword() {
+            askedPassword = true;
+            return password;
+        }
+
         @Override public void setTotal(Long files, Long bytes) { }
         @Override public void setCompleted(Long files, Long bytes) { }
 
@@ -131,8 +225,8 @@ final class Archives {
         private final AtomicBoolean cancel;
         private final FileOps.Progress progress;
         private OutputStream out;
-        private File outFile;
-        String error;
+        boolean failed;
+        String reason;
 
         Extractor(IInArchive in, File archive, File dest, String password, AtomicBoolean cancel, FileOps.Progress p) {
             this.in = in; this.archive = archive; this.dest = dest; this.password = password; this.cancel = cancel; this.progress = p;
@@ -140,7 +234,6 @@ final class Archives {
 
         @Override public ISequentialOutStream getStream(int index, ExtractAskMode mode) throws SevenZipException {
             closeCurrent();
-            outFile = null;
             if (cancel.get()) throw new SevenZipException("Cancelled");
             if (mode != ExtractAskMode.EXTRACT) return null;
             String path = (String) in.getProperty(index, PropID.PATH);
@@ -150,9 +243,13 @@ final class Archives {
                 path = dot > 0 ? n.substring(0, dot) : n + ".out";
             }
             File target = new File(dest, path.replace('\\', '/'));
+            File outFile;
             try {
                 // Reject entries such as "../../x" that would escape the destination.
-                if (!FileOps.isInside(target, dest)) throw new SevenZipException("Unsafe path in archive: " + path);
+                if (!FileOps.isInside(target, dest)) {
+                    reason = "Unsafe path inside the archive: " + path;
+                    throw new SevenZipException(reason);
+                }
                 if (Boolean.TRUE.equals(in.getProperty(index, PropID.IS_FOLDER))) {
                     target.mkdirs();
                     return null;
@@ -163,7 +260,8 @@ final class Archives {
             } catch (SevenZipException e) {
                 throw e;
             } catch (IOException e) {
-                throw new SevenZipException("Cannot write " + path, e);
+                reason = "Cannot write " + path;
+                throw new SevenZipException(reason, e);
             }
             progress.on(outFile.getName());
             return data -> {
@@ -171,8 +269,10 @@ final class Archives {
                 try {
                     out.write(data);
                 } catch (IOException e) {
-                    throw new SevenZipException("Write failed. Is there enough free space?", e);
+                    reason = "Writing failed. Is there enough free space?";
+                    throw new SevenZipException(reason, e);
                 }
+                progress.add(data.length);
                 return data.length;
             };
         }
@@ -185,11 +285,7 @@ final class Archives {
 
         @Override public void setOperationResult(ExtractOperationResult result) throws SevenZipException {
             closeCurrent();
-            if (result != ExtractOperationResult.OK) {
-                if (outFile != null) outFile.delete();
-                error = password.isEmpty() ? "Extraction failed. The archive may need a password or be damaged."
-                        : "Extraction failed. Wrong password or damaged archive.";
-            }
+            if (result != ExtractOperationResult.OK) failed = true;
         }
 
         @Override public void prepareOperation(ExtractAskMode mode) { }

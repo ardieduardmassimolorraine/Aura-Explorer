@@ -1,25 +1,30 @@
 package com.atlascompany.aura;
 
+import android.content.ClipData;
 import android.content.Context;
-import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Point;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.TextUtils;
-import android.text.format.DateFormat;
-import android.util.LruCache;
-import android.util.TypedValue;
+import android.view.DragEvent;
 import android.view.Gravity;
+import android.view.View;
 import android.view.ViewGroup;
+import android.view.animation.DecelerateInterpolator;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import java.io.File;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -29,8 +34,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /** One of the two file panels. */
@@ -38,65 +45,100 @@ final class Panel {
     interface Host {
         void openFile(File f);
         void panelChanged(Panel p);
+        void openInOther(File folder);
+        boolean onDrag(Panel target, DragEvent e);
+    }
+
+    /** What travels with a drag and drop gesture. */
+    static final class Drag {
+        final Panel source; final List<File> files;
+        Drag(Panel source, List<File> files) { this.source = source; this.files = files; }
     }
 
     private static final class Item {
-        File file; boolean dir; long size, modified; int count;
+        File file; boolean dir, pinned; long size, modified; int count;
     }
 
-    private static final ExecutorService THUMBS = Executors.newFixedThreadPool(2);
-    private static final LruCache<String, Bitmap> CACHE = new LruCache<String, Bitmap>(8 * 1024 * 1024) {
-        @Override protected int sizeOf(String k, Bitmap v) { return v.getByteCount(); }
-    };
+    static final Map<String, Long> FOLDER_SIZES = new ConcurrentHashMap<>();
+    private static final ExecutorService SIZER = Executors.newFixedThreadPool(2);
 
     final LinearLayout view;
+    final FrameLayout frame;
+    final RecyclerView list;
     final Set<File> selected = new LinkedHashSet<>();
     File dir;
     boolean searching;
 
     private final Context ctx;
     private final Host host;
-    private final TextView path, empty;
-    private final RecyclerView list;
-    private final LinearLayoutManager layout;
+    private final LinearLayout crumbs;
+    private final HorizontalScrollView crumbScroll;
+    private final TextView empty, summary;
     private final Adapter adapter = new Adapter();
     private final List<Item> items = new ArrayList<>();
     private final Map<String, Integer> scroll = new HashMap<>();
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
     private final AtomicInteger generation = new AtomicInteger();
+    private LinearLayoutManager layout;
+    private boolean grid;
+    private File hover, reveal;
 
     Panel(Context c, Host host, File start) {
         this.ctx = c;
         this.host = host;
         this.dir = start;
         view = Ui.column(c);
-        path = Ui.label(c, "", 12, Ui.subtext);
-        path.setSingleLine();
-        path.setEllipsize(TextUtils.TruncateAt.START);
-        path.setPadding(Ui.dp(c, 16), Ui.dp(c, 8), Ui.dp(c, 16), Ui.dp(c, 8));
-        view.addView(path);
+
+        crumbScroll = new HorizontalScrollView(c);
+        crumbScroll.setHorizontalScrollBarEnabled(false);
+        crumbs = Ui.row(c);
+        crumbs.setPadding(Ui.dp(c, 12), Ui.dp(c, 6), Ui.dp(c, 12), Ui.dp(c, 6));
+        crumbScroll.addView(crumbs);
+        view.addView(crumbScroll);
+        summary = Ui.label(c, "", 11, Ui.subtext);
+        summary.setPadding(Ui.dp(c, 16), 0, Ui.dp(c, 16), Ui.dp(c, 6));
+        view.addView(summary);
         view.addView(Ui.divider(c));
 
-        FrameLayout frame = new FrameLayout(c);
+        frame = new FrameLayout(c);
         list = new RecyclerView(c);
-        layout = new LinearLayoutManager(c);
-        list.setLayoutManager(layout);
         list.setAdapter(adapter);
         list.setItemAnimator(null);
         list.setVerticalScrollBarEnabled(true);
+        list.setItemViewCacheSize(16);
+        applyLayout();
         frame.addView(list, new FrameLayout.LayoutParams(-1, -1));
         empty = Ui.label(c, "", 14, Ui.subtext);
         empty.setGravity(Gravity.CENTER);
         frame.addView(empty, new FrameLayout.LayoutParams(-1, -1));
+        frame.setOnDragListener((v, e) -> host.onDrag(this, e));
         view.addView(frame, new LinearLayout.LayoutParams(-1, 0, 1));
     }
 
+    void applyLayout() {
+        grid = Ui.prefs(ctx).getInt("view", 0) == 1;
+        int columns = Math.max(3, (int) (ctx.getResources().getConfiguration().screenWidthDp / 120f));
+        layout = grid ? new GridLayoutManager(ctx, columns) : new LinearLayoutManager(ctx);
+        list.setLayoutManager(layout);
+        list.setAdapter(adapter);
+    }
+
+    // ---------- navigation ----------
+
     void open(File target) {
         scroll.put(dir.getPath(), layout.findFirstVisibleItemPosition());
+        boolean deeper = target.getPath().startsWith(dir.getPath() + "/");
+        boolean changed = !target.equals(dir);
         dir = target;
         selected.clear();
-        refresh();
+        load(changed ? (deeper ? 1 : -1) : 0, false);
+    }
+
+    /** Opens the folder containing a file and highlights it. */
+    void reveal(File f) {
+        reveal = f;
+        if (f.getParentFile() != null) open(f.getParentFile());
     }
 
     /** Returns false when there is nowhere left to go up to. */
@@ -108,52 +150,121 @@ final class Panel {
         return true;
     }
 
-    void refresh() {
+    void refresh() { load(0, true); }
+
+    private void buildCrumbs() {
+        crumbs.removeAllViews();
+        List<File> chain = new ArrayList<>();
+        File volume = Places.home();
+        for (File v : Places.volumes(ctx)) if (dir.getPath().startsWith(v.getPath())) volume = v;
+        for (File f = dir; f != null; f = f.getParentFile()) {
+            chain.add(0, f);
+            if (f.equals(volume)) break;
+        }
+        for (int i = 0; i < chain.size(); i++) {
+            File f = chain.get(i);
+            String name = f.equals(Places.home()) ? L.t("Internal") : f.getName().isEmpty() ? "/" : f.getName();
+            if (i > 0) crumbs.addView(Ui.label(ctx, "›  ", 14, Ui.subtext));
+            TextView chip = Ui.chip(ctx, name, i == chain.size() - 1);
+            chip.setOnClickListener(v -> open(f));
+            chip.setOnLongClickListener(v -> { host.openInOther(f); return true; });
+            crumbs.addView(chip);
+        }
+        crumbScroll.post(() -> crumbScroll.fullScroll(View.FOCUS_RIGHT));
+    }
+
+    private void load(int direction, boolean keepPosition) {
         searching = false;
         final File target = dir;
         final int gen = generation.incrementAndGet();
         final boolean hidden = Ui.prefs(ctx).getBoolean("hidden", false);
         final int sort = Ui.prefs(ctx).getInt("sort", 0);
-        path.setText(target.getPath());
+        final Set<String> pins = new java.util.HashSet<>(Places.pins(ctx));
+        buildCrumbs();
         io.execute(() -> {
             File[] files = target.listFiles();
             List<Item> out = new ArrayList<>();
             if (files != null) for (File f : files) {
-                if (!hidden && f.getName().startsWith(".")) continue;
-                out.add(item(f));
+                if (!hidden && f.getName().startsWith(".") && !target.equals(Places.trash())) continue;
+                Item i = item(f);
+                i.pinned = pins.contains(f.getPath());
+                out.add(i);
             }
             sort(out, sort);
             main.post(() -> {
                 if (gen != generation.get()) return;
-                show(out, files == null ? "Android does not allow access to this folder" : "Empty folder");
-                Integer pos = scroll.get(target.getPath());
-                layout.scrollToPositionWithOffset(pos == null || pos < 0 ? 0 : pos, 0);
+                int keep = layout.findFirstVisibleItemPosition();
+                View first = layout.findViewByPosition(keep);
+                int offset = first == null ? 0 : first.getTop() - list.getPaddingTop();
+                show(out, L.t(files == null ? "Android does not allow access to this folder" : "Empty folder"));
+                if (keepPosition && keep >= 0) layout.scrollToPositionWithOffset(keep, offset);
+                else {
+                    Integer pos = scroll.get(target.getPath());
+                    layout.scrollToPositionWithOffset(pos == null || pos < 0 || direction > 0 ? 0 : pos, 0);
+                }
+                if (reveal != null) {
+                    for (int i = 0; i < items.size(); i++)
+                        if (items.get(i).file.equals(reveal)) layout.scrollToPositionWithOffset(i, Ui.dp(ctx, 80));
+                    hover = reveal;
+                    reveal = null;
+                    adapter.notifyDataSetChanged();
+                    main.postDelayed(() -> setHover(null), 1600);
+                }
+                if (direction != 0 && Ui.animations(ctx)) {
+                    list.setAlpha(0f);
+                    list.setTranslationX(direction * Ui.dp(ctx, 36));
+                    list.animate().alpha(1f).translationX(0).setDuration(190).setInterpolator(new DecelerateInterpolator(1.8f)).start();
+                }
+                if (Ui.prefs(ctx).getBoolean("folder_sizes", true)) measureFolders(out, gen);
             });
         });
     }
 
-    void search(String query) {
+    private void measureFolders(List<Item> loaded, int gen) {
+        AtomicBoolean stale = new AtomicBoolean();
+        for (Item i : loaded) {
+            if (!i.dir || FOLDER_SIZES.containsKey(i.file.getPath())) continue;
+            SIZER.execute(() -> {
+                if (gen != generation.get()) return;
+                long size = FileOps.sizeOf(i.file, stale);
+                FOLDER_SIZES.put(i.file.getPath(), size);
+                main.post(() -> {
+                    if (gen != generation.get()) return;
+                    int at = items.indexOf(i);
+                    if (at >= 0) adapter.notifyItemChanged(at);
+                });
+            });
+        }
+    }
+
+    /** kind 0 means everything, otherwise one of the Ui kinds. */
+    void search(String query, int kind) {
         searching = true;
         selected.clear();
         final String q = query.toLowerCase(Locale.ROOT);
         final File root = dir;
         final int gen = generation.incrementAndGet();
-        path.setText("Results for \"" + query + "\" in " + root.getName());
-        show(new ArrayList<>(), "Searching…");
+        if (q.isEmpty() && kind == 0) {
+            show(new ArrayList<>(), L.t("Search this folder and subfolders"));
+            return;
+        }
+        show(new ArrayList<>(), L.t("Searching…"));
         io.execute(() -> {
             List<Item> out = new ArrayList<>();
-            find(root, q, out, gen);
-            main.post(() -> { if (gen == generation.get()) show(out, "Nothing found"); });
+            find(root, q, kind, out, gen);
+            main.post(() -> { if (gen == generation.get()) show(out, L.t("Nothing found")); });
         });
     }
 
-    private void find(File d, String q, List<Item> out, int gen) {
+    private void find(File d, String q, int kind, List<Item> out, int gen) {
         File[] files = d.listFiles();
         if (files == null) return;
         for (File f : files) {
             if (gen != generation.get() || out.size() >= 500) return;
-            if (f.getName().toLowerCase(Locale.ROOT).contains(q)) out.add(item(f));
-            if (f.isDirectory() && !java.nio.file.Files.isSymbolicLink(f.toPath())) find(f, q, out, gen);
+            if (f.getName().startsWith(".")) continue;
+            boolean folder = f.isDirectory();
+            if (f.getName().toLowerCase(Locale.ROOT).contains(q) && (kind == 0 || (!folder && Ui.kind(f) == kind))) out.add(item(f));
+            if (folder && !Files.isSymbolicLink(f.toPath())) find(f, q, kind, out, gen);
         }
     }
 
@@ -169,14 +280,21 @@ final class Panel {
         return i;
     }
 
+    private static long weight(Item i) {
+        if (!i.dir) return i.size;
+        Long s = FOLDER_SIZES.get(i.file.getPath());
+        return s == null ? 0 : s;
+    }
+
     private static void sort(List<Item> list, int mode) {
         Comparator<Item> byName = (a, b) -> a.file.getName().compareToIgnoreCase(b.file.getName());
         Comparator<Item> c = byName;
         if (mode == 1) c = (a, b) -> Long.compare(b.modified, a.modified);
-        else if (mode == 2) c = (a, b) -> Long.compare(b.size, a.size);
+        else if (mode == 2) c = (a, b) -> Long.compare(weight(b), weight(a));
         else if (mode == 3) c = Comparator.<Item, String>comparing(i -> Ui.ext(i.file)).thenComparing(byName);
+        Comparator<Item> pinned = (a, b) -> Boolean.compare(b.pinned, a.pinned);
         Comparator<Item> folders = (a, b) -> Boolean.compare(b.dir, a.dir);
-        Collections.sort(list, folders.thenComparing(c));
+        Collections.sort(list, pinned.thenComparing(folders).thenComparing(c));
     }
 
     private void show(List<Item> out, String emptyText) {
@@ -184,8 +302,11 @@ final class Panel {
         items.addAll(out);
         empty.setText(out.isEmpty() ? emptyText : "");
         adapter.notifyDataSetChanged();
+        summary.setText(Ui.items(items.size()) + "   ·   " + L.f("%s free", Ui.size(dir.getFreeSpace())));
         host.panelChanged(this);
     }
+
+    // ---------- selection ----------
 
     void selectAll() {
         for (Item i : items) selected.add(i.file);
@@ -194,6 +315,7 @@ final class Panel {
     }
 
     void clearSelection() {
+        if (selected.isEmpty()) return;
         selected.clear();
         adapter.notifyDataSetChanged();
         host.panelChanged(this);
@@ -205,46 +327,110 @@ final class Panel {
         host.panelChanged(this);
     }
 
-    private final class Holder extends RecyclerView.ViewHolder {
+    // ---------- drag and drop ----------
+
+    /** The folder row under a point of the frame, or null. */
+    File folderAt(float x, float y) {
+        View child = list.findChildViewUnder(x - list.getTranslationX(), y);
+        if (child == null) return null;
+        int p = list.getChildAdapterPosition(child);
+        return p >= 0 && p < items.size() && items.get(p).dir ? items.get(p).file : null;
+    }
+
+    void setHover(File f) {
+        if (f == null ? hover == null : f.equals(hover)) return;
+        File old = hover;
+        hover = f;
+        for (int i = 0; i < items.size(); i++) {
+            File x = items.get(i).file;
+            if (x.equals(old) || x.equals(f)) adapter.notifyItemChanged(i);
+        }
+    }
+
+    private void startDrag(View v) {
+        List<File> files = new ArrayList<>(selected);
+        String text = files.size() == 1 ? files.get(0).getName() : L.f("%d selected", files.size());
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setTextSize(Ui.dp(ctx, 14));
+        String shown = TextUtils.ellipsize(text, new android.text.TextPaint(paint), Ui.dp(ctx, 190), TextUtils.TruncateAt.MIDDLE).toString();
+        int w = (int) paint.measureText(shown) + Ui.dp(ctx, 36), h = Ui.dp(ctx, 46);
+        View.DragShadowBuilder shadow = new View.DragShadowBuilder(v) {
+            @Override public void onProvideShadowMetrics(Point size, Point touch) {
+                size.set(w, h);
+                touch.set(w / 2, h);
+            }
+
+            @Override public void onDrawShadow(Canvas canvas) {
+                paint.setColor(Ui.accent);
+                canvas.drawRoundRect(0, 0, w, h, h / 2f, h / 2f, paint);
+                paint.setColor(0xFFFFFFFF);
+                canvas.drawText(shown, Ui.dp(ctx, 18), h / 2f - (paint.ascent() + paint.descent()) / 2f, paint);
+            }
+        };
+        v.startDragAndDrop((ClipData) null, shadow, new Drag(this, files), 0);
+    }
+
+    // ---------- rows ----------
+
+    private static final class Holder extends RecyclerView.ViewHolder {
         final ImageView icon;
         final TextView name, info;
 
-        Holder(LinearLayout row, ImageView icon, TextView name, TextView info) {
+        Holder(View row, ImageView icon, TextView name, TextView info) {
             super(row);
             this.icon = icon; this.name = name; this.info = info;
         }
     }
 
     private final class Adapter extends RecyclerView.Adapter<Holder> {
+        @Override public int getItemViewType(int position) { return grid ? 1 : 0; }
+
         @Override public Holder onCreateViewHolder(ViewGroup parent, int type) {
-            LinearLayout row = Ui.row(ctx);
+            boolean compact = Ui.prefs(ctx).getBoolean("compact", false);
+            boolean cell = type == 1;
+            LinearLayout row = cell ? Ui.column(ctx) : Ui.row(ctx);
             row.setLayoutParams(new RecyclerView.LayoutParams(-1, -2));
-            row.setPadding(Ui.dp(ctx, 14), Ui.dp(ctx, 9), Ui.dp(ctx, 14), Ui.dp(ctx, 9));
-            TypedValue tv = new TypedValue();
-            ctx.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, tv, true);
-            row.setForeground(ctx.getDrawable(tv.resourceId));
+            int v = Ui.dp(ctx, compact ? 5 : 9);
+            row.setPadding(Ui.dp(ctx, cell ? 6 : 14), v, Ui.dp(ctx, cell ? 6 : 14), v);
+            Ui.ripple(row, false);
             ImageView icon = new ImageView(ctx);
-            row.addView(icon, new LinearLayout.LayoutParams(Ui.dp(ctx, 42), Ui.dp(ctx, 42)));
+            int size = Ui.dp(ctx, cell ? 76 : compact ? 34 : 44);
+            row.addView(icon, new LinearLayout.LayoutParams(size, size));
             LinearLayout texts = Ui.column(ctx);
-            texts.setPadding(Ui.dp(ctx, 14), 0, 0, 0);
-            TextView name = Ui.label(ctx, "", 15, Ui.text);
-            name.setSingleLine();
+            TextView name = Ui.label(ctx, "", cell ? 12 : 15, Ui.text);
             name.setEllipsize(TextUtils.TruncateAt.MIDDLE);
-            TextView info = Ui.label(ctx, "", 11, Ui.subtext);
+            name.setSingleLine();
+            TextView info = Ui.label(ctx, "", cell ? 10 : 11.5f, Ui.subtext);
+            info.setSingleLine();
             texts.addView(name);
             texts.addView(info);
-            row.addView(texts, new LinearLayout.LayoutParams(0, -2, 1));
+            if (cell) {
+                row.setGravity(Gravity.CENTER_HORIZONTAL);
+                name.setGravity(Gravity.CENTER);
+                info.setGravity(Gravity.CENTER);
+                texts.setPadding(0, Ui.dp(ctx, 4), 0, 0);
+                row.addView(texts, new LinearLayout.LayoutParams(-1, -2));
+            } else {
+                texts.setPadding(Ui.dp(ctx, 14), 0, 0, 0);
+                row.addView(texts, new LinearLayout.LayoutParams(0, -2, 1));
+            }
             return new Holder(row, icon, name, info);
         }
 
         @Override public void onBindViewHolder(Holder h, int position) {
             Item i = items.get(position);
             boolean sel = selected.contains(i.file);
-            h.name.setText(i.file.getName());
-            String when = DateFormat.format("dd MMM yyyy  HH:mm", i.modified).toString();
-            h.info.setText((i.dir ? i.count + (i.count == 1 ? " item" : " items") : Ui.size(i.size)) + "   ·   " + when);
-            h.itemView.setBackgroundColor(sel ? Ui.alpha(Ui.accent, 0x33) : 0);
-            icon(h.icon, i, sel);
+            h.name.setText((i.pinned ? "★ " : "") + i.file.getName());
+            String weight;
+            if (i.dir) {
+                Long s = FOLDER_SIZES.get(i.file.getPath());
+                weight = Ui.items(i.count) + (s == null ? "" : "  ·  " + Ui.size(s));
+            } else weight = Ui.size(i.size);
+            if (grid) h.info.setText(i.dir && FOLDER_SIZES.containsKey(i.file.getPath()) ? Ui.size(FOLDER_SIZES.get(i.file.getPath())) : i.dir ? Ui.items(i.count) : weight);
+            else if (searching) h.info.setText(weight + "  ·  " + String.valueOf(i.file.getParent()).replace(Places.home().getPath(), L.t("Internal")));
+            else h.info.setText(weight + "  ·  " + Ui.date(ctx, i.modified));
+            h.itemView.setBackgroundColor(sel || i.file.equals(hover) ? Ui.alpha(Ui.accent, 0x33) : 0);
+            Thumbs.bind(h.icon, i.file, i.dir, i.modified, sel);
             h.itemView.setOnClickListener(v -> {
                 int p = h.getBindingAdapterPosition();
                 if (p < 0) return;
@@ -254,7 +440,9 @@ final class Panel {
             });
             h.itemView.setOnLongClickListener(v -> {
                 int p = h.getBindingAdapterPosition();
-                if (p >= 0) toggle(i.file, p);
+                if (p < 0) return true;
+                if (!selected.contains(i.file)) toggle(i.file, p);
+                startDrag(v);
                 return true;
             });
             h.icon.setOnClickListener(v -> {
@@ -266,47 +454,8 @@ final class Panel {
         @Override public int getItemCount() { return items.size(); }
     }
 
-    private void icon(ImageView v, Item i, boolean sel) {
-        final String key = i.file.getPath() + i.modified;
-        v.setTag(key);
-        int tint = i.dir ? Ui.accent : Ui.subtext;
-        v.setBackground(Ui.round(ctx, Ui.alpha(tint, 0x22), sel ? Ui.accent : 0, 12));
-        v.setClipToOutline(true);
-        Bitmap cached = sel ? null : CACHE.get(key);
-        if (cached != null) {
-            v.setPadding(0, 0, 0, 0);
-            v.setColorFilter(null);
-            v.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            v.setImageBitmap(cached);
-            return;
-        }
-        int p = Ui.dp(ctx, 9);
-        v.setPadding(p, p, p, p);
-        v.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        v.setImageResource(sel ? R.drawable.ic_check : Ui.iconFor(i.file, i.dir));
-        v.setColorFilter(sel ? Ui.accent : tint);
-        if (sel || i.dir || !Ui.isImage(i.file)) return;
-        THUMBS.execute(() -> {
-            if (!key.equals(v.getTag())) return;
-            BitmapFactory.Options o = new BitmapFactory.Options();
-            o.inJustDecodeBounds = true;
-            BitmapFactory.decodeFile(i.file.getPath(), o);
-            if (o.outWidth <= 0) return;
-            o.inSampleSize = 1;
-            while (Math.min(o.outWidth, o.outHeight) / (o.inSampleSize * 2) >= 128) o.inSampleSize *= 2;
-            o.inJustDecodeBounds = false;
-            Bitmap b = BitmapFactory.decodeFile(i.file.getPath(), o);
-            if (b == null) return;
-            CACHE.put(key, b);
-            main.post(() -> {
-                if (!key.equals(v.getTag()) || selected.contains(i.file)) return;
-                v.setPadding(0, 0, 0, 0);
-                v.setColorFilter(null);
-                v.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                v.setImageBitmap(b);
-            });
-        });
+    void close() {
+        generation.incrementAndGet();
+        io.shutdownNow();
     }
-
-    void close() { io.shutdownNow(); }
 }

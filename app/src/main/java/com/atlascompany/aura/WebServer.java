@@ -1,6 +1,7 @@
 package com.atlascompany.aura;
 
 import java.io.BufferedInputStream;
+import java.io.BufferedOutputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
@@ -13,6 +14,7 @@ import java.net.Socket;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.HashMap;
@@ -20,26 +22,31 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 /**
- * Small local-network server so a computer browser can browse, download and upload.
+ * Small local-network server so a computer can browse and manage the phone's files.
  * Every API call needs a session obtained with the PIN shown on the phone.
- * Pure Java (no Android classes) so it can be tested on a desktop.
+ * Pure Java (no Android classes) so it can be tested on a desktop. See docs/PC-LINK-API.md.
  */
 final class WebServer {
     private static final int MAX_ATTEMPTS = 5;
 
     final String pin;
-    private final String token;
+    volatile boolean allowChanges = true;
+    private final String token, version;
     private final File root;
     private final byte[] page;
     private final ServerSocket socket;
     private final ExecutorService pool = Executors.newFixedThreadPool(8);
     private int failures;
 
-    WebServer(File root, byte[] page, int port) throws IOException {
+    WebServer(File root, byte[] page, int port, String version) throws IOException {
         this.root = root.getCanonicalFile();
         this.page = page;
+        this.version = version;
         SecureRandom r = new SecureRandom();
         pin = String.format(Locale.ROOT, "%06d", r.nextInt(1_000_000));
         byte[] t = new byte[24];
@@ -71,7 +78,7 @@ final class WebServer {
         try (Socket c = client) {
             c.setSoTimeout(30_000);
             InputStream in = new BufferedInputStream(c.getInputStream());
-            OutputStream out = c.getOutputStream();
+            OutputStream out = new BufferedOutputStream(c.getOutputStream(), 1 << 16);
             String first = readLine(in);
             if (first == null) return;
             String[] req = first.split(" ");
@@ -120,25 +127,51 @@ final class WebServer {
             return;
         }
         File f = resolve(query.getOrDefault("path", ""));
-        if (method.equals("GET") && path.equals("/api/list")) {
+        boolean get = method.equals("GET");
+        if (get && path.equals("/api/info")) {
+            reply(out, "200 OK", "application/json", "{\"app\":\"Aura Explorer\",\"version\":" + json(version) + ",\"api\":1,\"free\":"
+                    + root.getFreeSpace() + ",\"total\":" + root.getTotalSpace() + ",\"changes\":" + allowChanges + "}", "");
+        } else if (get && path.equals("/api/list")) {
             reply(out, "200 OK", "application/json", list(f), "");
-        } else if (method.equals("GET") && path.equals("/api/download") && f.isFile()) {
-            String name = URLEncoder.encode(f.getName(), "UTF-8").replace("+", "%20");
-            head(out, "200 OK", "application/octet-stream", f.length(), "Content-Disposition: attachment; filename*=UTF-8''" + name + "\r\n");
-            try (InputStream file = new FileInputStream(f)) {
-                byte[] buf = new byte[1 << 16];
-                int n;
-                while ((n = file.read(buf)) > 0) out.write(buf, 0, n);
-            }
-        } else if (method.equals("PUT") && path.equals("/api/upload") && ours && f.isDirectory()) {
+        } else if (get && path.equals("/api/search") && f.isDirectory()) {
+            StringBuilder s = new StringBuilder("[");
+            search(f, query.getOrDefault("q", "").toLowerCase(Locale.ROOT), s, new int[1]);
+            reply(out, "200 OK", "application/json", s.append(']').toString(), "");
+        } else if (get && path.equals("/api/download") && f.isFile()) {
+            sendFile(out, f, "application/octet-stream", "Content-Disposition: attachment; filename*=UTF-8''" + encode(f.getName()) + "\r\n");
+        } else if (get && path.equals("/api/view") && f.isFile() && imageType(f.getName()) != null) {
+            sendFile(out, f, imageType(f.getName()), "");
+        } else if (get && path.equals("/api/zip") && f.isDirectory()) {
+            // Length is unknown while zipping, so the end of the connection marks the end of the file.
+            out.write(("HTTP/1.1 200 OK\r\nContent-Type: application/zip\r\nConnection: close\r\nContent-Disposition: attachment; filename*=UTF-8''"
+                    + encode(f.equals(root) ? "Phone" : f.getName()) + ".zip\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+            ZipOutputStream zip = new ZipOutputStream(out);
+            zip(zip, f, "");
+            zip.finish();
+        } else if (!ours) {
+            reply(out, "404 Not Found", "text/plain", "Not found", "");
+        } else if (!allowChanges) {
+            reply(out, "403 Forbidden", "text/plain", "Changes are turned off on the phone", "");
+        } else if (method.equals("PUT") && path.equals("/api/upload") && f.isDirectory()) {
             upload(f, query.get("name"), Long.parseLong(headers.get("content-length")), in);
             reply(out, "200 OK", "text/plain", "ok", "");
-        } else if (method.equals("POST") && path.equals("/api/mkdir") && ours && f.isDirectory()) {
-            boolean ok = child(f, query.get("name")).mkdir();
-            reply(out, ok ? "200 OK" : "409 Conflict", "text/plain", ok ? "ok" : "exists", "");
+        } else if (method.equals("POST") && path.equals("/api/mkdir") && f.isDirectory()) {
+            result(out, child(f, query.get("name")).mkdir());
+        } else if (method.equals("POST") && path.equals("/api/rename") && !f.equals(root) && f.exists()) {
+            File to = child(f.getParentFile(), query.get("name"));
+            result(out, !to.exists() && f.renameTo(to));
+        } else if (method.equals("POST") && path.equals("/api/trash") && !f.equals(root) && f.exists()) {
+            File trash = new File(root, ".AuraTrash");
+            trash.mkdirs();
+            if (f.equals(trash)) throw new IOException("trash");
+            synchronized (this) { result(out, f.renameTo(FileOps.unique(new File(trash, f.getName())))); }
         } else {
             reply(out, "404 Not Found", "text/plain", "Not found", "");
         }
+    }
+
+    private static void result(OutputStream out, boolean ok) throws IOException {
+        reply(out, ok ? "200 OK" : "409 Conflict", "text/plain", ok ? "ok" : "That did not work. Does the name already exist?", "");
     }
 
     private synchronized void login(String given, OutputStream out) throws IOException {
@@ -164,6 +197,42 @@ final class WebServer {
         return new File(dir, name);
     }
 
+    private static void sendFile(OutputStream out, File f, String type, String extra) throws IOException {
+        head(out, "200 OK", type, f.length(), extra);
+        try (InputStream in = new FileInputStream(f)) {
+            copy(in, out);
+        }
+    }
+
+    private static void copy(InputStream in, OutputStream out) throws IOException {
+        byte[] buf = new byte[1 << 16];
+        int n;
+        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+    }
+
+    private static void zip(ZipOutputStream zip, File dir, String prefix) throws IOException {
+        File[] files = dir.listFiles();
+        if (files == null) return;
+        for (File f : files) {
+            if (f.getName().startsWith(".") || Files.isSymbolicLink(f.toPath())) continue;
+            if (f.isDirectory()) zip(zip, f, prefix + f.getName() + "/");
+            else {
+                zip.putNextEntry(new ZipEntry(prefix + f.getName()));
+                try (InputStream in = new FileInputStream(f)) { copy(in, zip); }
+                zip.closeEntry();
+            }
+        }
+    }
+
+    private static String imageType(String name) {
+        String n = name.toLowerCase(Locale.ROOT);
+        if (n.endsWith(".jpg") || n.endsWith(".jpeg")) return "image/jpeg";
+        if (n.endsWith(".png")) return "image/png";
+        if (n.endsWith(".gif")) return "image/gif";
+        if (n.endsWith(".webp")) return "image/webp";
+        return null;
+    }
+
     private void upload(File dir, String name, long length, InputStream in) throws IOException {
         File target = child(dir, name);
         File part = new File(dir, ".aura-upload-" + System.nanoTime());
@@ -186,16 +255,37 @@ final class WebServer {
         }
     }
 
+    private static void entry(StringBuilder s, File f, String path) {
+        if (s.length() > 1) s.append(',');
+        s.append("{\"name\":").append(json(f.getName())).append(",\"dir\":").append(f.isDirectory())
+                .append(",\"size\":").append(f.isDirectory() ? 0 : f.length()).append(",\"time\":").append(f.lastModified());
+        if (path != null) s.append(",\"path\":").append(json(path));
+        s.append('}');
+    }
+
     private static String list(File dir) {
         StringBuilder s = new StringBuilder("[");
         File[] files = dir.listFiles();
-        if (files != null) for (File f : files) {
-            if (f.getName().startsWith(".")) continue;
-            if (s.length() > 1) s.append(',');
-            s.append("{\"name\":").append(json(f.getName())).append(",\"dir\":").append(f.isDirectory())
-                    .append(",\"size\":").append(f.isDirectory() ? 0 : f.length()).append(",\"time\":").append(f.lastModified()).append('}');
-        }
+        if (files != null) for (File f : files) if (!f.getName().startsWith(".")) entry(s, f, null);
         return s.append(']').toString();
+    }
+
+    private void search(File dir, String q, StringBuilder s, int[] count) {
+        File[] files = dir.listFiles();
+        if (files == null || q.isEmpty()) return;
+        for (File f : files) {
+            if (count[0] >= 300) return;
+            if (f.getName().startsWith(".") || Files.isSymbolicLink(f.toPath())) continue;
+            if (f.getName().toLowerCase(Locale.ROOT).contains(q)) {
+                entry(s, f, f.getPath().substring(root.getPath().length() + 1));
+                count[0]++;
+            }
+            if (f.isDirectory()) search(f, q, s, count);
+        }
+    }
+
+    private static String encode(String s) throws IOException {
+        return URLEncoder.encode(s, "UTF-8").replace("+", "%20");
     }
 
     private static String json(String v) {

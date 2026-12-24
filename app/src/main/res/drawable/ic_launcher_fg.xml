@@ -1,8 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- aura ring -->
+    <path android:strokeColor="#26FF1744" android:strokeWidth="5" android:pathData="M54,20a34,34 0,1 1,-0.1 0z" />
+    <path android:strokeColor="#99FF4D6D" android:strokeWidth="0.8" android:pathData="M54,20a34,34 0,1 1,-0.1 0z" />
     <!-- outer glow -->
-    <path android:strokeColor="#40FF1744" android:strokeWidth="9" android:strokeLineJoin="round"
+    <path android:strokeColor="#22FF1744" android:strokeWidth="14" android:strokeLineJoin="round"
+        android:pathData="M54,27 L78,79 L65,79 L54,54 L43,79 L30,79 Z" />
+    <path android:strokeColor="#55FF1744" android:strokeWidth="7" android:strokeLineJoin="round"
         android:pathData="M54,27 L78,79 L65,79 L54,54 L43,79 L30,79 Z" />
     <path android:fillColor="#FF1744" android:strokeColor="#FF8095" android:strokeWidth="1.2" android:strokeLineJoin="round"
         android:pathData="M54,27 L78,79 L65,79 L54,54 L43,79 L30,79 Z" />

@@ -1,0 +1,18 @@
+# GitHub deletes a cache that goes unused for 7 days. This one holds the signing key that lets
+# updates install over the app, so it is read every few days.
+name: Keep the signing key
+
+on:
+  schedule:
+    - cron: '17 6 */4 * *'
+  workflow_dispatch:
+
+jobs:
+  touch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: aura-debug-keystore-v1
+          fail-on-cache-miss: true

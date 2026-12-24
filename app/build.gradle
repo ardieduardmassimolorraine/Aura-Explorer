@@ -8,9 +8,11 @@ android {
         applicationId 'com.atlascompany.aura'
         minSdk 26
         targetSdk 34
-        versionCode 1
-        versionName '1.0.0'
-        ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
+        versionCode 2
+        versionName '2.0.0'
+        // Phones use ARM. The automated tests pass -PtestAbi=x86_64 to run on an emulator.
+        ndk { abiFilters(*((project.findProperty('testAbi') ?: 'arm64-v8a,armeabi-v7a').split(','))) }
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
     buildFeatures { buildConfig true }
     packaging { jniLibs { useLegacyPackaging true } }
@@ -27,4 +29,11 @@ dependencies {
     implementation 'androidx.viewpager2:viewpager2:1.1.0'
     implementation 'net.lingala.zip4j:zip4j:2.11.5'
     implementation 'com.sorrowblue.sevenzipjbinding:7-Zip-JBinding-4Android:16.02-2.03.1'
+    implementation 'androidx.media3:media3-exoplayer:1.5.1'
+    implementation 'androidx.media3:media3-ui:1.5.1'
+    implementation 'androidx.media3:media3-session:1.5.1'
+
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+    androidTestImplementation 'androidx.test.uiautomator:uiautomator:2.3.0'
 }

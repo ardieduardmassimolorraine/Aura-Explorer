@@ -14,7 +14,11 @@ import java.util.concurrent.atomic.AtomicBoolean;
 final class FileOps {
     static final int KEEP_BOTH = 0, REPLACE = 1, SKIP = 2;
 
-    interface Progress { void on(String name); }
+    interface Progress {
+        void on(String name);
+        default void total(long bytes) { }
+        default void add(long bytes) { }
+    }
 
     static boolean isInside(File child, File parent) throws IOException {
         String c = child.getCanonicalPath(), p = parent.getCanonicalPath();
@@ -30,6 +34,15 @@ final class FileOps {
         File out;
         do { out = new File(f.getParentFile(), base + " (" + i++ + ")" + ext); } while (out.exists());
         return out;
+    }
+
+    static long sizeOf(File f, AtomicBoolean cancel) {
+        if (cancel.get() || Files.isSymbolicLink(f.toPath())) return 0;
+        if (!f.isDirectory()) return f.length();
+        long sum = 0;
+        File[] children = f.listFiles();
+        if (children != null) for (File c : children) sum += sizeOf(c, cancel);
+        return sum;
     }
 
     static void transfer(File src, File destDir, boolean move, int conflict, AtomicBoolean cancel, Progress p) throws IOException {
@@ -64,9 +77,9 @@ final class FileOps {
         File part = unique(new File(target.getParentFile(), ".aura-part-" + System.nanoTime()));
         try {
             try (InputStream in = new FileInputStream(src); OutputStream out = new FileOutputStream(part)) {
-                byte[] buf = new byte[1 << 17];
+                byte[] buf = new byte[1 << 18];
                 int n;
-                while ((n = in.read(buf)) > 0) { check(cancel); out.write(buf, 0, n); }
+                while ((n = in.read(buf)) > 0) { check(cancel); out.write(buf, 0, n); p.add(n); }
             }
             part.setLastModified(src.lastModified());
             Files.move(part.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);

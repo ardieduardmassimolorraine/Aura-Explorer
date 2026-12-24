@@ -1,0 +1,267 @@
+package com.atlascompany.aura;
+
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.Point;
+import android.os.Environment;
+import android.os.SystemClock;
+import android.view.InputDevice;
+import android.view.MotionEvent;
+import android.widget.EditText;
+
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.test.uiautomator.By;
+import androidx.test.uiautomator.BySelector;
+import androidx.test.uiautomator.UiDevice;
+import androidx.test.uiautomator.UiObject2;
+import androidx.test.uiautomator.Until;
+
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+
+/** Uses the app the way a person does, and keeps a picture of every screen. */
+@RunWith(AndroidJUnit4.class)
+public class UiTest {
+    private final Context app = InstrumentationRegistry.getInstrumentation().getTargetContext();
+    private final UiDevice device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
+    private final File sd = Environment.getExternalStorageDirectory();
+    private final File root = new File(sd, "AuraTest");
+    private final File target = new File(sd, "AuraTarget");
+    private final File shots = new File(sd, "Download/aura-shots");
+
+    @Before public void prepare() throws Exception {
+        Fixtures.wipe(root);
+        Fixtures.wipe(target);
+        root.mkdirs();
+        target.mkdirs();
+        shots.mkdirs();
+        write(new File(root, "Projects/readme.txt"), "project");
+        write(new File(root, "Move me/inside.txt"), "moved by drag");
+        write(new File(root, "notes.txt"), "Aura Explorer\nEdit this note.");
+        write(new File(root, "report.txt"), "copied by drag");
+        for (String name : new String[]{"photo.jpg", "photo2.jpg", "clip.mp4", "song.mp3", "doc.pdf", "pass.rar", "tree.zip"})
+            Fixtures.copy(name, root);
+        Ui.prefs(app).edit().clear().putInt("lang", 1)
+                .putString("last_a", root.getPath()).putString("last_b", target.getPath()).commit();
+    }
+
+    private static void write(File f, String text) throws IOException {
+        f.getParentFile().mkdirs();
+        try (FileOutputStream out = new FileOutputStream(f)) { out.write(text.getBytes("UTF-8")); }
+    }
+
+    private void launch() {
+        app.startActivity(new Intent(app, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        assertNotNull("main screen", find(By.text("AURA EXPLORER")));
+        SystemClock.sleep(800);
+    }
+
+    private UiObject2 find(BySelector by) {
+        return device.wait(Until.findObject(by), 8000);
+    }
+
+    /** A file in the list, scrolling to it when it is below the edge of the screen. */
+    private UiObject2 row(String name) {
+        UiObject2 o = device.wait(Until.findObject(By.text(name)), 2500);
+        int w = device.getDisplayWidth(), h = device.getDisplayHeight();
+        for (int i = 0; o == null && i < 6; i++) {
+            boolean down = i < 3;
+            device.swipe(w / 2, down ? h * 7 / 10 : h * 4 / 10, w / 2, down ? h * 4 / 10 : h * 7 / 10, 30);
+            o = device.wait(Until.findObject(By.text(name)), 800);
+        }
+        if (o == null) shot("failed-missing-" + name);
+        assertNotNull("not in the list: " + name, o);
+        return o;
+    }
+
+    private void open(String name) {
+        row(name).click();
+        SystemClock.sleep(700);
+    }
+
+    private void tap(BySelector by) {
+        UiObject2 o = find(by);
+        if (o == null) shot("failed-missing");
+        assertNotNull("not on screen: " + by, o);
+        o.click();
+        SystemClock.sleep(700);
+    }
+
+    private void shot(String name) {
+        SystemClock.sleep(500);
+        device.takeScreenshot(new File(shots, name + ".png"));
+    }
+
+    private void drag(BySelector from, BySelector to) {
+        UiObject2 a = find(from), b = find(to);
+        assertNotNull("drag source " + from, a);
+        assertNotNull("drag target " + to, b);
+        Point p = a.getVisibleCenter(), q = b.getVisibleCenter();
+        // Hold until the long press starts the drag, move, then let go.
+        long down = SystemClock.uptimeMillis();
+        touch(down, MotionEvent.ACTION_DOWN, p.x, p.y);
+        SystemClock.sleep(1100);
+        for (int i = 1; i <= 30; i++) {
+            touch(down, MotionEvent.ACTION_MOVE, p.x + (q.x - p.x) * i / 30f, p.y + (q.y - p.y) * i / 30f);
+            SystemClock.sleep(16);
+        }
+        SystemClock.sleep(200);
+        touch(down, MotionEvent.ACTION_UP, q.x, q.y);
+        SystemClock.sleep(900);
+    }
+
+    private void touch(long down, int action, float x, float y) {
+        MotionEvent e = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0);
+        e.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+        InstrumentationRegistry.getInstrumentation().getUiAutomation().injectInputEvent(e, true);
+        e.recycle();
+    }
+
+    private boolean waitFor(File f) {
+        for (int i = 0; i < 80 && !f.exists(); i++) SystemClock.sleep(100);
+        return f.exists();
+    }
+
+    @Test public void dragFolderToOtherPanelAndMove() {
+        launch();
+        shot("01-panels");
+        drag(By.text("Move me"), By.textStartsWith("2  ·"));
+        assertNotNull("copy or move question", find(By.text("Move")));
+        shot("02-drop-question");
+        tap(By.text("Move"));
+        assertTrue("folder moved", waitFor(new File(target, "Move me/inside.txt")));
+        assertTrue("source removed", !new File(root, "Move me").exists());
+    }
+
+    @Test public void dragFileOntoFolderAndCopy() {
+        launch();
+        drag(By.text("report.txt"), By.text("Projects"));
+        tap(By.text("Copy"));
+        assertTrue(waitFor(new File(root, "Projects/report.txt")));
+        assertTrue("copy keeps the original", new File(root, "report.txt").exists());
+    }
+
+    @Test public void dropWithoutAskingWhenSet() {
+        Ui.prefs(app).edit().putInt("drop", 1).commit();
+        launch();
+        drag(By.text("report.txt"), By.textStartsWith("2  ·"));
+        assertTrue(waitFor(new File(target, "report.txt")));
+    }
+
+    private void openRar(String password) {
+        open("pass.rar");
+        tap(By.textStartsWith("Extract here"));
+        UiObject2 field = find(By.clazz(EditText.class));
+        assertNotNull("password question", field);
+        shot("03-rar-password");
+        field.setText(password);
+        tap(By.text("OK"));
+    }
+
+    @Test public void extractRarWithPassword() throws Exception {
+        launch();
+        openRar("secret");
+        File big = new File(root, "pass/sub/big.bin");
+        assertTrue("extracted", waitFor(new File(root, "pass/hello.txt")) && waitFor(big));
+        SystemClock.sleep(1500);
+        assertTrue(Fixtures.sha256(big).equals(Fixtures.manifest().get("sub/big.bin")));
+        shot("04-rar-extracted");
+    }
+
+    @Test public void wrongRarPasswordExplains() {
+        launch();
+        openRar("nope");
+        assertNotNull("error message", find(By.text("Not completed")));
+        shot("05-rar-wrong-password");
+        assertTrue("nothing left behind", !new File(root, "pass").exists());
+    }
+
+    @Test public void openFromAnotherApp() throws Exception {
+        device.executeShellCommand("am start -W -a android.intent.action.VIEW -t application/vnd.rar -d file://"
+                + new File(root, "pass.rar").getPath() + " -n " + app.getPackageName() + "/.OpenActivity");
+        assertNotNull("archive options", find(By.textStartsWith("Extract here")));
+        shot("06-open-with");
+    }
+
+    @Test public void builtInViewers() {
+        launch();
+        String[][] files = {{"photo.jpg", "10-photo"}, {"clip.mp4", "11-video"}, {"song.mp3", "12-audio"},
+                {"doc.pdf", "13-pdf"}, {"notes.txt", "14-editor"}};
+        for (String[] f : files) {
+            open(f[0]);
+            SystemClock.sleep(2000);
+            shot(f[1]);
+            assertTrue("still in Aura after " + f[0], device.hasObject(By.pkg(app.getPackageName()).depth(0)));
+            if (f[0].equals("song.mp3")) assertNotNull("player queue", find(By.text("Queue")));
+            device.pressBack();
+            if (find(By.text("AURA EXPLORER")) == null) device.pressBack();
+            assertNotNull("back after " + f[0], find(By.text("AURA EXPLORER")));
+        }
+    }
+
+    @Test public void toolsAndScreens() {
+        launch();
+        open("pass.rar");
+        device.pressBack();
+        SystemClock.sleep(600);
+        row("photo.jpg").longClick();
+        SystemClock.sleep(700);
+        shot("20-selection");
+        tap(By.desc("Close"));
+        tap(By.desc("Search"));
+        find(By.clazz(EditText.class)).setText("photo");
+        SystemClock.sleep(1200);
+        assertNotNull("search result", find(By.text("photo2.jpg")));
+        shot("21-search");
+        tap(By.desc("Back"));
+        tap(By.desc("Grid view"));
+        shot("22-grid");
+        tap(By.desc("List view"));
+        tap(By.text("Places"));
+        shot("23-places");
+        device.pressBack();
+        tap(By.text("New"));
+        shot("24-new");
+        device.pressBack();
+        tap(By.text("Analyze"));
+        SystemClock.sleep(2500);
+        shot("25-analyzer");
+        device.pressBack();
+        tap(By.text("Home"));
+        SystemClock.sleep(2500);
+        shot("26-home");
+        tap(By.text("Images"));
+        SystemClock.sleep(1500);
+        shot("27-gallery");
+        device.pressBack();
+        device.pressBack();
+        tap(By.text("PC link"));
+        shot("28-pc-link");
+        device.pressBack();
+        tap(By.desc("Menu"));
+        tap(By.text("Settings"));
+        shot("29-settings");
+    }
+
+    @Test public void themesAndSpanish() {
+        String[] names = {"dark", "black", "light", "graphite"};
+        for (int mode = 1; mode < 4; mode++) {
+            Ui.prefs(app).edit().putInt("mode", mode).commit();
+            launch();
+            shot("30-theme-" + names[mode]);
+        }
+        Ui.prefs(app).edit().putInt("mode", 0).putInt("lang", 2).commit();
+        launch();
+        shot("31-spanish");
+        assertNotNull("Spanish labels", find(By.text("Lugares")));
+    }
+}
