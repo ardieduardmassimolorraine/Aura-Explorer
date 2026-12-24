@@ -1,0 +1,1070 @@
+Starting a Gradle Daemon (subsequent builds will be faster)
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :app:generateDebugBuildConfig
+> Task :app:javaPreCompileDebug
+> Task :app:generateDebugResValues
+> Task :app:checkDebugAarMetadata
+> Task :app:mapDebugSourceSetPaths
+> Task :app:generateDebugResources
+> Task :app:packageDebugResources
+> Task :app:mergeDebugResources
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDebug
+> Task :app:parseDebugLocalResources
+> Task :app:processDebugMainManifest
+> Task :app:processDebugManifest
+> Task :app:mergeDebugShaders
+> Task :app:compileDebugShaders NO-SOURCE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:mergeDebugAssets
+> Task :app:processDebugManifestForPackage
+> Task :app:desugarDebugFileDependencies
+> Task :app:processDebugJavaRes NO-SOURCE
+> Task :app:compressDebugAssets
+> Task :app:processDebugResources
+> Task :app:mergeDebugJavaResource
+
+> Task :app:compileDebugJavaWithJavac
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:6: error: cannot access ExtractAskMode
+import net.sf.sevenzipjbinding.ExtractAskMode;
+                              ^
+  bad class file: /home/runner/.gradle/caches/8.11.1/transforms/c6082ae1e5e7e758118c986004d030a3/transformed/7-Zip-JBinding-4Android-16.02-2.03.1-api.jar(/net/sf/sevenzipjbinding/ExtractAskMode.class)
+    class file has wrong version 65.0, should be 61.0
+    Please remove or make sure it appears in the correct subdirectory of the classpath.
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:7: error: cannot access ExtractOperationResult
+import net.sf.sevenzipjbinding.ExtractOperationResult;
+                              ^
+  bad class file: /home/runner/.gradle/caches/8.11.1/transforms/c6082ae1e5e7e758118c986004d030a3/transformed/7-Zip-JBinding-4Android-16.02-2.03.1-api.jar(/net/sf/sevenzipjbinding/ExtractOperationResult.class)
+    class file has wrong version 65.0, should be 61.0
+    Please remove or make sure it appears in the correct subdirectory of the classpath.
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:8: error: cannot access IArchiveExtractCallback
+import net.sf.sevenzipjbinding.IArchiveExtractCallback;
+                              ^
+  bad class file: /home/runner/.gradle/caches/8.11.1/transforms/c6082ae1e5e7e758118c986004d030a3/transformed/7-Zip-JBinding-4Android-16.02-2.03.1-api.jar(/net/sf/sevenzipjbinding/IArchiveExtractCallback.class)
+    class file has wrong version 65.0, should be 61.0
+    Please remove or make sure it appears in the correct subdirectory of the classpath.
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:9: error: cannot access IArchiveOpenCallback
+import net.sf.sevenzipjbinding.IArchiveOpenCallback;
+                              ^
+  bad class file: /home/runner/.gradle/caches/8.11.1/transforms/c6082ae1e5e7e758118c986004d030a3/transformed/7-Zip-JBinding-4Android-16.02-2.03.1-api.jar(/net/sf/sevenzipjbinding/IArchiveOpenCallback.class)
+    class file has wrong version 65.0, should be 61.0
+    Please remove or make sure it appears in the correct subdirectory of the classpath.
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:10: error: cannot access IArchiveOpenVolumeCallback
+import net.sf.sevenzipjbinding.IArchiveOpenVolumeCallback;
+                              ^
+  bad class file: /home/runner/.gradle/caches/8.11.1/transforms/c6082ae1e5e7e758118c986004d030a3/transformed/7-Zip-JBinding-4Android-16.02-2.03.1-api.jar(/net/sf/sevenzipjbinding/IArchiveOpenVolumeCallback.class)
+    class file has wrong version 65.0, should be 61.0
+    Please remove or make sure it appears in the correct subdirectory of the classpath.
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:11: error: cannot access ICryptoGetTextPassword
+import net.sf.sevenzipjbinding.ICryptoGetTextPassword;
+                              ^
+  bad class file: /home/runner/.gradle/caches/8.11.1/transforms/c6082ae1e5e7e758118c986004d030a3/transformed/7-Zip-JBinding-4Android-16.02-2.03.1-api.jar(/net/sf/sevenzipjbinding/ICryptoGetTextPassword.class)
+    class file has wrong version 65.0, should be 61.0
+    Please remove or make sure it appears in the correct subdirectory of the classpath.
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:12: error: cannot access IInArchive
+import net.sf.sevenzipjbinding.IInArchive;
+                              ^
+  bad class file: /home/runner/.gradle/caches/8.11.1/transforms/c6082ae1e5e7e758118c986004d030a3/transformed/7-Zip-JBinding-4Android-16.02-2.03.1-api.jar(/net/sf/sevenzipjbinding/IInArchive.class)
+    class file has wrong version 65.0, should be 61.0
+    Please remove or make sure it appears in the correct subdirectory of the classpath.
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:13: error: cannot access IInStream
+import net.sf.sevenzipjbinding.IInStream;
+                              ^
+  bad class file: /home/runner/.gradle/caches/8.11.1/transforms/c6082ae1e5e7e758118c986004d030a3/transformed/7-Zip-JBinding-4Android-16.02-2.03.1-api.jar(/net/sf/sevenzipjbinding/IInStream.class)
+    class file has wrong version 65.0, should be 61.0
+    Please remove or make sure it appears in the correct subdirectory of the classpath.
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:14: error: cannot access ISequentialOutStream
+import net.sf.sevenzipjbinding.ISequentialOutStream;
+                              ^
+  bad class file: /home/runner/.gradle/caches/8.11.1/transforms/c6082ae1e5e7e758118c986004d030a3/transformed/7-Zip-JBinding-4Android-16.02-2.03.1-api.jar(/net/sf/sevenzipjbinding/ISequentialOutStream.class)
+    class file has wrong version 65.0, should be 61.0
+    Please remove or make sure it appears in the correct subdirectory of the classpath.
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:15: error: cannot access PropID
+import net.sf.sevenzipjbinding.PropID;
+                              ^
+  bad class file: /home/runner/.gradle/caches/8.11.1/transforms/c6082ae1e5e7e758118c986004d030a3/transformed/7-Zip-JBinding-4Android-16.02-2.03.1-api.jar(/net/sf/sevenzipjbinding/PropID.class)
+    class file has wrong version 65.0, should be 61.0
+    Please remove or make sure it appears in the correct subdirectory of the classpath.
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:16: error: cannot access SevenZip
+import net.sf.sevenzipjbinding.SevenZip;
+                              ^
+  bad class file: /home/runner/.gradle/caches/8.11.1/transforms/c6082ae1e5e7e758118c986004d030a3/transformed/7-Zip-JBinding-4Android-16.02-2.03.1-api.jar(/net/sf/sevenzipjbinding/SevenZip.class)
+    class file has wrong version 65.0, should be 61.0
+    Please remove or make sure it appears in the correct subdirectory of the classpath.
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:17: error: cannot access SevenZipException
+import net.sf.sevenzipjbinding.SevenZipException;
+                              ^
+  bad class file: /home/runner/.gradle/caches/8.11.1/transforms/c6082ae1e5e7e758118c986004d030a3/transformed/7-Zip-JBinding-4Android-16.02-2.03.1-api.jar(/net/sf/sevenzipjbinding/SevenZipException.class)
+    class file has wrong version 65.0, should be 61.0
+    Please remove or make sure it appears in the correct subdirectory of the classpath.
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:18: error: cannot access RandomAccessFileInStream
+import net.sf.sevenzipjbinding.impl.RandomAccessFileInStream;
+                                   ^
+  bad class file: /home/runner/.gradle/caches/8.11.1/transforms/c6082ae1e5e7e758118c986004d030a3/transformed/7-Zip-JBinding-4Android-16.02-2.03.1-api.jar(/net/sf/sevenzipjbinding/impl/RandomAccessFileInStream.class)
+    class file has wrong version 65.0, should be 61.0
+    Please remove or make sure it appears in the correct subdirectory of the classpath.
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:73: error: cannot find symbol
+    private static final class Opener implements IArchiveOpenCallback, IArchiveOpenVolumeCallback, ICryptoGetTextPassword, AutoCloseable {
+                                                 ^
+  symbol:   class IArchiveOpenCallback
+  location: class Archives
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:73: error: cannot find symbol
+    private static final class Opener implements IArchiveOpenCallback, IArchiveOpenVolumeCallback, ICryptoGetTextPassword, AutoCloseable {
+                                                                       ^
+  symbol:   class IArchiveOpenVolumeCallback
+  location: class Archives
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:73: error: cannot find symbol
+    private static final class Opener implements IArchiveOpenCallback, IArchiveOpenVolumeCallback, ICryptoGetTextPassword, AutoCloseable {
+                                                                                                   ^
+  symbol:   class ICryptoGetTextPassword
+  location: class Archives
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:81: error: cannot find symbol
+        IInStream first() throws IOException {
+        ^
+  symbol:   class IInStream
+  location: class Opener
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:88: error: cannot find symbol
+        @Override public Object getProperty(PropID id) { return id == PropID.NAME ? current : null; }
+                                            ^
+  symbol:   class PropID
+  location: class Opener
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:90: error: cannot find symbol
+        @Override public IInStream getStream(String name) {
+                         ^
+  symbol:   class IInStream
+  location: class Opener
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:113: error: cannot find symbol
+    private static final class Extractor implements IArchiveExtractCallback, ICryptoGetTextPassword {
+                                                    ^
+  symbol:   class IArchiveExtractCallback
+  location: class Archives
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:113: error: cannot find symbol
+    private static final class Extractor implements IArchiveExtractCallback, ICryptoGetTextPassword {
+                                                                             ^
+  symbol:   class ICryptoGetTextPassword
+  location: class Archives
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:114: error: cannot find symbol
+        private final IInArchive in;
+                      ^
+  symbol:   class IInArchive
+  location: class Extractor
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:123: error: cannot find symbol
+        Extractor(IInArchive in, File archive, File dest, String password, AtomicBoolean cancel, FileOps.Progress p) {
+                  ^
+  symbol:   class IInArchive
+  location: class Extractor
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:127: error: cannot find symbol
+        @Override public ISequentialOutStream getStream(int index, ExtractAskMode mode) throws SevenZipException {
+                                                                   ^
+  symbol:   class ExtractAskMode
+  location: class Extractor
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:127: error: cannot find symbol
+        @Override public ISequentialOutStream getStream(int index, ExtractAskMode mode) throws SevenZipException {
+                         ^
+  symbol:   class ISequentialOutStream
+  location: class Extractor
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:127: error: cannot find symbol
+        @Override public ISequentialOutStream getStream(int index, ExtractAskMode mode) throws SevenZipException {
+                                                                                               ^
+  symbol:   class SevenZipException
+  location: class Extractor
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:166: error: cannot find symbol
+        void closeCurrent() throws SevenZipException {
+                                   ^
+  symbol:   class SevenZipException
+  location: class Extractor
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:172: error: cannot find symbol
+        @Override public void setOperationResult(ExtractOperationResult result) throws SevenZipException {
+                                                 ^
+  symbol:   class ExtractOperationResult
+  location: class Extractor
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:172: error: cannot find symbol
+        @Override public void setOperationResult(ExtractOperationResult result) throws SevenZipException {
+                                                                                       ^
+  symbol:   class SevenZipException
+  location: class Extractor
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:181: error: cannot find symbol
+        @Override public void prepareOperation(ExtractAskMode mode) { }
+                                               ^
+  symbol:   class ExtractAskMode
+  location: class Extractor
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:56: error: cannot find symbol
+             IInArchive in = SevenZip.openInArchive(null, opener.first(), opener)) {
+             ^
+  symbol:   class IInArchive
+  location: class Archives
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:56: error: cannot find symbol
+             IInArchive in = SevenZip.openInArchive(null, opener.first(), opener)) {
+                             ^
+  symbol:   variable SevenZip
+  location: class Archives
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:85: error: cannot find symbol
+            return new RandomAccessFileInStream(r);
+                       ^
+  symbol:   class RandomAccessFileInStream
+  location: class Opener
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:88: error: method does not override or implement a method from a supertype
+        @Override public Object getProperty(PropID id) { return id == PropID.NAME ? current : null; }
+        ^
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:88: error: cannot find symbol
+        @Override public Object getProperty(PropID id) { return id == PropID.NAME ? current : null; }
+                                                                      ^
+  symbol:   variable PropID
+  location: class Opener
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:90: error: method does not override or implement a method from a supertype
+        @Override public IInStream getStream(String name) {
+        ^
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:98: error: cannot find symbol
+                return new RandomAccessFileInStream(r);
+                           ^
+  symbol:   class RandomAccessFileInStream
+  location: class Opener
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:104: error: method does not override or implement a method from a supertype
+        @Override public String cryptoGetTextPassword() { return password; }
+        ^
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:105: error: method does not override or implement a method from a supertype
+        @Override public void setTotal(Long files, Long bytes) { }
+        ^
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:106: error: method does not override or implement a method from a supertype
+        @Override public void setCompleted(Long files, Long bytes) { }
+        ^
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:127: error: method does not override or implement a method from a supertype
+        @Override public ISequentialOutStream getStream(int index, ExtractAskMode mode) throws SevenZipException {
+        ^
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:130: error: cannot find symbol
+            if (cancel.get()) throw new SevenZipException("Cancelled");
+                                        ^
+  symbol:   class SevenZipException
+  location: class Extractor
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:131: error: cannot find symbol
+            if (mode != ExtractAskMode.EXTRACT) return null;
+                        ^
+  symbol:   variable ExtractAskMode
+  location: class Extractor
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:132: error: cannot find symbol
+            String path = (String) in.getProperty(index, PropID.PATH);
+                                                         ^
+  symbol:   variable PropID
+  location: class Extractor
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:141: error: cannot find symbol
+                if (!FileOps.isInside(target, dest)) throw new SevenZipException("Unsafe path in archive: " + path);
+                                                               ^
+  symbol:   class SevenZipException
+  location: class Extractor
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:142: error: cannot find symbol
+                if (Boolean.TRUE.equals(in.getProperty(index, PropID.IS_FOLDER))) {
+                                                              ^
+  symbol:   variable PropID
+  location: class Extractor
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:149: error: cannot find symbol
+            } catch (SevenZipException e) {
+                     ^
+  symbol:   class SevenZipException
+  location: class Extractor
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:152: error: cannot find symbol
+                throw new SevenZipException("Cannot write " + path, e);
+                          ^
+  symbol:   class SevenZipException
+  location: class Extractor
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:156: error: cannot find symbol
+                if (cancel.get()) throw new SevenZipException("Cancelled");
+                                            ^
+  symbol:   class SevenZipException
+  location: class Extractor
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:160: error: cannot find symbol
+                    throw new SevenZipException("Write failed. Is there enough free space?", e);
+                              ^
+  symbol:   class SevenZipException
+  location: class Extractor
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:168: error: cannot find symbol
+            try { out.close(); } catch (IOException e) { throw new SevenZipException("Write failed", e); }
+                                                                   ^
+  symbol:   class SevenZipException
+  location: class Extractor
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:172: error: method does not override or implement a method from a supertype
+        @Override public void setOperationResult(ExtractOperationResult result) throws SevenZipException {
+        ^
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:174: error: cannot find symbol
+            if (result != ExtractOperationResult.OK) {
+                          ^
+  symbol:   variable ExtractOperationResult
+  location: class Extractor
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:181: error: method does not override or implement a method from a supertype
+        @Override public void prepareOperation(ExtractAskMode mode) { }
+        ^
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:182: error: method does not override or implement a method from a supertype
+        @Override public void setTotal(long total) { }
+        ^
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:183: error: method does not override or implement a method from a supertype
+        @Override public void setCompleted(long value) { }
+        ^
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:184: error: method does not override or implement a method from a supertype
+        @Override public String cryptoGetTextPassword() { return password; }
+        ^
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+57 errors
+
+> Task :app:compileDebugJavaWithJavac FAILED
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798070460978.json
+[Incubating] Problems report is available at: file:///home/runner/work/Aura-Explorer/Aura-Explorer/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:compileDebugJavaWithJavac'.
+> Compilation failed; see the compiler output below.
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:88: error: method does not override or implement a method from a supertype
+          @Override public Object getProperty(PropID id) { return id == PropID.NAME ? current : null; }
+          ^
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:90: error: method does not override or implement a method from a supertype
+          @Override public IInStream getStream(String name) {
+          ^
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:104: error: method does not override or implement a method from a supertype
+          @Override public String cryptoGetTextPassword() { return password; }
+          ^
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:105: error: method does not override or implement a method from a supertype
+          @Override public void setTotal(Long files, Long bytes) { }
+          ^
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:106: error: method does not override or implement a method from a supertype
+          @Override public void setCompleted(Long files, Long bytes) { }
+          ^
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:127: error: method does not override or implement a method from a supertype
+          @Override public ISequentialOutStream getStream(int index, ExtractAskMode mode) throws SevenZipException {
+          ^
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:172: error: method does not override or implement a method from a supertype
+          @Override public void setOperationResult(ExtractOperationResult result) throws SevenZipException {
+          ^
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:181: error: method does not override or implement a method from a supertype
+          @Override public void prepareOperation(ExtractAskMode mode) { }
+          ^
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:182: error: method does not override or implement a method from a supertype
+          @Override public void setTotal(long total) { }
+          ^
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:183: error: method does not override or implement a method from a supertype
+          @Override public void setCompleted(long value) { }
+          ^
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:184: error: method does not override or implement a method from a supertype
+          @Override public String cryptoGetTextPassword() { return password; }
+          ^
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:6: error: cannot access ExtractAskMode
+  import net.sf.sevenzipjbinding.ExtractAskMode;
+                                ^
+    bad class file: /home/runner/.gradle/caches/8.11.1/transforms/c6082ae1e5e7e758118c986004d030a3/transformed/7-Zip-JBinding-4Android-16.02-2.03.1-api.jar(/net/sf/sevenzipjbinding/ExtractAskMode.class)
+      class file has wrong version 65.0, should be 61.0
+      Please remove or make sure it appears in the correct subdirectory of the classpath.
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:7: error: cannot access ExtractOperationResult
+  import net.sf.sevenzipjbinding.ExtractOperationResult;
+                                ^
+    bad class file: /home/runner/.gradle/caches/8.11.1/transforms/c6082ae1e5e7e758118c986004d030a3/transformed/7-Zip-JBinding-4Android-16.02-2.03.1-api.jar(/net/sf/sevenzipjbinding/ExtractOperationResult.class)
+      class file has wrong version 65.0, should be 61.0
+      Please remove or make sure it appears in the correct subdirectory of the classpath.
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:8: error: cannot access IArchiveExtractCallback
+  import net.sf.sevenzipjbinding.IArchiveExtractCallback;
+                                ^
+    bad class file: /home/runner/.gradle/caches/8.11.1/transforms/c6082ae1e5e7e758118c986004d030a3/transformed/7-Zip-JBinding-4Android-16.02-2.03.1-api.jar(/net/sf/sevenzipjbinding/IArchiveExtractCallback.class)
+      class file has wrong version 65.0, should be 61.0
+      Please remove or make sure it appears in the correct subdirectory of the classpath.
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:9: error: cannot access IArchiveOpenCallback
+  import net.sf.sevenzipjbinding.IArchiveOpenCallback;
+                                ^
+    bad class file: /home/runner/.gradle/caches/8.11.1/transforms/c6082ae1e5e7e758118c986004d030a3/transformed/7-Zip-JBinding-4Android-16.02-2.03.1-api.jar(/net/sf/sevenzipjbinding/IArchiveOpenCallback.class)
+      class file has wrong version 65.0, should be 61.0
+      Please remove or make sure it appears in the correct subdirectory of the classpath.
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:10: error: cannot access IArchiveOpenVolumeCallback
+  import net.sf.sevenzipjbinding.IArchiveOpenVolumeCallback;
+                                ^
+    bad class file: /home/runner/.gradle/caches/8.11.1/transforms/c6082ae1e5e7e758118c986004d030a3/transformed/7-Zip-JBinding-4Android-16.02-2.03.1-api.jar(/net/sf/sevenzipjbinding/IArchiveOpenVolumeCallback.class)
+      class file has wrong version 65.0, should be 61.0
+      Please remove or make sure it appears in the correct subdirectory of the classpath.
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:11: error: cannot access ICryptoGetTextPassword
+  import net.sf.sevenzipjbinding.ICryptoGetTextPassword;
+                                ^
+    bad class file: /home/runner/.gradle/caches/8.11.1/transforms/c6082ae1e5e7e758118c986004d030a3/transformed/7-Zip-JBinding-4Android-16.02-2.03.1-api.jar(/net/sf/sevenzipjbinding/ICryptoGetTextPassword.class)
+      class file has wrong version 65.0, should be 61.0
+      Please remove or make sure it appears in the correct subdirectory of the classpath.
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:12: error: cannot access IInArchive
+  import net.sf.sevenzipjbinding.IInArchive;
+                                ^
+    bad class file: /home/runner/.gradle/caches/8.11.1/transforms/c6082ae1e5e7e758118c986004d030a3/transformed/7-Zip-JBinding-4Android-16.02-2.03.1-api.jar(/net/sf/sevenzipjbinding/IInArchive.class)
+      class file has wrong version 65.0, should be 61.0
+      Please remove or make sure it appears in the correct subdirectory of the classpath.
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:13: error: cannot access IInStream
+  import net.sf.sevenzipjbinding.IInStream;
+                                ^
+    bad class file: /home/runner/.gradle/caches/8.11.1/transforms/c6082ae1e5e7e758118c986004d030a3/transformed/7-Zip-JBinding-4Android-16.02-2.03.1-api.jar(/net/sf/sevenzipjbinding/IInStream.class)
+      class file has wrong version 65.0, should be 61.0
+      Please remove or make sure it appears in the correct subdirectory of the classpath.
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:14: error: cannot access ISequentialOutStream
+  import net.sf.sevenzipjbinding.ISequentialOutStream;
+                                ^
+    bad class file: /home/runner/.gradle/caches/8.11.1/transforms/c6082ae1e5e7e758118c986004d030a3/transformed/7-Zip-JBinding-4Android-16.02-2.03.1-api.jar(/net/sf/sevenzipjbinding/ISequentialOutStream.class)
+      class file has wrong version 65.0, should be 61.0
+      Please remove or make sure it appears in the correct subdirectory of the classpath.
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:15: error: cannot access PropID
+  import net.sf.sevenzipjbinding.PropID;
+                                ^
+    bad class file: /home/runner/.gradle/caches/8.11.1/transforms/c6082ae1e5e7e758118c986004d030a3/transformed/7-Zip-JBinding-4Android-16.02-2.03.1-api.jar(/net/sf/sevenzipjbinding/PropID.class)
+      class file has wrong version 65.0, should be 61.0
+      Please remove or make sure it appears in the correct subdirectory of the classpath.
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:16: error: cannot access SevenZip
+  import net.sf.sevenzipjbinding.SevenZip;
+                                ^
+    bad class file: /home/runner/.gradle/caches/8.11.1/transforms/c6082ae1e5e7e758118c986004d030a3/transformed/7-Zip-JBinding-4Android-16.02-2.03.1-api.jar(/net/sf/sevenzipjbinding/SevenZip.class)
+      class file has wrong version 65.0, should be 61.0
+      Please remove or make sure it appears in the correct subdirectory of the classpath.
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:17: error: cannot access SevenZipException
+  import net.sf.sevenzipjbinding.SevenZipException;
+                                ^
+    bad class file: /home/runner/.gradle/caches/8.11.1/transforms/c6082ae1e5e7e758118c986004d030a3/transformed/7-Zip-JBinding-4Android-16.02-2.03.1-api.jar(/net/sf/sevenzipjbinding/SevenZipException.class)
+      class file has wrong version 65.0, should be 61.0
+      Please remove or make sure it appears in the correct subdirectory of the classpath.
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:18: error: cannot access RandomAccessFileInStream
+  import net.sf.sevenzipjbinding.impl.RandomAccessFileInStream;
+                                     ^
+    bad class file: /home/runner/.gradle/caches/8.11.1/transforms/c6082ae1e5e7e758118c986004d030a3/transformed/7-Zip-JBinding-4Android-16.02-2.03.1-api.jar(/net/sf/sevenzipjbinding/impl/RandomAccessFileInStream.class)
+      class file has wrong version 65.0, should be 61.0
+      Please remove or make sure it appears in the correct subdirectory of the classpath.
+  Note: Recompile with -Xlint:deprecation for details.
+  Note: Some input files use or override a deprecated API.
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:73: error: cannot find symbol
+      private static final class Opener implements IArchiveOpenCallback, IArchiveOpenVolumeCallback, ICryptoGetTextPassword, AutoCloseable {
+                                                   ^
+    symbol:   class IArchiveOpenCallback
+    location: class Archives
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:73: error: cannot find symbol
+      private static final class Opener implements IArchiveOpenCallback, IArchiveOpenVolumeCallback, ICryptoGetTextPassword, AutoCloseable {
+                                                                         ^
+    symbol:   class IArchiveOpenVolumeCallback
+    location: class Archives
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:73: error: cannot find symbol
+      private static final class Opener implements IArchiveOpenCallback, IArchiveOpenVolumeCallback, ICryptoGetTextPassword, AutoCloseable {
+                                                                                                     ^
+    symbol:   class ICryptoGetTextPassword
+    location: class Archives
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:81: error: cannot find symbol
+          IInStream first() throws IOException {
+          ^
+    symbol:   class IInStream
+    location: class Opener
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:88: error: cannot find symbol
+          @Override public Object getProperty(PropID id) { return id == PropID.NAME ? current : null; }
+                                              ^
+    symbol:   class PropID
+    location: class Opener
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:90: error: cannot find symbol
+          @Override public IInStream getStream(String name) {
+                           ^
+    symbol:   class IInStream
+    location: class Opener
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:113: error: cannot find symbol
+      private static final class Extractor implements IArchiveExtractCallback, ICryptoGetTextPassword {
+                                                      ^
+    symbol:   class IArchiveExtractCallback
+    location: class Archives
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:113: error: cannot find symbol
+      private static final class Extractor implements IArchiveExtractCallback, ICryptoGetTextPassword {
+                                                                               ^
+    symbol:   class ICryptoGetTextPassword
+    location: class Archives
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:114: error: cannot find symbol
+          private final IInArchive in;
+                        ^
+    symbol:   class IInArchive
+    location: class Extractor
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:123: error: cannot find symbol
+          Extractor(IInArchive in, File archive, File dest, String password, AtomicBoolean cancel, FileOps.Progress p) {
+                    ^
+    symbol:   class IInArchive
+    location: class Extractor
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:127: error: cannot find symbol
+          @Override public ISequentialOutStream getStream(int index, ExtractAskMode mode) throws SevenZipException {
+                                                                     ^
+    symbol:   class ExtractAskMode
+    location: class Extractor
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:127: error: cannot find symbol
+          @Override public ISequentialOutStream getStream(int index, ExtractAskMode mode) throws SevenZipException {
+                           ^
+    symbol:   class ISequentialOutStream
+    location: class Extractor
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:127: error: cannot find symbol
+          @Override public ISequentialOutStream getStream(int index, ExtractAskMode mode) throws SevenZipException {
+                                                                                                 ^
+    symbol:   class SevenZipException
+    location: class Extractor
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:166: error: cannot find symbol
+          void closeCurrent() throws SevenZipException {
+                                     ^
+    symbol:   class SevenZipException
+    location: class Extractor
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:172: error: cannot find symbol
+          @Override public void setOperationResult(ExtractOperationResult result) throws SevenZipException {
+                                                   ^
+    symbol:   class ExtractOperationResult
+    location: class Extractor
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:172: error: cannot find symbol
+          @Override public void setOperationResult(ExtractOperationResult result) throws SevenZipException {
+                                                                                         ^
+    symbol:   class SevenZipException
+    location: class Extractor
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:181: error: cannot find symbol
+          @Override public void prepareOperation(ExtractAskMode mode) { }
+                                                 ^
+    symbol:   class ExtractAskMode
+    location: class Extractor
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:56: error: cannot find symbol
+               IInArchive in = SevenZip.openInArchive(null, opener.first(), opener)) {
+               ^
+    symbol:   class IInArchive
+    location: class Archives
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:56: error: cannot find symbol
+               IInArchive in = SevenZip.openInArchive(null, opener.first(), opener)) {
+                               ^
+    symbol:   variable SevenZip
+    location: class Archives
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:85: error: cannot find symbol
+              return new RandomAccessFileInStream(r);
+                         ^
+    symbol:   class RandomAccessFileInStream
+    location: class Opener
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:88: error: cannot find symbol
+          @Override public Object getProperty(PropID id) { return id == PropID.NAME ? current : null; }
+                                                                        ^
+    symbol:   variable PropID
+    location: class Opener
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:98: error: cannot find symbol
+                  return new RandomAccessFileInStream(r);
+                             ^
+    symbol:   class RandomAccessFileInStream
+    location: class Opener
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:130: error: cannot find symbol
+              if (cancel.get()) throw new SevenZipException("Cancelled");
+                                          ^
+    symbol:   class SevenZipException
+    location: class Extractor
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:131: error: cannot find symbol
+              if (mode != ExtractAskMode.EXTRACT) return null;
+                          ^
+    symbol:   variable ExtractAskMode
+    location: class Extractor
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:132: error: cannot find symbol
+              String path = (String) in.getProperty(index, PropID.PATH);
+                                                           ^
+    symbol:   variable PropID
+    location: class Extractor
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:141: error: cannot find symbol
+                  if (!FileOps.isInside(target, dest)) throw new SevenZipException("Unsafe path in archive: " + path);
+                                                                 ^
+    symbol:   class SevenZipException
+    location: class Extractor
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:142: error: cannot find symbol
+                  if (Boolean.TRUE.equals(in.getProperty(index, PropID.IS_FOLDER))) {
+                                                                ^
+    symbol:   variable PropID
+    location: class Extractor
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:149: error: cannot find symbol
+              } catch (SevenZipException e) {
+                       ^
+    symbol:   class SevenZipException
+    location: class Extractor
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:152: error: cannot find symbol
+                  throw new SevenZipException("Cannot write " + path, e);
+                            ^
+    symbol:   class SevenZipException
+    location: class Extractor
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:156: error: cannot find symbol
+                  if (cancel.get()) throw new SevenZipException("Cancelled");
+                                              ^
+    symbol:   class SevenZipException
+    location: class Extractor
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:160: error: cannot find symbol
+                      throw new SevenZipException("Write failed. Is there enough free space?", e);
+                                ^
+    symbol:   class SevenZipException
+    location: class Extractor
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:168: error: cannot find symbol
+              try { out.close(); } catch (IOException e) { throw new SevenZipException("Write failed", e); }
+                                                                     ^
+    symbol:   class SevenZipException
+    location: class Extractor
+  /home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:174: error: cannot find symbol
+              if (result != ExtractOperationResult.OK) {
+                            ^
+    symbol:   variable ExtractOperationResult
+    location: class Extractor
+  57 errors
+
+* Try:
+> Check your code and dependencies to fix the compilation error(s)
+> Run with --scan to get full insights.
+
+* Exception is:
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:compileDebugJavaWithJavac'.
+	at org.gradle.api.internal.tasks.execution.ExecuteActionsTaskExecuter.lambda$executeIfValid$1(ExecuteActionsTaskExecuter.java:130)
+	at org.gradle.internal.Try$Failure.ifSuccessfulOrElse(Try.java:293)
+	at org.gradle.api.internal.tasks.execution.ExecuteActionsTaskExecuter.executeIfValid(ExecuteActionsTaskExecuter.java:128)
+	at org.gradle.api.internal.tasks.execution.ExecuteActionsTaskExecuter.execute(ExecuteActionsTaskExecuter.java:116)
+	at org.gradle.api.internal.tasks.execution.FinalizePropertiesTaskExecuter.execute(FinalizePropertiesTaskExecuter.java:46)
+	at org.gradle.api.internal.tasks.execution.ResolveTaskExecutionModeExecuter.execute(ResolveTaskExecutionModeExecuter.java:51)
+	at org.gradle.api.internal.tasks.execution.SkipTaskWithNoActionsExecuter.execute(SkipTaskWithNoActionsExecuter.java:57)
+	at org.gradle.api.internal.tasks.execution.SkipOnlyIfTaskExecuter.execute(SkipOnlyIfTaskExecuter.java:74)
+	at org.gradle.api.internal.tasks.execution.CatchExceptionTaskExecuter.execute(CatchExceptionTaskExecuter.java:36)
+	at org.gradle.api.internal.tasks.execution.EventFiringTaskExecuter$1.executeTask(EventFiringTaskExecuter.java:77)
+	at org.gradle.api.internal.tasks.execution.EventFiringTaskExecuter$1.call(EventFiringTaskExecuter.java:55)
+	at org.gradle.api.internal.tasks.execution.EventFiringTaskExecuter$1.call(EventFiringTaskExecuter.java:52)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:209)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:204)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:66)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:59)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:166)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:59)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.call(DefaultBuildOperationRunner.java:53)
+	at org.gradle.api.internal.tasks.execution.EventFiringTaskExecuter.execute(EventFiringTaskExecuter.java:52)
+	at org.gradle.execution.plan.LocalTaskNodeExecutor.execute(LocalTaskNodeExecutor.java:42)
+	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph$InvokeNodeExecutorsAction.execute(DefaultTaskExecutionGraph.java:331)
+	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph$InvokeNodeExecutorsAction.execute(DefaultTaskExecutionGraph.java:318)
+	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph$BuildOperationAwareExecutionAction.lambda$execute$0(DefaultTaskExecutionGraph.java:314)
+	at org.gradle.internal.operations.CurrentBuildOperationRef.with(CurrentBuildOperationRef.java:85)
+	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph$BuildOperationAwareExecutionAction.execute(DefaultTaskExecutionGraph.java:314)
+	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph$BuildOperationAwareExecutionAction.execute(DefaultTaskExecutionGraph.java:303)
+	at org.gradle.execution.plan.DefaultPlanExecutor$ExecutorWorker.execute(DefaultPlanExecutor.java:459)
+	at org.gradle.execution.plan.DefaultPlanExecutor$ExecutorWorker.run(DefaultPlanExecutor.java:376)
+	at org.gradle.internal.concurrent.ExecutorPolicy$CatchAndRecordFailures.onExecute(ExecutorPolicy.java:64)
+	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:48)
+Caused by: org.gradle.api.internal.tasks.compile.CompilationFailedException: Compilation failed; see the compiler output below.
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:88: error: method does not override or implement a method from a supertype
+        @Override public Object getProperty(PropID id) { return id == PropID.NAME ? current : null; }
+        ^
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:90: error: method does not override or implement a method from a supertype
+        @Override public IInStream getStream(String name) {
+        ^
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:104: error: method does not override or implement a method from a supertype
+        @Override public String cryptoGetTextPassword() { return password; }
+        ^
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:105: error: method does not override or implement a method from a supertype
+        @Override public void setTotal(Long files, Long bytes) { }
+        ^
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:106: error: method does not override or implement a method from a supertype
+        @Override public void setCompleted(Long files, Long bytes) { }
+        ^
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:127: error: method does not override or implement a method from a supertype
+        @Override public ISequentialOutStream getStream(int index, ExtractAskMode mode) throws SevenZipException {
+        ^
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:172: error: method does not override or implement a method from a supertype
+        @Override public void setOperationResult(ExtractOperationResult result) throws SevenZipException {
+        ^
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:181: error: method does not override or implement a method from a supertype
+        @Override public void prepareOperation(ExtractAskMode mode) { }
+        ^
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:182: error: method does not override or implement a method from a supertype
+        @Override public void setTotal(long total) { }
+        ^
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:183: error: method does not override or implement a method from a supertype
+        @Override public void setCompleted(long value) { }
+        ^
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:184: error: method does not override or implement a method from a supertype
+        @Override public String cryptoGetTextPassword() { return password; }
+        ^
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:6: error: cannot access ExtractAskMode
+import net.sf.sevenzipjbinding.ExtractAskMode;
+                              ^
+  bad class file: /home/runner/.gradle/caches/8.11.1/transforms/c6082ae1e5e7e758118c986004d030a3/transformed/7-Zip-JBinding-4Android-16.02-2.03.1-api.jar(/net/sf/sevenzipjbinding/ExtractAskMode.class)
+    class file has wrong version 65.0, should be 61.0
+    Please remove or make sure it appears in the correct subdirectory of the classpath.
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:7: error: cannot access ExtractOperationResult
+import net.sf.sevenzipjbinding.ExtractOperationResult;
+                              ^
+  bad class file: /home/runner/.gradle/caches/8.11.1/transforms/c6082ae1e5e7e758118c986004d030a3/transformed/7-Zip-JBinding-4Android-16.02-2.03.1-api.jar(/net/sf/sevenzipjbinding/ExtractOperationResult.class)
+    class file has wrong version 65.0, should be 61.0
+    Please remove or make sure it appears in the correct subdirectory of the classpath.
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:8: error: cannot access IArchiveExtractCallback
+import net.sf.sevenzipjbinding.IArchiveExtractCallback;
+                              ^
+  bad class file: /home/runner/.gradle/caches/8.11.1/transforms/c6082ae1e5e7e758118c986004d030a3/transformed/7-Zip-JBinding-4Android-16.02-2.03.1-api.jar(/net/sf/sevenzipjbinding/IArchiveExtractCallback.class)
+    class file has wrong version 65.0, should be 61.0
+    Please remove or make sure it appears in the correct subdirectory of the classpath.
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:9: error: cannot access IArchiveOpenCallback
+import net.sf.sevenzipjbinding.IArchiveOpenCallback;
+                              ^
+  bad class file: /home/runner/.gradle/caches/8.11.1/transforms/c6082ae1e5e7e758118c986004d030a3/transformed/7-Zip-JBinding-4Android-16.02-2.03.1-api.jar(/net/sf/sevenzipjbinding/IArchiveOpenCallback.class)
+    class file has wrong version 65.0, should be 61.0
+    Please remove or make sure it appears in the correct subdirectory of the classpath.
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:10: error: cannot access IArchiveOpenVolumeCallback
+import net.sf.sevenzipjbinding.IArchiveOpenVolumeCallback;
+                              ^
+  bad class file: /home/runner/.gradle/caches/8.11.1/transforms/c6082ae1e5e7e758118c986004d030a3/transformed/7-Zip-JBinding-4Android-16.02-2.03.1-api.jar(/net/sf/sevenzipjbinding/IArchiveOpenVolumeCallback.class)
+    class file has wrong version 65.0, should be 61.0
+    Please remove or make sure it appears in the correct subdirectory of the classpath.
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:11: error: cannot access ICryptoGetTextPassword
+import net.sf.sevenzipjbinding.ICryptoGetTextPassword;
+                              ^
+  bad class file: /home/runner/.gradle/caches/8.11.1/transforms/c6082ae1e5e7e758118c986004d030a3/transformed/7-Zip-JBinding-4Android-16.02-2.03.1-api.jar(/net/sf/sevenzipjbinding/ICryptoGetTextPassword.class)
+    class file has wrong version 65.0, should be 61.0
+    Please remove or make sure it appears in the correct subdirectory of the classpath.
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:12: error: cannot access IInArchive
+import net.sf.sevenzipjbinding.IInArchive;
+                              ^
+  bad class file: /home/runner/.gradle/caches/8.11.1/transforms/c6082ae1e5e7e758118c986004d030a3/transformed/7-Zip-JBinding-4Android-16.02-2.03.1-api.jar(/net/sf/sevenzipjbinding/IInArchive.class)
+    class file has wrong version 65.0, should be 61.0
+    Please remove or make sure it appears in the correct subdirectory of the classpath.
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:13: error: cannot access IInStream
+import net.sf.sevenzipjbinding.IInStream;
+                              ^
+  bad class file: /home/runner/.gradle/caches/8.11.1/transforms/c6082ae1e5e7e758118c986004d030a3/transformed/7-Zip-JBinding-4Android-16.02-2.03.1-api.jar(/net/sf/sevenzipjbinding/IInStream.class)
+    class file has wrong version 65.0, should be 61.0
+    Please remove or make sure it appears in the correct subdirectory of the classpath.
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:14: error: cannot access ISequentialOutStream
+import net.sf.sevenzipjbinding.ISequentialOutStream;
+                              ^
+  bad class file: /home/runner/.gradle/caches/8.11.1/transforms/c6082ae1e5e7e758118c986004d030a3/transformed/7-Zip-JBinding-4Android-16.02-2.03.1-api.jar(/net/sf/sevenzipjbinding/ISequentialOutStream.class)
+    class file has wrong version 65.0, should be 61.0
+    Please remove or make sure it appears in the correct subdirectory of the classpath.
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:15: error: cannot access PropID
+import net.sf.sevenzipjbinding.PropID;
+                              ^
+  bad class file: /home/runner/.gradle/caches/8.11.1/transforms/c6082ae1e5e7e758118c986004d030a3/transformed/7-Zip-JBinding-4Android-16.02-2.03.1-api.jar(/net/sf/sevenzipjbinding/PropID.class)
+    class file has wrong version 65.0, should be 61.0
+    Please remove or make sure it appears in the correct subdirectory of the classpath.
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:16: error: cannot access SevenZip
+import net.sf.sevenzipjbinding.SevenZip;
+                              ^
+  bad class file: /home/runner/.gradle/caches/8.11.1/transforms/c6082ae1e5e7e758118c986004d030a3/transformed/7-Zip-JBinding-4Android-16.02-2.03.1-api.jar(/net/sf/sevenzipjbinding/SevenZip.class)
+    class file has wrong version 65.0, should be 61.0
+    Please remove or make sure it appears in the correct subdirectory of the classpath.
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:17: error: cannot access SevenZipException
+import net.sf.sevenzipjbinding.SevenZipException;
+                              ^
+  bad class file: /home/runner/.gradle/caches/8.11.1/transforms/c6082ae1e5e7e758118c986004d030a3/transformed/7-Zip-JBinding-4Android-16.02-2.03.1-api.jar(/net/sf/sevenzipjbinding/SevenZipException.class)
+    class file has wrong version 65.0, should be 61.0
+    Please remove or make sure it appears in the correct subdirectory of the classpath.
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:18: error: cannot access RandomAccessFileInStream
+import net.sf.sevenzipjbinding.impl.RandomAccessFileInStream;
+                                   ^
+  bad class file: /home/runner/.gradle/caches/8.11.1/transforms/c6082ae1e5e7e758118c986004d030a3/transformed/7-Zip-JBinding-4Android-16.02-2.03.1-api.jar(/net/sf/sevenzipjbinding/impl/RandomAccessFileInStream.class)
+    class file has wrong version 65.0, should be 61.0
+    Please remove or make sure it appears in the correct subdirectory of the classpath.
+Note: Recompile with -Xlint:deprecation for details.
+Note: Some input files use or override a deprecated API.
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:73: error: cannot find symbol
+    private static final class Opener implements IArchiveOpenCallback, IArchiveOpenVolumeCallback, ICryptoGetTextPassword, AutoCloseable {
+                                                 ^
+  symbol:   class IArchiveOpenCallback
+  location: class Archives
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:73: error: cannot find symbol
+    private static final class Opener implements IArchiveOpenCallback, IArchiveOpenVolumeCallback, ICryptoGetTextPassword, AutoCloseable {
+                                                                       ^
+  symbol:   class IArchiveOpenVolumeCallback
+  location: class Archives
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:73: error: cannot find symbol
+    private static final class Opener implements IArchiveOpenCallback, IArchiveOpenVolumeCallback, ICryptoGetTextPassword, AutoCloseable {
+                                                                                                   ^
+  symbol:   class ICryptoGetTextPassword
+  location: class Archives
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:81: error: cannot find symbol
+        IInStream first() throws IOException {
+        ^
+  symbol:   class IInStream
+  location: class Opener
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:88: error: cannot find symbol
+        @Override public Object getProperty(PropID id) { return id == PropID.NAME ? current : null; }
+                                            ^
+  symbol:   class PropID
+  location: class Opener
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:90: error: cannot find symbol
+        @Override public IInStream getStream(String name) {
+                         ^
+  symbol:   class IInStream
+  location: class Opener
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:113: error: cannot find symbol
+    private static final class Extractor implements IArchiveExtractCallback, ICryptoGetTextPassword {
+                                                    ^
+  symbol:   class IArchiveExtractCallback
+  location: class Archives
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:113: error: cannot find symbol
+    private static final class Extractor implements IArchiveExtractCallback, ICryptoGetTextPassword {
+                                                                             ^
+  symbol:   class ICryptoGetTextPassword
+  location: class Archives
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:114: error: cannot find symbol
+        private final IInArchive in;
+                      ^
+  symbol:   class IInArchive
+  location: class Extractor
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:123: error: cannot find symbol
+        Extractor(IInArchive in, File archive, File dest, String password, AtomicBoolean cancel, FileOps.Progress p) {
+                  ^
+  symbol:   class IInArchive
+  location: class Extractor
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:127: error: cannot find symbol
+        @Override public ISequentialOutStream getStream(int index, ExtractAskMode mode) throws SevenZipException {
+                                                                   ^
+  symbol:   class ExtractAskMode
+  location: class Extractor
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:127: error: cannot find symbol
+        @Override public ISequentialOutStream getStream(int index, ExtractAskMode mode) throws SevenZipException {
+                         ^
+  symbol:   class ISequentialOutStream
+  location: class Extractor
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:127: error: cannot find symbol
+        @Override public ISequentialOutStream getStream(int index, ExtractAskMode mode) throws SevenZipException {
+                                                                                               ^
+  symbol:   class SevenZipException
+  location: class Extractor
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:166: error: cannot find symbol
+        void closeCurrent() throws SevenZipException {
+                                   ^
+  symbol:   class SevenZipException
+  location: class Extractor
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:172: error: cannot find symbol
+        @Override public void setOperationResult(ExtractOperationResult result) throws SevenZipException {
+                                                 ^
+  symbol:   class ExtractOperationResult
+  location: class Extractor
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:172: error: cannot find symbol
+        @Override public void setOperationResult(ExtractOperationResult result) throws SevenZipException {
+                                                                                       ^
+  symbol:   class SevenZipException
+  location: class Extractor
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:181: error: cannot find symbol
+        @Override public void prepareOperation(ExtractAskMode mode) { }
+                                               ^
+  symbol:   class ExtractAskMode
+  location: class Extractor
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:56: error: cannot find symbol
+             IInArchive in = SevenZip.openInArchive(null, opener.first(), opener)) {
+             ^
+  symbol:   class IInArchive
+  location: class Archives
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:56: error: cannot find symbol
+             IInArchive in = SevenZip.openInArchive(null, opener.first(), opener)) {
+                             ^
+  symbol:   variable SevenZip
+  location: class Archives
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:85: error: cannot find symbol
+            return new RandomAccessFileInStream(r);
+                       ^
+  symbol:   class RandomAccessFileInStream
+  location: class Opener
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:88: error: cannot find symbol
+        @Override public Object getProperty(PropID id) { return id == PropID.NAME ? current : null; }
+                                                                      ^
+  symbol:   variable PropID
+  location: class Opener
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:98: error: cannot find symbol
+                return new RandomAccessFileInStream(r);
+                           ^
+  symbol:   class RandomAccessFileInStream
+  location: class Opener
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:130: error: cannot find symbol
+            if (cancel.get()) throw new SevenZipException("Cancelled");
+                                        ^
+  symbol:   class SevenZipException
+  location: class Extractor
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:131: error: cannot find symbol
+            if (mode != ExtractAskMode.EXTRACT) return null;
+                        ^
+  symbol:   variable ExtractAskMode
+  location: class Extractor
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:132: error: cannot find symbol
+            String path = (String) in.getProperty(index, PropID.PATH);
+                                                         ^
+  symbol:   variable PropID
+  location: class Extractor
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:141: error: cannot find symbol
+                if (!FileOps.isInside(target, dest)) throw new SevenZipException("Unsafe path in archive: " + path);
+                                                               ^
+  symbol:   class SevenZipException
+  location: class Extractor
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:142: error: cannot find symbol
+                if (Boolean.TRUE.equals(in.getProperty(index, PropID.IS_FOLDER))) {
+                                                              ^
+  symbol:   variable PropID
+  location: class Extractor
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:149: error: cannot find symbol
+            } catch (SevenZipException e) {
+                     ^
+  symbol:   class SevenZipException
+  location: class Extractor
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:152: error: cannot find symbol
+                throw new SevenZipException("Cannot write " + path, e);
+                          ^
+  symbol:   class SevenZipException
+  location: class Extractor
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:156: error: cannot find symbol
+                if (cancel.get()) throw new SevenZipException("Cancelled");
+                                            ^
+  symbol:   class SevenZipException
+  location: class Extractor
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:160: error: cannot find symbol
+                    throw new SevenZipException("Write failed. Is there enough free space?", e);
+                              ^
+  symbol:   class SevenZipException
+  location: class Extractor
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:168: error: cannot find symbol
+            try { out.close(); } catch (IOException e) { throw new SevenZipException("Write failed", e); }
+                                                                   ^
+  symbol:   class SevenZipException
+  location: class Extractor
+/home/runner/work/Aura-Explorer/Aura-Explorer/app/src/main/java/com/atlascompany/aura/Archives.java:174: error: cannot find symbol
+            if (result != ExtractOperationResult.OK) {
+                          ^
+  symbol:   variable ExtractOperationResult
+  location: class Extractor
+57 errors
+	at org.gradle.api.internal.tasks.compile.JdkJavaCompiler.execute(JdkJavaCompiler.java:84)
+	at org.gradle.api.internal.tasks.compile.JdkJavaCompiler.execute(JdkJavaCompiler.java:46)
+	at org.gradle.api.internal.tasks.compile.NormalizingJavaCompiler.delegateAndHandleErrors(NormalizingJavaCompiler.java:98)
+	at org.gradle.api.internal.tasks.compile.NormalizingJavaCompiler.execute(NormalizingJavaCompiler.java:52)
+	at org.gradle.api.internal.tasks.compile.NormalizingJavaCompiler.execute(NormalizingJavaCompiler.java:38)
+	at org.gradle.api.internal.tasks.compile.AnnotationProcessorDiscoveringCompiler.execute(AnnotationProcessorDiscoveringCompiler.java:52)
+	at org.gradle.api.internal.tasks.compile.AnnotationProcessorDiscoveringCompiler.execute(AnnotationProcessorDiscoveringCompiler.java:38)
+	at org.gradle.api.internal.tasks.compile.ModuleApplicationNameWritingCompiler.execute(ModuleApplicationNameWritingCompiler.java:46)
+	at org.gradle.api.internal.tasks.compile.ModuleApplicationNameWritingCompiler.execute(ModuleApplicationNameWritingCompiler.java:36)
+	at org.gradle.jvm.toolchain.internal.DefaultToolchainJavaCompiler.execute(DefaultToolchainJavaCompiler.java:57)
+	at org.gradle.api.tasks.compile.JavaCompile.lambda$createToolchainCompiler$3(JavaCompile.java:205)
+	at org.gradle.api.internal.tasks.compile.CleaningJavaCompiler.execute(CleaningJavaCompiler.java:53)
+	at org.gradle.api.internal.tasks.compile.incremental.IncrementalCompilerFactory.lambda$createRebuildAllCompiler$0(IncrementalCompilerFactory.java:52)
+	at org.gradle.api.internal.tasks.compile.incremental.SelectiveCompiler.execute(SelectiveCompiler.java:70)
+	at org.gradle.api.internal.tasks.compile.incremental.SelectiveCompiler.execute(SelectiveCompiler.java:44)
+	at org.gradle.api.internal.tasks.compile.incremental.IncrementalResultStoringCompiler.execute(IncrementalResultStoringCompiler.java:66)
+	at org.gradle.api.internal.tasks.compile.incremental.IncrementalResultStoringCompiler.execute(IncrementalResultStoringCompiler.java:52)
+	at org.gradle.api.internal.tasks.compile.CompileJavaBuildOperationReportingCompiler$1.call(CompileJavaBuildOperationReportingCompiler.java:64)
+	at org.gradle.api.internal.tasks.compile.CompileJavaBuildOperationReportingCompiler$1.call(CompileJavaBuildOperationReportingCompiler.java:48)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:209)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:204)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:66)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:59)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:166)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:59)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.call(DefaultBuildOperationRunner.java:53)
+	at org.gradle.api.internal.tasks.compile.CompileJavaBuildOperationReportingCompiler.execute(CompileJavaBuildOperationReportingCompiler.java:48)
+	at org.gradle.api.tasks.compile.JavaCompile.performCompilation(JavaCompile.java:223)
+	at org.gradle.api.tasks.compile.JavaCompile.performIncrementalCompilation(JavaCompile.java:164)
+	at org.gradle.api.tasks.compile.JavaCompile.compile(JavaCompile.java:149)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+	at org.gradle.internal.reflect.JavaMethod.invoke(JavaMethod.java:125)
+	at org.gradle.api.internal.project.taskfactory.IncrementalTaskAction.doExecute(IncrementalTaskAction.java:45)
+	at org.gradle.api.internal.project.taskfactory.StandardTaskAction.execute(StandardTaskAction.java:51)
+	at org.gradle.api.internal.project.taskfactory.IncrementalTaskAction.execute(IncrementalTaskAction.java:26)
+	at org.gradle.api.internal.project.taskfactory.StandardTaskAction.execute(StandardTaskAction.java:29)
+	at org.gradle.api.internal.tasks.execution.TaskExecution$3.run(TaskExecution.java:244)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$1.execute(DefaultBuildOperationRunner.java:29)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$1.execute(DefaultBuildOperationRunner.java:26)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:66)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:59)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:166)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:59)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.run(DefaultBuildOperationRunner.java:47)
+	at org.gradle.api.internal.tasks.execution.TaskExecution.executeAction(TaskExecution.java:229)
+	at org.gradle.api.internal.tasks.execution.TaskExecution.executeActions(TaskExecution.java:212)
+	at org.gradle.api.internal.tasks.execution.TaskExecution.executeWithPreviousOutputFiles(TaskExecution.java:195)
+	at org.gradle.api.internal.tasks.execution.TaskExecution.execute(TaskExecution.java:162)
+	at org.gradle.internal.execution.steps.ExecuteStep.executeInternal(ExecuteStep.java:105)
+	at org.gradle.internal.execution.steps.ExecuteStep.access$000(ExecuteStep.java:44)
+	at org.gradle.internal.execution.steps.ExecuteStep$1.call(ExecuteStep.java:59)
+	at org.gradle.internal.execution.steps.ExecuteStep$1.call(ExecuteStep.java:56)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:209)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:204)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:66)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:59)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:166)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:59)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.call(DefaultBuildOperationRunner.java:53)
+	at org.gradle.internal.execution.steps.ExecuteStep.execute(ExecuteStep.java:56)
+	at org.gradle.internal.execution.steps.ExecuteStep.execute(ExecuteStep.java:44)
+	at org.gradle.internal.execution.steps.CancelExecutionStep.execute(CancelExecutionStep.java:42)
+	at org.gradle.internal.execution.steps.TimeoutStep.executeWithoutTimeout(TimeoutStep.java:75)
+	at org.gradle.internal.execution.steps.TimeoutStep.execute(TimeoutStep.java:55)
+	at org.gradle.internal.execution.steps.PreCreateOutputParentsStep.execute(PreCreateOutputParentsStep.java:50)
+	at org.gradle.internal.execution.steps.PreCreateOutputParentsStep.execute(PreCreateOutputParentsStep.java:28)
+	at org.gradle.internal.execution.steps.RemovePreviousOutputsStep.execute(RemovePreviousOutputsStep.java:67)
+	at org.gradle.internal.execution.steps.RemovePreviousOutputsStep.execute(RemovePreviousOutputsStep.java:37)
+	at org.gradle.internal.execution.steps.BroadcastChangingOutputsStep.execute(BroadcastChangingOutputsStep.java:61)
+	at org.gradle.internal.execution.steps.BroadcastChangingOutputsStep.execute(BroadcastChangingOutputsStep.java:26)
+	at org.gradle.internal.execution.steps.CaptureOutputsAfterExecutionStep.execute(CaptureOutputsAfterExecutionStep.java:69)
+	at org.gradle.internal.execution.steps.CaptureOutputsAfterExecutionStep.execute(CaptureOutputsAfterExecutionStep.java:46)
+	at org.gradle.internal.execution.steps.ResolveInputChangesStep.execute(ResolveInputChangesStep.java:40)
+	at org.gradle.internal.execution.steps.ResolveInputChangesStep.execute(ResolveInputChangesStep.java:29)
+	at org.gradle.internal.execution.steps.BuildCacheStep.executeWithoutCache(BuildCacheStep.java:189)
+	at org.gradle.internal.execution.steps.BuildCacheStep.lambda$execute$1(BuildCacheStep.java:75)
+	at org.gradle.internal.Either$Right.fold(Either.java:175)
+	at org.gradle.internal.execution.caching.CachingState.fold(CachingState.java:62)
+	at org.gradle.internal.execution.steps.BuildCacheStep.execute(BuildCacheStep.java:73)
+	at org.gradle.internal.execution.steps.BuildCacheStep.execute(BuildCacheStep.java:48)
+	at org.gradle.internal.execution.steps.StoreExecutionStateStep.execute(StoreExecutionStateStep.java:46)
+	at org.gradle.internal.execution.steps.StoreExecutionStateStep.execute(StoreExecutionStateStep.java:35)
+	at org.gradle.internal.execution.steps.SkipUpToDateStep.executeBecause(SkipUpToDateStep.java:75)
+	at org.gradle.internal.execution.steps.SkipUpToDateStep.lambda$execute$2(SkipUpToDateStep.java:53)
+	at org.gradle.internal.execution.steps.SkipUpToDateStep.execute(SkipUpToDateStep.java:53)
+	at org.gradle.internal.execution.steps.SkipUpToDateStep.execute(SkipUpToDateStep.java:35)
+	at org.gradle.internal.execution.steps.legacy.MarkSnapshottingInputsFinishedStep.execute(MarkSnapshottingInputsFinishedStep.java:37)
+	at org.gradle.internal.execution.steps.legacy.MarkSnapshottingInputsFinishedStep.execute(MarkSnapshottingInputsFinishedStep.java:27)
+	at org.gradle.internal.execution.steps.ResolveIncrementalCachingStateStep.executeDelegate(ResolveIncrementalCachingStateStep.java:49)
+	at org.gradle.internal.execution.steps.ResolveIncrementalCachingStateStep.executeDelegate(ResolveIncrementalCachingStateStep.java:27)
+	at org.gradle.internal.execution.steps.AbstractResolveCachingStateStep.execute(AbstractResolveCachingStateStep.java:71)
+	at org.gradle.internal.execution.steps.AbstractResolveCachingStateStep.execute(AbstractResolveCachingStateStep.java:39)
+	at org.gradle.internal.execution.steps.ResolveChangesStep.execute(ResolveChangesStep.java:65)
+	at org.gradle.internal.execution.steps.ResolveChangesStep.execute(ResolveChangesStep.java:36)
+	at org.gradle.internal.execution.steps.ValidateStep.execute(ValidateStep.java:107)
+	at org.gradle.internal.execution.steps.ValidateStep.execute(ValidateStep.java:56)
+	at org.gradle.internal.execution.steps.AbstractCaptureStateBeforeExecutionStep.execute(AbstractCaptureStateBeforeExecutionStep.java:64)
+	at org.gradle.internal.execution.steps.AbstractCaptureStateBeforeExecutionStep.execute(AbstractCaptureStateBeforeExecutionStep.java:43)
+	at org.gradle.internal.execution.steps.AbstractSkipEmptyWorkStep.executeWithNonEmptySources(AbstractSkipEmptyWorkStep.java:125)
+	at org.gradle.internal.execution.steps.AbstractSkipEmptyWorkStep.execute(AbstractSkipEmptyWorkStep.java:61)
+	at org.gradle.internal.execution.steps.AbstractSkipEmptyWorkStep.execute(AbstractSkipEmptyWorkStep.java:36)
+	at org.gradle.internal.execution.steps.legacy.MarkSnapshottingInputsStartedStep.execute(MarkSnapshottingInputsStartedStep.java:38)
+	at org.gradle.internal.execution.steps.LoadPreviousExecutionStateStep.execute(LoadPreviousExecutionStateStep.java:36)
+	at org.gradle.internal.execution.steps.LoadPreviousExecutionStateStep.execute(LoadPreviousExecutionStateStep.java:23)
+	at org.gradle.internal.execution.steps.HandleStaleOutputsStep.execute(HandleStaleOutputsStep.java:75)
+	at org.gradle.internal.execution.steps.HandleStaleOutputsStep.execute(HandleStaleOutputsStep.java:41)
+	at org.gradle.internal.execution.steps.AssignMutableWorkspaceStep.lambda$execute$0(AssignMutableWorkspaceStep.java:35)
+	at org.gradle.api.internal.tasks.execution.TaskExecution$4.withWorkspace(TaskExecution.java:289)
+	at org.gradle.internal.execution.steps.AssignMutableWorkspaceStep.execute(AssignMutableWorkspaceStep.java:31)
+	at org.gradle.internal.execution.steps.AssignMutableWorkspaceStep.execute(AssignMutableWorkspaceStep.java:22)
+	at org.gradle.internal.execution.steps.ChoosePipelineStep.execute(ChoosePipelineStep.java:40)
+	at org.gradle.internal.execution.steps.ChoosePipelineStep.execute(ChoosePipelineStep.java:23)
+	at org.gradle.internal.execution.steps.ExecuteWorkBuildOperationFiringStep.lambda$execute$2(ExecuteWorkBuildOperationFiringStep.java:67)
+	at org.gradle.internal.execution.steps.ExecuteWorkBuildOperationFiringStep.execute(ExecuteWorkBuildOperationFiringStep.java:67)
+	at org.gradle.internal.execution.steps.ExecuteWorkBuildOperationFiringStep.execute(ExecuteWorkBuildOperationFiringStep.java:39)
+	at org.gradle.internal.execution.steps.IdentityCacheStep.execute(IdentityCacheStep.java:46)
+	at org.gradle.internal.execution.steps.IdentityCacheStep.execute(IdentityCacheStep.java:34)
+	at org.gradle.internal.execution.steps.IdentifyStep.execute(IdentifyStep.java:48)
+	at org.gradle.internal.execution.steps.IdentifyStep.execute(IdentifyStep.java:35)
+	at org.gradle.internal.execution.impl.DefaultExecutionEngine$1.execute(DefaultExecutionEngine.java:61)
+	at org.gradle.api.internal.tasks.execution.ExecuteActionsTaskExecuter.executeIfValid(ExecuteActionsTaskExecuter.java:127)
+	at org.gradle.api.internal.tasks.execution.ExecuteActionsTaskExecuter.execute(ExecuteActionsTaskExecuter.java:116)
+	at org.gradle.api.internal.tasks.execution.FinalizePropertiesTaskExecuter.execute(FinalizePropertiesTaskExecuter.java:46)
+	at org.gradle.api.internal.tasks.execution.ResolveTaskExecutionModeExecuter.execute(ResolveTaskExecutionModeExecuter.java:51)
+	at org.gradle.api.internal.tasks.execution.SkipTaskWithNoActionsExecuter.execute(SkipTaskWithNoActionsExecuter.java:57)
+	at org.gradle.api.internal.tasks.execution.SkipOnlyIfTaskExecuter.execute(SkipOnlyIfTaskExecuter.java:74)
+	at org.gradle.api.internal.tasks.execution.CatchExceptionTaskExecuter.execute(CatchExceptionTaskExecuter.java:36)
+	at org.gradle.api.internal.tasks.execution.EventFiringTaskExecuter$1.executeTask(EventFiringTaskExecuter.java:77)
+	at org.gradle.api.internal.tasks.execution.EventFiringTaskExecuter$1.call(EventFiringTaskExecuter.java:55)
+	at org.gradle.api.internal.tasks.execution.EventFiringTaskExecuter$1.call(EventFiringTaskExecuter.java:52)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:209)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:204)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:66)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:59)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:166)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:59)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.call(DefaultBuildOperationRunner.java:53)
+	at org.gradle.api.internal.tasks.execution.EventFiringTaskExecuter.execute(EventFiringTaskExecuter.java:52)
+	at org.gradle.execution.plan.LocalTaskNodeExecutor.execute(LocalTaskNodeExecutor.java:42)
+	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph$InvokeNodeExecutorsAction.execute(DefaultTaskExecutionGraph.java:331)
+	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph$InvokeNodeExecutorsAction.execute(DefaultTaskExecutionGraph.java:318)
+	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph$BuildOperationAwareExecutionAction.lambda$execute$0(DefaultTaskExecutionGraph.java:314)
+	at org.gradle.internal.operations.CurrentBuildOperationRef.with(CurrentBuildOperationRef.java:85)
+	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph$BuildOperationAwareExecutionAction.execute(DefaultTaskExecutionGraph.java:314)
+	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph$BuildOperationAwareExecutionAction.execute(DefaultTaskExecutionGraph.java:303)
+	at org.gradle.execution.plan.DefaultPlanExecutor$ExecutorWorker.execute(DefaultPlanExecutor.java:459)
+	at org.gradle.execution.plan.DefaultPlanExecutor$ExecutorWorker.run(DefaultPlanExecutor.java:376)
+	at org.gradle.internal.concurrent.ExecutorPolicy$CatchAndRecordFailures.onExecute(ExecutorPolicy.java:64)
+	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:48)
+
+
+BUILD FAILED in 34s
+21 actionable tasks: 21 executed
