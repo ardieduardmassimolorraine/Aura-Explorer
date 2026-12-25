@@ -27,22 +27,26 @@ final class Thumbs {
     };
 
     static void bind(ImageView v, File file, boolean dir, long modified, boolean selected) {
+        bind(v, file, dir, modified, selected, Ui.accent);
+    }
+
+    /** A thumbnail for pictures, videos, covers and apps; otherwise the app's own icon. */
+    static void bind(ImageView v, File file, boolean dir, long modified, boolean selected, int panelColor) {
         Context c = v.getContext();
         final String key = file.getPath() + ':' + modified;
         v.setTag(key);
-        int tint = Ui.colorFor(file, dir);
-        v.setBackground(Ui.round(c, Ui.alpha(tint, 0x22), selected ? Ui.accent : 0, 12));
-        v.setClipToOutline(true);
+        v.setPadding(0, 0, 0, 0);
+        v.setColorFilter(null);
         Bitmap cached = selected ? null : CACHE.get(key);
         if (cached != null) {
             picture(v, cached);
             return;
         }
-        int p = Ui.dp(c, 9);
-        v.setPadding(p, p, p, p);
+        v.setForeground(null);
+        v.setClipToOutline(false);
+        v.setBackground(null);
         v.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        v.setImageResource(selected ? R.drawable.ic_check : Ui.iconFor(file, dir));
-        v.setColorFilter(selected ? Ui.accent : tint);
+        v.setImageDrawable(FileIcon.of(file, dir, panelColor, selected));
         int kind = Ui.kind(file);
         boolean has = kind == Ui.IMAGE || kind == Ui.VIDEO || kind == Ui.APK || (kind == Ui.AUDIO && Build.VERSION.SDK_INT >= 29);
         if (selected || dir || !has || !Ui.prefs(c).getBoolean("thumbs", true)) return;
@@ -61,8 +65,9 @@ final class Thumbs {
     }
 
     private static void picture(ImageView v, Bitmap b) {
-        v.setPadding(0, 0, 0, 0);
-        v.setColorFilter(null);
+        // The background gives the rounded outline the picture is clipped to.
+        v.setBackground(Ui.round(v.getContext(), 0x00000000, 0, 10));
+        v.setClipToOutline(true);
         v.setScaleType(ImageView.ScaleType.CENTER_CROP);
         v.setImageBitmap(b);
     }

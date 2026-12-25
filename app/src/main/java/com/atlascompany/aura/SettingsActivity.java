@@ -34,11 +34,15 @@ public class SettingsActivity extends Activity {
         setContentView(root);
 
         section("Appearance");
-        choice("Theme", "mode", Ui.MODES);
-        accents();
+        LinearLayout theme = Ui.row(this);
+        theme.addView(Ui.label(this, L.t("Theme"), 15, Ui.text), new LinearLayout.LayoutParams(0, -2, 1));
+        theme.addView(Ui.medium(this, L.t(Ui.theme.name), 13, Ui.accent));
+        Ui.ripple(theme, false);
+        theme.setOnClickListener(v -> Themes.pick(this));
+        add(theme);
         choice("Language", "lang", new String[]{"Automatic", "English", "Español"});
         toggle("Animations", "anim", true);
-        toggle("Compact list", "compact", false);
+        choice("View", "zoom", new String[]{"Compact list", "List", "Small grid", "Medium grid", "Large grid"}, 1);
 
         section("Panels");
         choice("Panels", "panels", new String[]{"2", "3", "4"}, 1);
@@ -106,34 +110,6 @@ public class SettingsActivity extends Activity {
             s.show();
         });
         add(row);
-    }
-
-    private void accents() {
-        LinearLayout box = Ui.column(this);
-        box.addView(Ui.label(this, L.t("Accent color"), 15, Ui.text));
-        LinearLayout row = null;
-        int current = Ui.prefs(this).getInt("accent", 0);
-        for (int i = 0; i < Ui.ACCENT_COLORS.length; i++) {
-            if (i % 4 == 0) {
-                row = Ui.row(this);
-                row.setPadding(0, Ui.dp(this, 10), 0, 0);
-                box.addView(row);
-            }
-            final int index = i;
-            View dot = new View(this);
-            android.graphics.drawable.GradientDrawable d = Ui.round(this, Ui.ACCENT_COLORS[i], 0, 20);
-            if (i == current) d.setStroke(Ui.dp(this, 3), Ui.text);
-            dot.setBackground(d);
-            dot.setContentDescription(L.t(Ui.ACCENTS[i]));
-            dot.setOnClickListener(v -> {
-                Ui.prefs(this).edit().putInt("accent", index).apply();
-                recreate();
-            });
-            android.widget.FrameLayout cell = new android.widget.FrameLayout(this);
-            cell.addView(dot, new android.widget.FrameLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 36), Gravity.CENTER));
-            row.addView(cell, new LinearLayout.LayoutParams(0, Ui.dp(this, 40), 1));
-        }
-        add(box);
     }
 
     private void toggle(String title, String key, boolean fallback) {

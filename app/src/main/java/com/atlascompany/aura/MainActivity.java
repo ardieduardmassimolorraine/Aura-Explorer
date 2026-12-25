@@ -48,7 +48,10 @@ public class MainActivity extends Activity implements Panel.Host {
     private static final String[] FILTER_NAMES = {"All", "Images", "Videos", "Audio", "Documents", "Archives"};
 
     Panel[] panels;
-    private TextView[] tabs;
+    private LinearLayout[] tabs;
+    private TextView[] tabNames, tabNotes;
+    private ImageView[] tabIcons;
+    private Glow glow;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
     private final List<File> clipboard = new ArrayList<>();
@@ -61,7 +64,7 @@ public class MainActivity extends Activity implements Panel.Host {
     private HorizontalScrollView filterScroll;
     private EditText query;
     private TextView title;
-    private ImageView closeSelection;
+    private ImageView closeSelection, allSelection, themeButton;
     private boolean swiping, swiped;
     private float downX, downY;
     private long downAt;
@@ -74,8 +77,11 @@ public class MainActivity extends Activity implements Panel.Host {
         super.onCreate(state);
         int count = Ui.panelCount(this);
         panels = new Panel[count];
-        tabs = new TextView[count];
-        for (int i = 0; i < count; i++) panels[i] = new Panel(this, this, start(state, i));
+        tabs = new LinearLayout[count];
+        tabNames = new TextView[count];
+        tabNotes = new TextView[count];
+        tabIcons = new ImageView[count];
+        for (int i = 0; i < count; i++) panels[i] = new Panel(this, this, start(state, i), i);
         if (state != null) active = Math.min(count - 1, state.getInt("active"));
         // In side-by-side view, touching a list makes that panel the active one.
         for (int i = 0; i < count; i++) {
@@ -189,61 +195,127 @@ public class MainActivity extends Activity implements Panel.Host {
 
     private void build() {
         LinearLayout root = Ui.column(this);
-        root.setBackgroundColor(Ui.bg);
+        glow = new Glow(Ui.panelColor(active));
+        root.setBackground(glow);
 
         topBar = Ui.row(this);
-        topBar.setPadding(Ui.dp(this, 16), Ui.dp(this, 6), Ui.dp(this, 4), Ui.dp(this, 6));
+        topBar.setPadding(Ui.dp(this, 16), Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 4));
         closeSelection = Ui.iconButton(this, R.drawable.ic_close, "Close", v -> current().clearSelection());
         topBar.addView(closeSelection);
         title = Ui.title(this, "AURA EXPLORER");
         topBar.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-        title.setSingleLine();
+        allSelection = Ui.iconButton(this, R.drawable.ic_check, "Select all", v -> current().selectAll());
+        topBar.addView(allSelection);
         topBar.addView(Ui.iconButton(this, R.drawable.ic_search, "Search", v -> openSearch()));
+        themeButton = Ui.iconButton(this, R.drawable.ic_palette, "Theme", v -> Themes.pick(this));
+        topBar.addView(themeButton);
         topBar.addView(Ui.iconButton(this, R.drawable.ic_more, "Menu", v -> menu()));
         root.addView(topBar);
         buildSearch(root);
 
         tabRow = Ui.row(this);
-        tabRow.setPadding(Ui.dp(this, 10), 0, Ui.dp(this, 10), Ui.dp(this, 6));
-        for (int i = 0; i < panels.length; i++) {
-            final int index = i;
-            tabs[i] = Ui.label(this, "", panels.length > 2 ? 12 : 13, Ui.text);
-            tabs[i].setGravity(Gravity.CENTER);
-            tabs[i].setSingleLine();
-            tabs[i].setEllipsize(android.text.TextUtils.TruncateAt.END);
-            tabs[i].setPadding(Ui.dp(this, 6), Ui.dp(this, 8), Ui.dp(this, 6), Ui.dp(this, 8));
-            tabs[i].setOnClickListener(v -> show(index));
-            tabs[i].setOnDragListener((v, e) -> onTabDrag(index, e));
-            Ui.bounce(tabs[i]);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
-            lp.setMargins(Ui.dp(this, 3), 0, Ui.dp(this, 3), 0);
-            tabRow.addView(tabs[i], lp);
-        }
+        tabRow.setPadding(Ui.dp(this, 8), Ui.dp(this, 2), Ui.dp(this, 8), Ui.dp(this, 4));
+        tabRow.setClipChildren(false);
+        tabRow.setClipToPadding(false);
+        for (int i = 0; i < panels.length; i++) tabRow.addView(tab(i), tabParams());
         root.addView(tabRow);
 
         container = new FrameLayout(this);
         root.addView(container, new LinearLayout.LayoutParams(-1, 0, 1));
-        root.addView(Ui.divider(this));
 
-        actions = Ui.row(this);
-        actions.setBackgroundColor(Ui.surface);
-        navigation = Ui.row(this);
-        navigation.setBackgroundColor(Ui.surface);
-        navigation.addView(Ui.action(this, R.drawable.ic_home, L.t("Home"), v -> Opener.screen(this, new Intent(this, HomeActivity.class))));
-        TextView up = Ui.action(this, R.drawable.ic_up, L.t("Up"), v -> current().up());
+        actions = dock();
+        navigation = dock();
+        navigation.addView(Ui.action(this, R.drawable.ic_home, L.t("Home"), Ui.theme.colors[0],
+                v -> Opener.screen(this, new Intent(this, HomeActivity.class))));
+        TextView up = Ui.action(this, R.drawable.ic_up, L.t("Up"), Ui.theme.colors[3], v -> current().up());
         up.setOnLongClickListener(v -> { current().open(Places.home()); return true; });
         navigation.addView(up);
-        navigation.addView(Ui.action(this, R.drawable.ic_star, L.t("Places"), v -> places()));
-        navigation.addView(Ui.action(this, R.drawable.ic_add, L.t("New"), v -> create()));
-        navigation.addView(Ui.action(this, R.drawable.ic_chart, L.t("Analyze"), v ->
+        navigation.addView(addButton(), new LinearLayout.LayoutParams(0, -2, 1));
+        navigation.addView(Ui.action(this, R.drawable.ic_star, L.t("Places"), Ui.theme.colors[1], v -> places()));
+        navigation.addView(Ui.action(this, R.drawable.ic_chart, L.t("Analyze"), Ui.theme.colors[2], v ->
                 Opener.screen(this, new Intent(this, AnalyzerActivity.class).putExtra("path", current().dir.getPath()))));
-        root.addView(navigation);
-        root.addView(actions);
-        TextView footer = Ui.footer(this);
-        footer.setBackgroundColor(Ui.surface);
-        root.addView(footer);
+        root.addView(navigation, dockParams());
+        root.addView(actions, dockParams());
+        root.addView(Ui.footer(this));
         setContentView(root);
         arrange();
+    }
+
+    private LinearLayout dock() {
+        LinearLayout bar = Ui.row(this);
+        Ui.card(bar, 26);
+        return bar;
+    }
+
+    private LinearLayout.LayoutParams dockParams() {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 68));
+        lp.setMargins(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 10), 0);
+        return lp;
+    }
+
+    /** The round "New" button in the middle of the dock. */
+    private View addButton() {
+        LinearLayout box = Ui.column(this);
+        box.setGravity(Gravity.CENTER);
+        ImageView plus = new ImageView(this);
+        plus.setImageResource(R.drawable.ic_add);
+        int ink = Ui.on(Ui.accent);
+        plus.setColorFilter(ink);
+        int p = Ui.dp(this, 8);
+        plus.setPadding(p, p, p, p);
+        plus.setBackground(Ui.gradient(this, Ui.accent, Ui.accent2, 22));
+        plus.setElevation(Ui.dp(this, 4));
+        box.addView(plus, new LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 40)));
+        TextView name = Ui.medium(this, L.t("New"), 11, Ui.text);
+        name.setGravity(Gravity.CENTER);
+        box.addView(name);
+        Ui.bounce(box);
+        box.setOnClickListener(v -> create());
+        return box;
+    }
+
+    private View tab(int index) {
+        LinearLayout tab = Ui.row(this);
+        tab.setContentDescription(L.f("Panel %d", index + 1));
+        tab.setPadding(Ui.dp(this, 10), Ui.dp(this, 7), Ui.dp(this, 8), Ui.dp(this, 7));
+        tabIcons[index] = new ImageView(this);
+        if (panels.length == 2) {
+            tab.addView(tabIcons[index], new LinearLayout.LayoutParams(Ui.dp(this, 34), Ui.dp(this, 34)));
+        }
+        LinearLayout texts = Ui.column(this);
+        texts.setPadding(panels.length == 2 ? Ui.dp(this, 8) : 0, 0, 0, 0);
+        tabNames[index] = Ui.medium(this, "", panels.length == 4 ? 12 : 13.5f, Ui.text);
+        tabNames[index].setSingleLine();
+        tabNames[index].setEllipsize(android.text.TextUtils.TruncateAt.END);
+        tabNotes[index] = Ui.label(this, "", 10.5f, Ui.subtext);
+        tabNotes[index].setSingleLine();
+        texts.addView(tabNames[index]);
+        texts.addView(tabNotes[index]);
+        tab.addView(texts, new LinearLayout.LayoutParams(0, -2, 1));
+        tab.setOnClickListener(v -> show(index));
+        tab.setOnDragListener((v, e) -> onTabDrag(index, e));
+        Ui.bounce(tab);
+        tabs[index] = tab;
+        return tab;
+    }
+
+    private LinearLayout.LayoutParams tabParams() {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
+        lp.setMargins(Ui.dp(this, 3), 0, Ui.dp(this, 3), 0);
+        return lp;
+    }
+
+    private void paintTab(int i) {
+        boolean on = i == active;
+        int color = panels[i].color;
+        if (on) tabs[i].setBackground(Ui.gradient(this, color, Ui.shade(color, -0.22f), 18));
+        else tabs[i].setBackground(Ui.round(this, Ui.surface, Ui.alpha(color, 0x66), 18));
+        tabs[i].setElevation(on ? Ui.dp(this, 6) : 0);
+        tabNames[i].setTextColor(on ? Ui.on(color) : Ui.text);
+        tabNotes[i].setTextColor(on ? Ui.alpha(Ui.on(color), 0xCC) : Ui.subtext);
+        tabNames[i].setText(Places.name(panels[i].dir));
+        tabNotes[i].setText(Ui.items(panels[i].count()));
+        tabIcons[i].setImageDrawable(FileIcon.folder(panels[i].dir.getName(), on ? Ui.shade(color, 0.25f) : color, false, color));
     }
 
     private void buildSearch(LinearLayout root) {
@@ -256,7 +328,7 @@ public class MainActivity extends Activity implements Panel.Host {
         query.setTextColor(Ui.text);
         query.setHintTextColor(Ui.subtext);
         query.setHint(L.t("Search this folder and subfolders"));
-        query.setBackground(Ui.round(this, Ui.raised, Ui.accent, 22));
+        query.setBackground(Ui.round(this, Ui.surface, Ui.accent, 22));
         query.setPadding(Ui.dp(this, 18), Ui.dp(this, 10), Ui.dp(this, 18), Ui.dp(this, 10));
         Runnable search = () -> { if (searchOpen) current().search(query.getText().toString().trim(), filter); };
         query.addTextChangedListener(new TextWatcher() {
@@ -330,6 +402,15 @@ public class MainActivity extends Activity implements Panel.Host {
         for (Panel p : panels) p.applyLayout();
     }
 
+    /** A pinch, or the menu, moves between list and grid sizes. */
+    @Override public void zoom(int by) {
+        int now = Ui.zoom(this), to = Math.max(0, Math.min(4, now + by));
+        if (to == now) return;
+        Ui.prefs(this).edit().putInt("zoom", to).apply();
+        applyView();
+        if (Ui.animations(this)) current().pulse(by > 0);
+    }
+
     /** Portrait phone: pages you swipe between. Landscape or tablet: side by side. */
     private void arrange() {
         container.removeAllViews();
@@ -341,16 +422,19 @@ public class MainActivity extends Activity implements Panel.Host {
         if (wide()) {
             pager = null;
             LinearLayout split = Ui.row(this);
+            split.setPadding(Ui.dp(this, 6), 0, Ui.dp(this, 6), 0);
             for (int i = 0; i < panels.length; i++) {
-                if (i > 0) {
-                    View line = new View(this);
-                    line.setBackgroundColor(Ui.line);
-                    split.addView(line, new LinearLayout.LayoutParams(Ui.dp(this, 1), -1));
-                }
-                split.addView(panels[i].view, new LinearLayout.LayoutParams(0, -1, 1));
+                Ui.card(panels[i].view, 18);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1);
+                lp.setMargins(Ui.dp(this, 3), 0, Ui.dp(this, 3), 0);
+                split.addView(panels[i].view, lp);
             }
             container.addView(split);
         } else {
+            for (Panel p : panels) {
+                p.view.setBackground(null);
+                p.view.setElevation(0);
+            }
             pager = new ViewPager2(this);
             pager.setAdapter(new Pages());
             pager.setOffscreenPageLimit(panels.length - 1);
@@ -414,6 +498,7 @@ public class MainActivity extends Activity implements Panel.Host {
             closeSearch();
             panels[active].clearSelection();
             active = index;
+            if (glow != null) glow.to(Ui.panelColor(index), Ui.animations(this));
         }
         update();
     }
@@ -428,27 +513,30 @@ public class MainActivity extends Activity implements Panel.Host {
 
     private void update() {
         if (actions == null || panels == null || tabs[panels.length - 1] == null) return;
-        for (int i = 0; i < panels.length; i++) {
-            tabs[i].setText((i + 1) + "  ·  " + Places.name(panels[i].dir));
-            boolean on = i == active;
-            tabs[i].setTextColor(on ? Ui.text : Ui.subtext);
-            tabs[i].setBackground(Ui.round(this, on ? Ui.alpha(Ui.accent, 0x2A) : Ui.surface, on ? Ui.accent : Ui.line, 12));
-        }
+        for (int i = 0; i < panels.length; i++) paintTab(i);
         int n = current().selected.size();
-        title.setText(n == 0 ? "AURA EXPLORER" : L.f("%d selected", n));
+        if (n == 0) {
+            android.text.SpannableString brand = new android.text.SpannableString("AURA EXPLORER");
+            brand.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, 4, 0);
+            brand.setSpan(new android.text.style.ForegroundColorSpan(current().color), 5, 13, 0);
+            title.setText(brand);
+        } else title.setText(L.f("%d selected", n));
         closeSelection.setVisibility(n == 0 ? View.GONE : View.VISIBLE);
+        allSelection.setVisibility(n == 0 ? View.GONE : View.VISIBLE);
+        themeButton.setVisibility(n == 0 ? View.VISIBLE : View.GONE);
         boolean wasHidden = actions.getVisibility() != View.VISIBLE;
         boolean two = panels.length == 2;
+        int there = panels[next()].color;
         actions.removeAllViews();
         if (n > 0) {
-            actions.addView(Ui.action(this, R.drawable.ic_copy, two ? L.f("Copy to %d", next() + 1) : L.t("Copy to…"), v -> send(false)));
-            actions.addView(Ui.action(this, R.drawable.ic_move, two ? L.f("Move to %d", next() + 1) : L.t("Move to…"), v -> send(true)));
-            actions.addView(Ui.action(this, R.drawable.ic_delete, L.t("Delete"), v -> delete()));
-            actions.addView(Ui.action(this, R.drawable.ic_archive, L.t("Compress"), v -> compress()));
-            actions.addView(Ui.action(this, R.drawable.ic_more, L.t("More"), v -> selectionMenu()));
+            actions.addView(Ui.action(this, R.drawable.ic_copy, two ? L.f("Copy to %d", next() + 1) : L.t("Copy to…"), there, v -> send(false)));
+            actions.addView(Ui.action(this, R.drawable.ic_move, two ? L.f("Move to %d", next() + 1) : L.t("Move to…"), there, v -> send(true)));
+            actions.addView(Ui.action(this, R.drawable.ic_delete, L.t("Delete"), 0xFFF0453A, v -> delete()));
+            actions.addView(Ui.action(this, R.drawable.ic_archive, L.t("Compress"), 0xFFE2A400, v -> compress()));
+            actions.addView(Ui.action(this, R.drawable.ic_more, L.t("More"), current().color, v -> selectionMenu()));
         } else if (!clipboard.isEmpty()) {
-            actions.addView(Ui.action(this, R.drawable.ic_paste, L.f("Paste %d here", clipboard.size()), v -> paste()));
-            actions.addView(Ui.action(this, R.drawable.ic_close, L.t("Cancel"), v -> { clipboard.clear(); update(); }));
+            actions.addView(Ui.action(this, R.drawable.ic_paste, L.f("Paste %d here", clipboard.size()), current().color, v -> paste()));
+            actions.addView(Ui.action(this, R.drawable.ic_close, L.t("Cancel"), Ui.subtext, v -> { clipboard.clear(); update(); }));
         }
         actions.setVisibility(actions.getChildCount() == 0 ? View.GONE : View.VISIBLE);
         navigation.setVisibility(n > 0 || searchOpen ? View.GONE : View.VISIBLE);
@@ -474,7 +562,7 @@ public class MainActivity extends Activity implements Panel.Host {
             swiping = false;
         } else if (swiping && (action == MotionEvent.ACTION_MOVE || action == MotionEvent.ACTION_UP)) {
             float dx = e.getRawX() - downX, dy = Math.abs(e.getRawY() - downY);
-            if (dx > Ui.dp(this, 72) && dx > dy * 2 && e.getEventTime() - downAt < 600 && current().canUp()) {
+            if (dx > Ui.dp(this, 72) && dx > dy * 2 && e.getEventTime() - downAt < 600 && current().canUp() && current().selected.isEmpty()) {
                 swiping = false;
                 swiped = true;
                 // The row under the finger must not also receive a click.
@@ -562,7 +650,7 @@ public class MainActivity extends Activity implements Panel.Host {
         if (!(e.getLocalState() instanceof Panel.Drag)) return false;
         Panel.Drag drag = (Panel.Drag) e.getLocalState();
         if (e.getAction() == DragEvent.ACTION_DRAG_ENTERED) {
-            tabs[index].setBackground(Ui.round(this, Ui.alpha(Ui.accent, 0x66), Ui.accent, 14));
+            tabs[index].setBackground(Ui.round(this, Ui.alpha(panels[index].color, 0x88), Ui.text, 18));
             flipAfter(index, 550);
         } else if (e.getAction() == DragEvent.ACTION_DRAG_EXITED) {
             cancelFlip();
@@ -608,16 +696,17 @@ public class MainActivity extends Activity implements Panel.Host {
                 .item(R.drawable.ic_star, L.t(Places.isPinned(this, dir) ? "Remove from Places" : "Add to Places"), () -> Places.toggle(this, dir))
                 .item(R.drawable.ic_move, L.t("Open in other panel"), () -> openInOther(dir))
                 .item(grid() ? R.drawable.ic_list : R.drawable.ic_grid, L.t(grid() ? "List view" : "Grid view"), () -> {
-                    Ui.prefs(this).edit().putInt("view", grid() ? 0 : 1).apply();
+                    Ui.prefs(this).edit().putInt("zoom", grid() ? 1 : 3).apply();
                     applyView();
                 })
                 .item(R.drawable.ic_copy, L.t("Panels") + "   ·   " + panels.length, this::panelSheet)
                 .item(R.drawable.ic_refresh, L.t("Refresh"), () -> { Panel.FOLDER_SIZES.clear(); for (Panel p : panels) p.refresh(); })
+                .item(R.drawable.ic_palette, L.t("Theme"), () -> Themes.pick(this))
                 .item(R.drawable.ic_settings, L.t("Settings"), () -> Opener.screen(this, new Intent(this, SettingsActivity.class)))
                 .show();
     }
 
-    private boolean grid() { return Ui.prefs(this).getInt("view", 0) == 1; }
+    private boolean grid() { return Ui.zoom(this) >= 2; }
 
     private void panelSheet() {
         Sheet s = new Sheet(this, L.t("Panels"));
@@ -685,27 +774,32 @@ public class MainActivity extends Activity implements Panel.Host {
     }
 
     private void places() {
-        Sheet s = new Sheet(this, L.t("Places"));
-        File home = Places.home();
-        s.item(R.drawable.ic_home, L.t("Internal storage") + "   ·   " + L.f("%s free", Ui.size(home.getFreeSpace())), () -> current().open(home));
+        File home = Places.home(), here = current().dir;
+        int color = current().color;
+        java.util.List<Sheet.Tile> tiles = new ArrayList<>();
+        tiles.add(new Sheet.Tile(FileIcon.folder("0", color, false, color), L.t("Internal storage"), () -> current().open(home), null));
         for (File v : Places.volumes(this))
-            s.item(R.drawable.ic_folder, L.t("SD card") + " " + v.getName() + "   ·   " + L.f("%s free", Ui.size(v.getFreeSpace())), () -> current().open(v));
+            tiles.add(new Sheet.Tile(FileIcon.folder("", Ui.theme.colors[2], false, color), L.t("SD card") + " " + v.getName(),
+                    () -> current().open(v), null));
+        for (File f : Places.standard(this))
+            tiles.add(new Sheet.Tile(FileIcon.folder(f.getName(), color, false, color), f.getName(), () -> current().open(f),
+                    () -> new Sheet(this, f.getName())
+                            .item(R.drawable.ic_close, L.t("Remove from Places"), () -> { Places.hide(this, f); places(); }).show()));
         for (String path : Places.pins(this)) {
             File f = new File(path);
             if (!f.exists()) continue;
-            s.item(f.isDirectory() ? R.drawable.ic_star : Ui.iconFor(f, false), f.getName(), () -> {
+            tiles.add(new Sheet.Tile(FileIcon.of(f, f.isDirectory(), Ui.theme.colors[1], false), "★ " + f.getName(), () -> {
                 if (f.isDirectory()) current().open(f);
                 else current().reveal(f);
-            }, () -> editPin(f));
+            }, () -> editPin(f)));
         }
-        for (File f : Places.standard(this))
-            s.item(R.drawable.ic_folder, f.getName(), () -> current().open(f), () -> new Sheet(this, f.getName())
-                    .item(R.drawable.ic_close, L.t("Remove from Places"), () -> { Places.hide(this, f); places(); }).show());
-        if (Places.trash().isDirectory()) s.item(R.drawable.ic_delete, L.t("Trash"), () -> current().open(Places.trash()));
-        s.message(L.t("Hold a place to edit it"));
-        File dir = current().dir;
-        if (!Places.isPinned(this, dir) && !dir.equals(home))
-            s.item(R.drawable.ic_add, L.t("Add current folder"), () -> { Places.toggle(this, dir); places(); });
+        if (Places.trash().isDirectory())
+            tiles.add(new Sheet.Tile(FileIcon.folder("", 0xFF7C86A8, false, color), L.t("Trash"), () -> current().open(Places.trash()), null));
+        Sheet s = new Sheet(this, L.t("Places"));
+        s.message(L.f("%s free", Ui.size(home.getFreeSpace())) + "  ·  " + L.t("Hold a place to edit it"));
+        s.tiles(tiles, 4);
+        if (!Places.isPinned(this, here) && !here.equals(home))
+            s.item(R.drawable.ic_add, L.t("Add current folder"), () -> { Places.toggle(this, here); places(); });
         s.show();
     }
 
@@ -881,11 +975,15 @@ public class MainActivity extends Activity implements Panel.Host {
     }
 
     private void create() {
-        new Sheet(this, L.t("New"))
-                .item(R.drawable.ic_folder, L.t("Folder"), () -> createNamed(true, "", L.t("Folder name")))
-                .item(R.drawable.ic_text, L.t("Text file"), () -> createNamed(false, "note.txt", L.t("File name")))
-                .item(R.drawable.ic_edit, L.t("Markdown note"), () -> createNamed(false, "note.md", L.t("File name")))
-                .show();
+        int color = current().color;
+        java.util.List<Sheet.Tile> tiles = new ArrayList<>();
+        tiles.add(new Sheet.Tile(FileIcon.folder("", color, false, color), L.t("Folder"),
+                () -> createNamed(true, "", L.t("Folder name")), null));
+        tiles.add(new Sheet.Tile(FileIcon.of(new File("note.txt"), false, color, false), L.t("Text file"),
+                () -> createNamed(false, "note.txt", L.t("File name")), null));
+        tiles.add(new Sheet.Tile(FileIcon.of(new File("note.md"), false, color, false), L.t("Markdown note"),
+                () -> createNamed(false, "note.md", L.t("File name")), null));
+        new Sheet(this, L.t("New")).tiles(tiles, 3).show();
     }
 
     private void createNamed(boolean folder, String suggestion, String hint) {

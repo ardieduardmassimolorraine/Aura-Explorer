@@ -134,7 +134,7 @@ public class UiTest {
     @Test public void dragFolderToOtherPanelAndMove() {
         launch();
         shot("01-panels");
-        drag(By.text("Move me"), By.textStartsWith("2  ·"));
+        drag(By.text("Move me"), By.desc("Panel 2"));
         assertNotNull("copy or move question", find(By.text("Move")));
         shot("02-drop-question");
         tap(By.text("Move"));
@@ -144,6 +144,9 @@ public class UiTest {
 
     @Test public void dragFileOntoFolderAndCopy() {
         launch();
+        // The first long press selects; a second one picks the selection up.
+        row("report.txt").longClick();
+        SystemClock.sleep(700);
         drag(By.text("report.txt"), By.text("Projects"));
         tap(By.text("Copy"));
         assertTrue(waitFor(new File(root, "Projects/report.txt")));
@@ -153,7 +156,7 @@ public class UiTest {
     @Test public void dropWithoutAskingWhenSet() {
         Ui.prefs(app).edit().putInt("drop", 1).commit();
         launch();
-        drag(By.text("report.txt"), By.textStartsWith("2  ·"));
+        drag(By.text("report.txt"), By.desc("Panel 2"));
         assertTrue(waitFor(new File(target, "report.txt")));
     }
 
@@ -276,7 +279,7 @@ public class UiTest {
     @Test public void fourPanelsCopyToTheChosenOne() {
         Ui.prefs(app).edit().putInt("panels", 2).commit();
         launch();
-        assertNotNull("fourth panel", find(By.textStartsWith("4  ·")));
+        assertNotNull("fourth panel", find(By.desc("Panel 4")));
         row("report.txt").longClick();
         SystemClock.sleep(700);
         shot("41-four-panels-selection");
@@ -285,14 +288,56 @@ public class UiTest {
         assertTrue(waitFor(new File(target, "report.txt")));
     }
 
+    @Test public void slideSelectsSeveralFiles() {
+        launch();
+        drag(By.text("doc.pdf"), By.text("pass.rar"));
+        assertNotNull("three selected", find(By.text("3 selected")));
+        shot("42-slide-select");
+        tap(By.desc("Select all"));
+        assertNotNull("everything", find(By.textContains("selected")));
+        shot("43-select-all");
+    }
+
+    @Test public void pinchChangesBetweenListAndGrid() {
+        launch();
+        find(By.desc("Files 1")).pinchOpen(0.8f, 1200);
+        SystemClock.sleep(900);
+        assertTrue("pinching out makes a grid", Ui.zoom(app) == 2);
+        shot("44-grid-small");
+        find(By.desc("Files 1")).pinchOpen(0.8f, 1200);
+        SystemClock.sleep(900);
+        assertTrue("bigger icons", Ui.zoom(app) == 3);
+        shot("45-grid-medium");
+        find(By.desc("Files 1")).pinchClose(0.8f, 1200);
+        SystemClock.sleep(900);
+        assertTrue("pinching in goes back", Ui.zoom(app) == 2);
+    }
+
+    @Test public void dialogsAndLandscape() throws Exception {
+        launch();
+        tap(By.desc("Theme"));
+        shot("50-theme-picker");
+        device.pressBack();
+        tap(By.desc("Menu"));
+        shot("51-menu");
+        device.pressBack();
+        open("Projects");
+        device.setOrientationLeft();
+        SystemClock.sleep(1500);
+        assertNotNull("both panels side by side", find(By.desc("Files 2")));
+        shot("52-landscape");
+        device.setOrientationNatural();
+        SystemClock.sleep(1000);
+        device.unfreezeRotation();
+    }
+
     @Test public void themesAndSpanish() {
-        String[] names = {"dark", "black", "light", "graphite"};
-        for (int mode = 1; mode < 4; mode++) {
-            Ui.prefs(app).edit().putInt("mode", mode).commit();
+        for (int theme = 1; theme < Ui.THEMES.length; theme++) {
+            Ui.prefs(app).edit().putInt("theme", theme).commit();
             launch();
-            shot("30-theme-" + names[mode]);
+            shot("30-theme-" + Ui.THEMES[theme].name);
         }
-        Ui.prefs(app).edit().putInt("mode", 0).putInt("lang", 2).commit();
+        Ui.prefs(app).edit().putInt("theme", 0).putInt("lang", 2).commit();
         launch();
         shot("31-spanish");
         assertNotNull("Spanish labels", find(By.text("Lugares")));

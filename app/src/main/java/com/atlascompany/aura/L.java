@@ -34,7 +34,10 @@ final class L {
         add("Cannot open this file", "No se puede abrir este archivo");
         add("Internal", "Interno", "Internal storage", "Almacenamiento interno", "SD card", "Tarjeta SD",
             "Home", "Inicio", "Up", "Subir", "Places", "Lugares", "New", "Nuevo", "Analyze", "Analizar",
-            "Up one folder", "Subir una carpeta", "Panels", "Paneles", "%d panels", "%d paneles", "Panel %d", "Panel %d",
+            "Up one folder", "Subir una carpeta", "Theme", "Tema", "View", "Vista",
+            "Small grid", "Cuadrícula pequeña", "Medium grid", "Cuadrícula mediana", "Large grid", "Cuadrícula grande",
+            "Black", "Negro", "Daylight", "Día", "Gold", "Oro", "Emerald", "Esmeralda", "Sunset", "Atardecer", "Ruby", "Rubí",
+            "Folders", "Carpetas", "Latest files", "Últimos archivos", "Categories", "Categorías", "Other", "Otros", "Panels", "Paneles", "%d panels", "%d paneles", "Panel %d", "Panel %d",
             "Copy to…", "Copiar a…", "Move to…", "Mover a…", "Extract into panel %d", "Extraer en el panel %d",
             "Search", "Buscar", "Menu", "Menú", "Close", "Cerrar", "Back", "Atrás", "Save", "Guardar", "Cancel", "Cancelar",
             "OK", "Aceptar", "Done", "Listo", "Share", "Compartir", "Delete", "Eliminar", "Rename", "Renombrar", "Details", "Detalles",

@@ -4,7 +4,6 @@ import android.app.Dialog;
 import android.content.Context;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
-import android.graphics.drawable.GradientDrawable;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
@@ -17,7 +16,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-/** Aura's own bottom sheet, used for every menu, question and input. */
+/** Aura's own dialog, centred on the screen, used for every menu, question and input. */
 final class Sheet {
     interface Text { void accept(String value); }
 
@@ -31,23 +30,13 @@ final class Sheet {
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
 
         LinearLayout root = Ui.column(c);
-        GradientDrawable back = new GradientDrawable();
-        back.setColor(Ui.surface);
-        float r = Ui.dp(c, 20);
-        back.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
-        back.setStroke(Ui.dp(c, 1), Ui.line);
-        root.setBackground(back);
-        root.setPadding(0, Ui.dp(c, 10), 0, Ui.dp(c, 14));
-
-        View handle = new View(c);
-        handle.setBackground(Ui.round(c, Ui.line, 0, 3));
-        LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(Ui.dp(c, 36), Ui.dp(c, 4));
-        hp.gravity = Gravity.CENTER_HORIZONTAL;
-        root.addView(handle, hp);
+        root.setBackground(Ui.round(c, Ui.surface, Ui.line, 28));
+        root.setPadding(0, Ui.dp(c, 6), 0, Ui.dp(c, 12));
+        root.setClipToOutline(true);
 
         if (title != null) {
-            TextView t = Ui.medium(c, title, 17, Ui.text);
-            t.setPadding(Ui.dp(c, 22), Ui.dp(c, 14), Ui.dp(c, 22), Ui.dp(c, 8));
+            TextView t = Ui.medium(c, title, 18, Ui.text);
+            t.setPadding(Ui.dp(c, 22), Ui.dp(c, 14), Ui.dp(c, 22), Ui.dp(c, 10));
             t.setMaxLines(2);
             root.addView(t);
         }
@@ -71,6 +60,45 @@ final class Sheet {
 
     Sheet view(View v) {
         body.addView(v);
+        return this;
+    }
+
+    /** A grid of big icons with a name under each, such as folders to jump to. */
+    static final class Tile {
+        final Drawable icon; final String name; final Runnable action, hold;
+        Tile(Drawable icon, String name, Runnable action, Runnable hold) {
+            this.icon = icon; this.name = name; this.action = action; this.hold = hold;
+        }
+    }
+
+    Sheet tiles(java.util.List<Tile> tiles, int columns) {
+        LinearLayout line = null;
+        for (int i = 0; i < tiles.size(); i++) {
+            if (i % columns == 0) {
+                line = Ui.row(c);
+                line.setGravity(Gravity.TOP);
+                line.setPadding(Ui.dp(c, 8), 0, Ui.dp(c, 8), 0);
+                body.addView(line);
+            }
+            Tile tile = tiles.get(i);
+            LinearLayout cell = Ui.column(c);
+            cell.setGravity(Gravity.CENTER_HORIZONTAL);
+            cell.setPadding(Ui.dp(c, 4), Ui.dp(c, 8), Ui.dp(c, 4), Ui.dp(c, 8));
+            android.widget.ImageView icon = new android.widget.ImageView(c);
+            icon.setImageDrawable(tile.icon);
+            cell.addView(icon, new LinearLayout.LayoutParams(Ui.dp(c, 56), Ui.dp(c, 56)));
+            TextView name = Ui.label(c, tile.name, 12, Ui.text);
+            name.setGravity(Gravity.CENTER);
+            name.setMaxLines(2);
+            name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            cell.addView(name);
+            Ui.bounce(cell);
+            cell.setOnClickListener(v -> { dialog.dismiss(); tile.action.run(); });
+            if (tile.hold != null) cell.setOnLongClickListener(v -> { dialog.dismiss(); tile.hold.run(); return true; });
+            line.addView(cell, new LinearLayout.LayoutParams(0, -2, 1));
+        }
+        if (line != null) for (int i = tiles.size() % columns; i > 0 && i < columns; i++)
+            line.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1));
         return this;
     }
 
@@ -142,12 +170,11 @@ final class Sheet {
         dialog.show();
         Window w = dialog.getWindow();
         w.setBackgroundDrawable(new ColorDrawable(0));
-        w.setGravity(Gravity.BOTTOM);
-        w.setLayout(Math.min(c.getResources().getDisplayMetrics().widthPixels, Ui.dp(c, 560)), -2);
+        w.setGravity(Gravity.CENTER);
+        w.setLayout(Math.min(c.getResources().getDisplayMetrics().widthPixels - Ui.dp(c, 40), Ui.dp(c, 440)), -2);
         w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
         w.setDimAmount(0.55f);
-        if (Ui.animations(c)) w.setWindowAnimations(R.style.SheetAnimation);
-        else w.setWindowAnimations(0);
+        w.setWindowAnimations(Ui.animations(c) ? R.style.DialogAnimation : 0);
         return this;
     }
 

@@ -68,9 +68,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v2.1.0-build${{ github.run_number }}"
+          TAG="v3.0.0-build${{ github.run_number }}"
           gh release create "$TAG" AuraExplorer.apk --target "$GITHUB_SHA" \
-            --title "Aura Explorer 2.1.0" --notes "Atlas Company. Uninstall any earlier Aura Explorer first (your files are not touched), then open AuraExplorer.apk on your phone."
+            --title "Aura Explorer 3.0.0" --notes "Atlas Company. Uninstall any earlier Aura Explorer first (your files are not touched), then open AuraExplorer.apk on your phone."
 
       - name: Save test results
         if: always()
