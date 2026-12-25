@@ -222,7 +222,7 @@ public class UiTest {
         SystemClock.sleep(1200);
         assertNotNull("search result", find(By.text("photo2.jpg")));
         shot("21-search");
-        tap(By.desc("Back"));
+        tap(By.desc("Back").pkg(app.getPackageName()));
         tap(By.desc("Grid view"));
         shot("22-grid");
         tap(By.desc("List view"));
