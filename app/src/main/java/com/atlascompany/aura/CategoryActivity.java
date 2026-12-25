@@ -80,12 +80,18 @@ public class CategoryActivity extends Activity {
 
     private void load() {
         io.execute(() -> {
-            List<Index.Entry> found = Index.of(Index.all(this), category);
-            main.post(() -> {
-                rows.clear();
-                rows.addAll(found);
-                sortRows();
-            });
+            show(Index.quick(this));
+            List<Index.Entry> scanned = Index.scan(this);
+            if (scanned != null) show(scanned);
+        });
+    }
+
+    private void show(List<Index.Entry> all) {
+        List<Index.Entry> found = Index.of(all, category);
+        main.post(() -> {
+            rows.clear();
+            rows.addAll(found);
+            sortRows();
         });
     }
 

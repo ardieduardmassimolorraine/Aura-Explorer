@@ -238,6 +238,8 @@ public class UiTest {
         device.pressBack();
         tap(By.text("Home"));
         SystemClock.sleep(2500);
+        for (String name : new String[]{"clip.mp4", "song.mp3"})
+            assertNotNull("Home counts " + name, find(By.text("1  ·  " + Ui.size(new File(root, name).length()))));
         shot("26-home");
         tap(By.text("Images"));
         SystemClock.sleep(1500);

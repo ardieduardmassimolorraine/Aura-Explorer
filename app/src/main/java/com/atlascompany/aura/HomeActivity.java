@@ -113,15 +113,9 @@ public class HomeActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         io.execute(() -> {
-            List<Index.Entry> all = Index.all(this);
-            for (int i = 0; i < KINDS.length; i++) {
-                final int at = i;
-                List<Index.Entry> list = Index.of(all, KINDS[i]);
-                long size = 0;
-                for (Index.Entry e : list) size += e.size;
-                final String text = list.size() + "  ·  " + Ui.size(size);
-                main.post(() -> counts[at].setText(text));
-            }
+            count(Index.quick(this));
+            List<Index.Entry> scanned = Index.scan(this);
+            if (scanned != null) count(scanned);
         });
         pins.removeAllViews();
         List<String> saved = Places.pins(this);
@@ -141,6 +135,17 @@ public class HomeActivity extends Activity {
             lp.setMargins(Ui.dp(this, 4), Ui.dp(this, 3), Ui.dp(this, 4), Ui.dp(this, 3));
             t.setOnClickListener(v -> Opener.goTo(this, f.isDirectory() ? "goto" : "reveal", f));
             pins.addView(t, lp);
+        }
+    }
+
+    private void count(List<Index.Entry> all) {
+        for (int i = 0; i < KINDS.length; i++) {
+            final int at = i;
+            List<Index.Entry> list = Index.of(all, KINDS[i]);
+            long size = 0;
+            for (Index.Entry e : list) size += e.size;
+            final String text = list.size() + "  ·  " + Ui.size(size);
+            main.post(() -> counts[at].setText(text));
         }
     }
 

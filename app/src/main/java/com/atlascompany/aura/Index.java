@@ -5,10 +5,14 @@ import android.database.Cursor;
 import android.provider.MediaStore;
 
 import java.io.File;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Lists files of one category from Android's media index, which is much faster than walking the disk. */
+/**
+ * Lists files by category. Android's media index answers at once but can lag behind the disk,
+ * so screens show it first and then what a scan of the disk finds.
+ */
 final class Index {
     static final int DOWNLOADS = 100, RECENT = 101;
 
@@ -17,7 +21,35 @@ final class Index {
         Entry(File f, long size, long modified) { file = f; this.size = size; this.modified = modified; }
     }
 
-    static List<Entry> all(Context c) {
+    private static volatile List<Entry> last;
+
+    /** The latest scan if there is one, otherwise the media index. */
+    static List<Entry> quick(Context c) {
+        return last != null ? last : indexed(c);
+    }
+
+    /** Reads the storage itself, so files appear as soon as they exist. Null if interrupted. */
+    static List<Entry> scan(Context c) {
+        List<Entry> out = new ArrayList<>();
+        walk(Places.home(), out);
+        for (File volume : Places.volumes(c)) walk(volume, out);
+        if (Thread.currentThread().isInterrupted()) return null;
+        last = out;
+        return out;
+    }
+
+    private static void walk(File dir, List<Entry> out) {
+        File[] files = dir.listFiles();
+        if (files == null) return;
+        for (File f : files) {
+            if (Thread.currentThread().isInterrupted()) return;
+            if (f.getName().startsWith(".") || Files.isSymbolicLink(f.toPath())) continue;
+            if (f.isDirectory()) walk(f, out);
+            else if (f.length() > 0) out.add(new Entry(f, f.length(), f.lastModified()));
+        }
+    }
+
+    private static List<Entry> indexed(Context c) {
         List<Entry> out = new ArrayList<>();
         String[] columns = {MediaStore.MediaColumns.DATA, MediaStore.MediaColumns.SIZE, MediaStore.MediaColumns.DATE_MODIFIED};
         try (Cursor cursor = c.getContentResolver().query(MediaStore.Files.getContentUri("external"), columns, null, null, null)) {
