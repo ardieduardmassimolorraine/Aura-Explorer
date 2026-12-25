@@ -57,7 +57,7 @@ public class MainActivity extends Activity implements Panel.Host {
     private String themeKey;
     private FrameLayout container;
     private ViewPager2 pager;
-    private LinearLayout actions, navigation, topBar, searchBar, filterRow;
+    private LinearLayout actions, navigation, topBar, searchBar, filterRow, tabRow;
     private HorizontalScrollView filterScroll;
     private EditText query;
     private TextView title;
@@ -200,7 +200,7 @@ public class MainActivity extends Activity implements Panel.Host {
         root.addView(topBar);
         buildSearch(root);
 
-        LinearLayout tabRow = Ui.row(this);
+        tabRow = Ui.row(this);
         tabRow.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 8), Ui.dp(this, 2));
         for (int i = 0; i < 2; i++) {
             final int index = i;
@@ -293,6 +293,7 @@ public class MainActivity extends Activity implements Panel.Host {
         searchOpen = true;
         filter = 0;
         topBar.setVisibility(View.GONE);
+        tabRow.setVisibility(View.GONE);
         searchBar.setVisibility(View.VISIBLE);
         filterScroll.setVisibility(View.VISIBLE);
         if (Ui.animations(this)) {
@@ -316,7 +317,9 @@ public class MainActivity extends Activity implements Panel.Host {
         searchBar.setVisibility(View.GONE);
         filterScroll.setVisibility(View.GONE);
         topBar.setVisibility(View.VISIBLE);
+        tabRow.setVisibility(View.VISIBLE);
         for (Panel p : panels) if (p.searching) p.refresh();
+        update();
     }
 
     private void applyView() {
@@ -428,7 +431,7 @@ public class MainActivity extends Activity implements Panel.Host {
             actions.addView(Ui.action(this, R.drawable.ic_close, L.t("Cancel"), v -> { clipboard.clear(); update(); }));
         }
         actions.setVisibility(actions.getChildCount() == 0 ? View.GONE : View.VISIBLE);
-        navigation.setVisibility(n > 0 ? View.GONE : View.VISIBLE);
+        navigation.setVisibility(n > 0 || searchOpen ? View.GONE : View.VISIBLE);
     }
 
     @Override public void onBackPressed() {

@@ -104,7 +104,7 @@ public class HomeActivity extends Activity {
         counts[i].setSingleLine();
         texts.addView(title);
         texts.addView(counts[i]);
-        tile.addView(texts);
+        tile.addView(texts, new LinearLayout.LayoutParams(0, -2, 1));
         tile.setOnClickListener(v -> Opener.screen(this, new Intent(this, CategoryActivity.class)
                 .putExtra("category", KINDS[i]).putExtra("title", NAMES[i])));
         return tile;
