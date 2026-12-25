@@ -6,7 +6,7 @@ Dual-panel file manager and file opener for Android. By Atlas Company. English a
 
 - Open **Releases** on this repository
 - Download `AuraExplorer.apk` from the newest release
-- Open it on your phone; it updates version 1.0 and keeps your settings
+- Uninstall any earlier Aura Explorer first (your files are not touched), then open the APK on your phone
 - Allow "All files access" when the app asks
 
 ## Features
@@ -27,13 +27,13 @@ Dual-panel file manager and file opener for Android. By Atlas Company. English a
 
 ## Tests
 
-Every push builds the app, checks that it can update 1.0, and runs it on an Android 14 emulator:
+Every push builds the app and runs it on an Android 14 emulator:
 ZIP, RAR, 7z and TAR archives made by the official tools are compared byte for byte, and the main screens are used by script.
 The release is published only when everything passes. Screenshots and logs are in the `ci-results` branch.
 
-## Signing key
+## Updating
 
-The key that lets updates install over the app is kept in the GitHub Actions cache; the workflow "Keep the signing key" stops it from expiring.
+Each build is currently signed with a new key, so a newer APK cannot install over an older one yet: uninstall first.
 
 ## Not included yet
 

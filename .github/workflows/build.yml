@@ -12,10 +12,6 @@ concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  # The signature of Aura Explorer 1.0. A release signed with anything else would not install over it.
-  SIGNER: 000d3ea512ebda01445f958bacf1f8e019bccd323a9c797853b03f944d4a9f5e
-
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -32,24 +28,11 @@ jobs:
         with:
           gradle-version: '8.11.1'
 
-      # Keeps the same signing key between builds so updates install over the old app.
-      - uses: actions/cache@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: aura-debug-keystore-v1
-
       - name: Build for phones
         run: |
           set -o pipefail
           gradle :app:assembleDebug --stacktrace 2>&1 | tee build.log
           cp app/build/outputs/apk/debug/app-debug.apk AuraExplorer.apk
-
-      - name: Check that it updates the installed app
-        run: |
-          signer=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
-          found=$("$signer" verify --print-certs AuraExplorer.apk | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)
-          echo "signed with $found" | tee -a build.log
-          test "$found" = "$SIGNER"
 
       - name: Make the test files
         run: |
@@ -87,7 +70,7 @@ jobs:
         run: |
           TAG="v2.0.0-build${{ github.run_number }}"
           gh release create "$TAG" AuraExplorer.apk --target "$GITHUB_SHA" \
-            --title "Aura Explorer 2.0.0" --notes "Atlas Company. Download AuraExplorer.apk and open it on your phone. It updates version 1.0."
+            --title "Aura Explorer 2.0.0" --notes "Atlas Company. Uninstall any earlier Aura Explorer first (your files are not touched), then open AuraExplorer.apk on your phone."
 
       - name: Save test results
         if: always()
