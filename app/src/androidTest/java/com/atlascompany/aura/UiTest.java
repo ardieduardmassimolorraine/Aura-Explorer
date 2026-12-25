@@ -204,7 +204,9 @@ public class UiTest {
             if (f[0].equals("song.mp3")) assertNotNull("player queue", find(By.text("Queue")));
             device.pressBack();
             if (find(By.text("AURA EXPLORER")) == null) device.pressBack();
-            assertNotNull("back after " + f[0], find(By.text("AURA EXPLORER")));
+            UiObject2 main = find(By.text("AURA EXPLORER"));
+            if (main == null) shot("failed-back-" + f[1]);
+            assertNotNull("back after " + f[0], main);
         }
     }
 
@@ -266,7 +268,9 @@ public class UiTest {
         shot("40-inside-folder");
         int w = device.getDisplayWidth(), h = device.getDisplayHeight();
         device.swipe(w / 4, h / 2, w * 3 / 4, h / 2, 12);
-        assertNotNull("swipe right", find(By.text("notes.txt")));
+        UiObject2 back = find(By.text("notes.txt"));
+        if (back == null) shot("failed-swipe");
+        assertNotNull("swipe right", back);
     }
 
     @Test public void fourPanelsCopyToTheChosenOne() {

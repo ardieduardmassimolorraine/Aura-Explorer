@@ -5,7 +5,6 @@ import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
-import android.graphics.Rect;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -63,7 +62,7 @@ public class MainActivity extends Activity implements Panel.Host {
     private EditText query;
     private TextView title;
     private ImageView closeSelection;
-    private boolean swiping;
+    private boolean swiping, swiped;
     private float downX, downY;
     private long downAt;
     private Runnable pageFlip;
@@ -462,27 +461,39 @@ public class MainActivity extends Activity implements Panel.Host {
 
     /** A quick swipe to the right on the first panel goes back one folder. */
     @Override public boolean dispatchTouchEvent(MotionEvent e) {
-        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
-            Rect area = new Rect();
-            swiping = pager != null && active == 0 && !searchOpen && current().selected.isEmpty()
-                    && current().list.getGlobalVisibleRect(area) && area.contains((int) e.getX(), (int) e.getY());
-            downX = e.getX();
-            downY = e.getY();
+        int action = e.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            swiped = false;
+            swiping = !wide() && active == 0 && !searchOpen && current().selected.isEmpty() && inside(current().frame, e);
+            downX = e.getRawX();
+            downY = e.getRawY();
             downAt = e.getEventTime();
-        } else if (e.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN || e.getActionMasked() == MotionEvent.ACTION_CANCEL) {
+        } else if (swiped) {
+            return true; // the rest of a gesture that already went back
+        } else if (action == MotionEvent.ACTION_POINTER_DOWN || action == MotionEvent.ACTION_CANCEL) {
             swiping = false;
-        } else if (e.getActionMasked() == MotionEvent.ACTION_UP && swiping) {
-            swiping = false;
-            float dx = e.getX() - downX, dy = Math.abs(e.getY() - downY);
-            if (dx > Ui.dp(this, 80) && dx > dy * 2 && e.getEventTime() - downAt < 600 && current().canUp()) {
+        } else if (swiping && (action == MotionEvent.ACTION_MOVE || action == MotionEvent.ACTION_UP)) {
+            float dx = e.getRawX() - downX, dy = Math.abs(e.getRawY() - downY);
+            if (dx > Ui.dp(this, 72) && dx > dy * 2 && e.getEventTime() - downAt < 600 && current().canUp()) {
+                swiping = false;
+                swiped = true;
                 // The row under the finger must not also receive a click.
-                e.setAction(MotionEvent.ACTION_CANCEL);
-                boolean handled = super.dispatchTouchEvent(e);
+                MotionEvent cancel = MotionEvent.obtain(e);
+                cancel.setAction(MotionEvent.ACTION_CANCEL);
+                super.dispatchTouchEvent(cancel);
+                cancel.recycle();
                 current().up();
-                return handled;
+                return true;
             }
         }
         return super.dispatchTouchEvent(e);
+    }
+
+    private static boolean inside(View v, MotionEvent e) {
+        int[] at = new int[2];
+        v.getLocationOnScreen(at);
+        float x = e.getRawX(), y = e.getRawY();
+        return x >= at[0] && x < at[0] + v.getWidth() && y >= at[1] && y < at[1] + v.getHeight();
     }
 
     @Override public void onBackPressed() {
