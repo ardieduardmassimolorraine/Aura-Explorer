@@ -29,7 +29,7 @@ final class Fixtures {
     static File copy(String name, File folder) throws IOException {
         folder.mkdirs();
         File out = new File(folder, name);
-        try (InputStream in = InstrumentationRegistry.getInstrumentation().getContext().getAssets().open("fixtures/" + name);
+        try (InputStream in = InstrumentationRegistry.getInstrumentation().getContext().getAssets().open("fixtures/" + (name.equals("tree.tar.gz") ? "targz.bin" : name));
              OutputStream os = new FileOutputStream(out)) {
             pipe(in, os);
         }

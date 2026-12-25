@@ -22,7 +22,7 @@ rar a -r -idq -v1m "$OUT/split.rar" .
 7z a -bso0 -bsp0 -tzip -mcu=on -psecret -mem=ZipCrypto "$OUT/legacy.zip" .
 7z a -bso0 -bsp0 -tzip -mcu=on -psecret -mem=AES256 "$OUT/aes.zip" .
 tar -cf "$OUT/tree.tar" .
-tar -czf "$OUT/tree.tar.gz" .
+tar -czf "$OUT/targz.bin" .   # Android's packager would unpack a file ending in .gz
 tar -cjf "$OUT/tree.tar.bz2" .
 tar -cJf "$OUT/tree.tar.xz" .
 
