@@ -7,6 +7,7 @@ import android.graphics.Paint;
 import android.graphics.Point;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.text.TextUtils;
 import android.view.DragEvent;
 import android.view.Gravity;
@@ -40,7 +41,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
-/** One of the two file panels. */
+/** One file panel. */
 final class Panel {
     interface Host {
         void openFile(File f);
@@ -73,7 +74,7 @@ final class Panel {
     private final Host host;
     private final LinearLayout crumbs;
     private final HorizontalScrollView crumbScroll;
-    private final TextView empty, summary;
+    private final TextView empty;
     private final Adapter adapter = new Adapter();
     private final List<Item> items = new ArrayList<>();
     private final Map<String, Integer> scroll = new HashMap<>();
@@ -82,6 +83,7 @@ final class Panel {
     private final AtomicInteger generation = new AtomicInteger();
     private LinearLayoutManager layout;
     private boolean grid;
+    private long riseUntil;
     private File hover, reveal;
 
     Panel(Context c, Host host, File start) {
@@ -93,12 +95,9 @@ final class Panel {
         crumbScroll = new HorizontalScrollView(c);
         crumbScroll.setHorizontalScrollBarEnabled(false);
         crumbs = Ui.row(c);
-        crumbs.setPadding(Ui.dp(c, 12), Ui.dp(c, 6), Ui.dp(c, 12), Ui.dp(c, 6));
+        crumbs.setPadding(Ui.dp(c, 12), 0, Ui.dp(c, 16), 0);
         crumbScroll.addView(crumbs);
-        view.addView(crumbScroll);
-        summary = Ui.label(c, "", 11, Ui.subtext);
-        summary.setPadding(Ui.dp(c, 16), 0, Ui.dp(c, 16), Ui.dp(c, 6));
-        view.addView(summary);
+        view.addView(crumbScroll, new LinearLayout.LayoutParams(-1, Ui.dp(c, 34)));
         view.addView(Ui.divider(c));
 
         frame = new FrameLayout(c);
@@ -141,6 +140,12 @@ final class Panel {
         if (f.getParentFile() != null) open(f.getParentFile());
     }
 
+    /** True when this folder has a parent the app can show. */
+    boolean canUp() {
+        File parent = dir.getParentFile();
+        return !dir.equals(Places.home()) && parent != null && parent.canRead();
+    }
+
     /** Returns false when there is nowhere left to go up to. */
     boolean up() {
         if (searching) { refresh(); return true; }
@@ -161,14 +166,26 @@ final class Panel {
             chain.add(0, f);
             if (f.equals(volume)) break;
         }
+        if (canUp()) {
+            ImageView back = Ui.iconButton(ctx, R.drawable.ic_back, "Up one folder", v -> up());
+            back.setColorFilter(Ui.accent);
+            int p = Ui.dp(ctx, 8);
+            back.setPadding(p, p, p, p);
+            crumbs.addView(back, new LinearLayout.LayoutParams(Ui.dp(ctx, 34), Ui.dp(ctx, 34)));
+        }
         for (int i = 0; i < chain.size(); i++) {
             File f = chain.get(i);
+            boolean last = i == chain.size() - 1;
             String name = f.equals(Places.home()) ? L.t("Internal") : f.getName().isEmpty() ? "/" : f.getName();
-            if (i > 0) crumbs.addView(Ui.label(ctx, "›  ", 14, Ui.subtext));
-            TextView chip = Ui.chip(ctx, name, i == chain.size() - 1);
-            chip.setOnClickListener(v -> open(f));
-            chip.setOnLongClickListener(v -> { host.openInOther(f); return true; });
-            crumbs.addView(chip);
+            if (i > 0) crumbs.addView(Ui.label(ctx, "/", 12, Ui.alpha(Ui.subtext, 0x80)));
+            TextView part = Ui.label(ctx, name, 12.5f, last ? Ui.text : Ui.subtext);
+            part.setSingleLine();
+            part.setGravity(Gravity.CENTER_VERTICAL);
+            part.setPadding(Ui.dp(ctx, 6), 0, Ui.dp(ctx, 6), 0);
+            Ui.ripple(part, false);
+            part.setOnClickListener(v -> open(f));
+            part.setOnLongClickListener(v -> { host.openInOther(f); return true; });
+            crumbs.addView(part, new LinearLayout.LayoutParams(-2, Ui.dp(ctx, 34)));
         }
         crumbScroll.post(() -> crumbScroll.fullScroll(View.FOCUS_RIGHT));
     }
@@ -211,9 +228,9 @@ final class Panel {
                     main.postDelayed(() -> setHover(null), 1600);
                 }
                 if (direction != 0 && Ui.animations(ctx)) {
-                    list.setAlpha(0f);
-                    list.setTranslationX(direction * Ui.dp(ctx, 36));
-                    list.animate().alpha(1f).translationX(0).setDuration(190).setInterpolator(new DecelerateInterpolator(1.8f)).start();
+                    riseUntil = SystemClock.uptimeMillis() + 250;
+                    list.setTranslationX(direction * Ui.dp(ctx, 44));
+                    list.animate().translationX(0).setDuration(230).setInterpolator(new DecelerateInterpolator(2f)).start();
                 }
                 if (Ui.prefs(ctx).getBoolean("folder_sizes", true)) measureFolders(out, gen);
             });
@@ -302,7 +319,6 @@ final class Panel {
         items.addAll(out);
         empty.setText(out.isEmpty() ? emptyText : "");
         adapter.notifyDataSetChanged();
-        summary.setText(Ui.items(items.size()) + "   ·   " + L.f("%s free", Ui.size(dir.getFreeSpace())));
         host.panelChanged(this);
     }
 
@@ -394,13 +410,13 @@ final class Panel {
             row.setPadding(Ui.dp(ctx, cell ? 6 : 14), v, Ui.dp(ctx, cell ? 6 : 14), v);
             Ui.ripple(row, false);
             ImageView icon = new ImageView(ctx);
-            int size = Ui.dp(ctx, cell ? 76 : compact ? 34 : 44);
+            int size = Ui.dp(ctx, cell ? 76 : compact ? 34 : 42);
             row.addView(icon, new LinearLayout.LayoutParams(size, size));
             LinearLayout texts = Ui.column(ctx);
             TextView name = Ui.label(ctx, "", cell ? 12 : 15, Ui.text);
             name.setEllipsize(TextUtils.TruncateAt.MIDDLE);
             name.setSingleLine();
-            TextView info = Ui.label(ctx, "", cell ? 10 : 11.5f, Ui.subtext);
+            TextView info = Ui.label(ctx, "", cell ? 10 : 11, Ui.subtext);
             info.setSingleLine();
             texts.addView(name);
             texts.addView(info);
@@ -431,6 +447,10 @@ final class Panel {
             else h.info.setText(weight + "  ·  " + Ui.date(ctx, i.modified));
             h.itemView.setBackgroundColor(sel || i.file.equals(hover) ? Ui.alpha(Ui.accent, 0x33) : 0);
             Thumbs.bind(h.icon, i.file, i.dir, i.modified, sel);
+            h.itemView.animate().cancel();
+            h.itemView.setAlpha(1f);
+            h.itemView.setTranslationY(0);
+            if (position < 14 && SystemClock.uptimeMillis() < riseUntil) Ui.rise(h.itemView, position);
             h.itemView.setOnClickListener(v -> {
                 int p = h.getBindingAdapterPosition();
                 if (p < 0) return;

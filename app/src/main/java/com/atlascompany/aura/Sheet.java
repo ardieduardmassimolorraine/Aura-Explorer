@@ -33,14 +33,14 @@ final class Sheet {
         LinearLayout root = Ui.column(c);
         GradientDrawable back = new GradientDrawable();
         back.setColor(Ui.surface);
-        float r = Ui.dp(c, 26);
+        float r = Ui.dp(c, 20);
         back.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
-        back.setStroke(Ui.dp(c, 1), Ui.alpha(Ui.accent, 0x66));
+        back.setStroke(Ui.dp(c, 1), Ui.line);
         root.setBackground(back);
         root.setPadding(0, Ui.dp(c, 10), 0, Ui.dp(c, 14));
 
         View handle = new View(c);
-        handle.setBackground(Ui.round(c, Ui.accent, 0, 3));
+        handle.setBackground(Ui.round(c, Ui.line, 0, 3));
         LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(Ui.dp(c, 36), Ui.dp(c, 4));
         hp.gravity = Gravity.CENTER_HORIZONTAL;
         root.addView(handle, hp);

@@ -66,7 +66,9 @@ public class HomeActivity extends Activity {
                 line = Ui.row(this);
                 page.addView(line);
             }
-            line.addView(tile(i), tileParams());
+            View tile = tile(i);
+            line.addView(tile, tileParams());
+            if (Ui.animations(this)) Ui.rise(tile, i * 2);
         }
 
         pins = Ui.column(this);
@@ -87,8 +89,9 @@ public class HomeActivity extends Activity {
         LinearLayout tile = Ui.row(this);
         int p = Ui.dp(this, 12);
         tile.setPadding(p, p, p, p);
-        tile.setBackground(Ui.round(this, Ui.raised, Ui.line, 18));
+        tile.setBackground(Ui.round(this, Ui.surface, 0, 14));
         Ui.ripple(tile, false);
+        Ui.bounce(tile);
         ImageView icon = new ImageView(this);
         icon.setImageResource(ICONS[i]);
         icon.setColorFilter(color);
@@ -129,7 +132,7 @@ public class HomeActivity extends Activity {
             TextView t = Ui.label(this, "★  " + f.getName(), 14, Ui.text);
             t.setSingleLine();
             t.setPadding(Ui.dp(this, 14), Ui.dp(this, 13), Ui.dp(this, 14), Ui.dp(this, 13));
-            t.setBackground(Ui.round(this, Ui.raised, Ui.line, 14));
+            t.setBackground(Ui.round(this, Ui.surface, 0, 12));
             Ui.ripple(t, false);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
             lp.setMargins(Ui.dp(this, 4), Ui.dp(this, 3), Ui.dp(this, 4), Ui.dp(this, 3));

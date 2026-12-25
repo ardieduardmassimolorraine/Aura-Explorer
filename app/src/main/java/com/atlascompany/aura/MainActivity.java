@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
+import android.graphics.Rect;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -47,8 +48,8 @@ public class MainActivity extends Activity implements Panel.Host {
     private static final int[] FILTERS = {0, Ui.IMAGE, Ui.VIDEO, Ui.AUDIO, Ui.DOC, Ui.ARCHIVE};
     private static final String[] FILTER_NAMES = {"All", "Images", "Videos", "Audio", "Documents", "Archives"};
 
-    final Panel[] panels = new Panel[2];
-    private final TextView[] tabs = new TextView[2];
+    Panel[] panels;
+    private TextView[] tabs;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
     private final List<File> clipboard = new ArrayList<>();
@@ -61,7 +62,10 @@ public class MainActivity extends Activity implements Panel.Host {
     private HorizontalScrollView filterScroll;
     private EditText query;
     private TextView title;
-    private ImageView viewToggle, closeSelection;
+    private ImageView closeSelection;
+    private boolean swiping;
+    private float downX, downY;
+    private long downAt;
     private Runnable pageFlip;
     private int flipTarget = -1;
 
@@ -69,11 +73,13 @@ public class MainActivity extends Activity implements Panel.Host {
         Ui.apply(this);
         themeKey = Ui.themeKey(this);
         super.onCreate(state);
-        panels[0] = new Panel(this, this, start(state, "a"));
-        panels[1] = new Panel(this, this, start(state, "b"));
-        if (state != null) active = state.getInt("active");
+        int count = Ui.panelCount(this);
+        panels = new Panel[count];
+        tabs = new TextView[count];
+        for (int i = 0; i < count; i++) panels[i] = new Panel(this, this, start(state, i));
+        if (state != null) active = Math.min(count - 1, state.getInt("active"));
         // In side-by-side view, touching a list makes that panel the active one.
-        for (int i = 0; i < 2; i++) {
+        for (int i = 0; i < count; i++) {
             final int index = i;
             panels[i].list.addOnItemTouchListener(new RecyclerView.SimpleOnItemTouchListener() {
                 @Override public boolean onInterceptTouchEvent(RecyclerView rv, MotionEvent e) {
@@ -87,10 +93,11 @@ public class MainActivity extends Activity implements Panel.Host {
         else handle(getIntent());
     }
 
-    /** Both panels begin in internal storage, or where they were left if that option is on. */
-    private File start(Bundle s, String key) {
+    /** Panels begin in internal storage, or where they were left if that option is on. */
+    private File start(Bundle s, int index) {
+        String key = "last_" + index;
         String path = s != null ? s.getString(key) : null;
-        if (path == null && Ui.prefs(this).getInt("start", 0) == 0) path = Ui.prefs(this).getString("last_" + key, null);
+        if (path == null && Ui.prefs(this).getInt("start", 0) == 0) path = Ui.prefs(this).getString(key, null);
         if (path != null) {
             File f = new File(path);
             if (f.isDirectory()) return f;
@@ -100,14 +107,15 @@ public class MainActivity extends Activity implements Panel.Host {
 
     @Override protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
-        out.putString("a", panels[0].dir.getPath());
-        out.putString("b", panels[1].dir.getPath());
+        for (int i = 0; i < panels.length; i++) out.putString("last_" + i, panels[i].dir.getPath());
         out.putInt("active", active);
     }
 
     @Override protected void onPause() {
         super.onPause();
-        Ui.prefs(this).edit().putString("last_a", panels[0].dir.getPath()).putString("last_b", panels[1].dir.getPath()).apply();
+        android.content.SharedPreferences.Editor edit = Ui.prefs(this).edit();
+        for (int i = 0; i < panels.length; i++) edit.putString("last_" + i, panels[i].dir.getPath());
+        edit.apply();
     }
 
     @Override protected void onResume() {
@@ -190,28 +198,26 @@ public class MainActivity extends Activity implements Panel.Host {
         topBar.addView(closeSelection);
         title = Ui.title(this, "AURA EXPLORER");
         topBar.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+        title.setSingleLine();
         topBar.addView(Ui.iconButton(this, R.drawable.ic_search, "Search", v -> openSearch()));
-        viewToggle = Ui.iconButton(this, R.drawable.ic_grid, "Grid view", v -> {
-            Ui.prefs(this).edit().putInt("view", 1 - Ui.prefs(this).getInt("view", 0)).apply();
-            applyView();
-        });
-        topBar.addView(viewToggle);
         topBar.addView(Ui.iconButton(this, R.drawable.ic_more, "Menu", v -> menu()));
         root.addView(topBar);
         buildSearch(root);
 
         tabRow = Ui.row(this);
-        tabRow.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 8), Ui.dp(this, 2));
-        for (int i = 0; i < 2; i++) {
+        tabRow.setPadding(Ui.dp(this, 10), 0, Ui.dp(this, 10), Ui.dp(this, 6));
+        for (int i = 0; i < panels.length; i++) {
             final int index = i;
-            tabs[i] = Ui.medium(this, "", 13, Ui.text);
+            tabs[i] = Ui.label(this, "", panels.length > 2 ? 12 : 13, Ui.text);
             tabs[i].setGravity(Gravity.CENTER);
             tabs[i].setSingleLine();
-            tabs[i].setPadding(Ui.dp(this, 8), Ui.dp(this, 9), Ui.dp(this, 8), Ui.dp(this, 9));
+            tabs[i].setEllipsize(android.text.TextUtils.TruncateAt.END);
+            tabs[i].setPadding(Ui.dp(this, 6), Ui.dp(this, 8), Ui.dp(this, 6), Ui.dp(this, 8));
             tabs[i].setOnClickListener(v -> show(index));
             tabs[i].setOnDragListener((v, e) -> onTabDrag(index, e));
+            Ui.bounce(tabs[i]);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
-            lp.setMargins(Ui.dp(this, 4), 0, Ui.dp(this, 4), 0);
+            lp.setMargins(Ui.dp(this, 3), 0, Ui.dp(this, 3), 0);
             tabRow.addView(tabs[i], lp);
         }
         root.addView(tabRow);
@@ -232,7 +238,6 @@ public class MainActivity extends Activity implements Panel.Host {
         navigation.addView(Ui.action(this, R.drawable.ic_add, L.t("New"), v -> create()));
         navigation.addView(Ui.action(this, R.drawable.ic_chart, L.t("Analyze"), v ->
                 Opener.screen(this, new Intent(this, AnalyzerActivity.class).putExtra("path", current().dir.getPath()))));
-        navigation.addView(Ui.action(this, R.drawable.ic_computer, L.t("PC link"), v -> Opener.screen(this, new Intent(this, PcLinkActivity.class))));
         root.addView(navigation);
         root.addView(actions);
         TextView footer = Ui.footer(this);
@@ -245,7 +250,7 @@ public class MainActivity extends Activity implements Panel.Host {
     private void buildSearch(LinearLayout root) {
         searchBar = Ui.row(this);
         searchBar.setPadding(Ui.dp(this, 4), Ui.dp(this, 6), Ui.dp(this, 10), Ui.dp(this, 6));
-        searchBar.addView(Ui.iconButton(this, R.drawable.ic_up, "Back", v -> closeSearch()));
+        searchBar.addView(Ui.iconButton(this, R.drawable.ic_back, "Back", v -> closeSearch()));
         query = new EditText(this);
         query.setSingleLine();
         query.setTextSize(15);
@@ -323,13 +328,10 @@ public class MainActivity extends Activity implements Panel.Host {
     }
 
     private void applyView() {
-        boolean grid = Ui.prefs(this).getInt("view", 0) == 1;
-        viewToggle.setImageResource(grid ? R.drawable.ic_list : R.drawable.ic_grid);
-        viewToggle.setContentDescription(L.t(grid ? "List view" : "Grid view"));
         for (Panel p : panels) p.applyLayout();
     }
 
-    /** Portrait phone: two pages you swipe between. Landscape or tablet: side by side. */
+    /** Portrait phone: pages you swipe between. Landscape or tablet: side by side. */
     private void arrange() {
         container.removeAllViews();
         for (Panel p : panels) {
@@ -340,16 +342,19 @@ public class MainActivity extends Activity implements Panel.Host {
         if (wide()) {
             pager = null;
             LinearLayout split = Ui.row(this);
-            split.addView(panels[0].view, new LinearLayout.LayoutParams(0, -1, 1));
-            View line = new View(this);
-            line.setBackgroundColor(Ui.line);
-            split.addView(line, new LinearLayout.LayoutParams(Ui.dp(this, 1), -1));
-            split.addView(panels[1].view, new LinearLayout.LayoutParams(0, -1, 1));
+            for (int i = 0; i < panels.length; i++) {
+                if (i > 0) {
+                    View line = new View(this);
+                    line.setBackgroundColor(Ui.line);
+                    split.addView(line, new LinearLayout.LayoutParams(Ui.dp(this, 1), -1));
+                }
+                split.addView(panels[i].view, new LinearLayout.LayoutParams(0, -1, 1));
+            }
             container.addView(split);
         } else {
             pager = new ViewPager2(this);
             pager.setAdapter(new Pages());
-            pager.setOffscreenPageLimit(1);
+            pager.setOffscreenPageLimit(panels.length - 1);
             pager.setCurrentItem(active, false);
             if (Ui.animations(this)) pager.setPageTransformer((page, position) -> {
                 float d = Math.min(1f, Math.abs(position));
@@ -381,11 +386,24 @@ public class MainActivity extends Activity implements Panel.Host {
         }
 
         @Override public void onBindViewHolder(RecyclerView.ViewHolder h, int position) { }
-        @Override public int getItemCount() { return 2; }
+        @Override public int getItemCount() { return panels.length; }
     }
 
     private Panel current() { return panels[active]; }
-    private Panel other() { return panels[1 - active]; }
+    private int next() { return (active + 1) % panels.length; }
+
+    private interface PanelChoice { void pick(int index); }
+
+    /** Lists the other panels so one can be chosen. */
+    private void choosePanel(String heading, PanelChoice choice) {
+        Sheet s = new Sheet(this, heading);
+        for (int i = 0; i < panels.length; i++) {
+            if (i == active) continue;
+            final int index = i;
+            s.item(R.drawable.ic_folder, L.f("Panel %d", i + 1) + "   ·   " + Places.name(panels[i].dir), () -> choice.pick(index));
+        }
+        s.show();
+    }
 
     private void show(int index) {
         if (pager != null) pager.setCurrentItem(index, Ui.animations(this));
@@ -404,25 +422,28 @@ public class MainActivity extends Activity implements Panel.Host {
     @Override public void panelChanged(Panel p) { update(); }
 
     @Override public void openInOther(File folder) {
-        other().open(folder);
-        show(1 - active);
+        int target = next();
+        panels[target].open(folder);
+        show(target);
     }
 
     private void update() {
-        if (actions == null || panels[1] == null) return;
-        for (int i = 0; i < 2; i++) {
+        if (actions == null || panels == null || tabs[panels.length - 1] == null) return;
+        for (int i = 0; i < panels.length; i++) {
             tabs[i].setText((i + 1) + "  ·  " + Places.name(panels[i].dir));
             boolean on = i == active;
             tabs[i].setTextColor(on ? Ui.text : Ui.subtext);
-            tabs[i].setBackground(Ui.round(this, on ? Ui.alpha(Ui.accent, 0x2A) : Ui.surface, on ? Ui.accent : Ui.line, 14));
+            tabs[i].setBackground(Ui.round(this, on ? Ui.alpha(Ui.accent, 0x2A) : Ui.surface, on ? Ui.accent : Ui.line, 12));
         }
         int n = current().selected.size();
         title.setText(n == 0 ? "AURA EXPLORER" : L.f("%d selected", n));
         closeSelection.setVisibility(n == 0 ? View.GONE : View.VISIBLE);
+        boolean wasHidden = actions.getVisibility() != View.VISIBLE;
+        boolean two = panels.length == 2;
         actions.removeAllViews();
         if (n > 0) {
-            actions.addView(Ui.action(this, R.drawable.ic_copy, L.f("Copy to %d", 2 - active), v -> send(false)));
-            actions.addView(Ui.action(this, R.drawable.ic_move, L.f("Move to %d", 2 - active), v -> send(true)));
+            actions.addView(Ui.action(this, R.drawable.ic_copy, two ? L.f("Copy to %d", next() + 1) : L.t("Copy to…"), v -> send(false)));
+            actions.addView(Ui.action(this, R.drawable.ic_move, two ? L.f("Move to %d", next() + 1) : L.t("Move to…"), v -> send(true)));
             actions.addView(Ui.action(this, R.drawable.ic_delete, L.t("Delete"), v -> delete()));
             actions.addView(Ui.action(this, R.drawable.ic_archive, L.t("Compress"), v -> compress()));
             actions.addView(Ui.action(this, R.drawable.ic_more, L.t("More"), v -> selectionMenu()));
@@ -432,12 +453,42 @@ public class MainActivity extends Activity implements Panel.Host {
         }
         actions.setVisibility(actions.getChildCount() == 0 ? View.GONE : View.VISIBLE);
         navigation.setVisibility(n > 0 || searchOpen ? View.GONE : View.VISIBLE);
+        if (wasHidden && actions.getVisibility() == View.VISIBLE && Ui.animations(this)) {
+            actions.setTranslationY(Ui.dp(this, 36));
+            actions.setAlpha(0f);
+            actions.animate().translationY(0).alpha(1f).setDuration(200).start();
+        }
+    }
+
+    /** A quick swipe to the right on the first panel goes back one folder. */
+    @Override public boolean dispatchTouchEvent(MotionEvent e) {
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            Rect area = new Rect();
+            swiping = pager != null && active == 0 && !searchOpen && current().selected.isEmpty()
+                    && current().list.getGlobalVisibleRect(area) && area.contains((int) e.getX(), (int) e.getY());
+            downX = e.getX();
+            downY = e.getY();
+            downAt = e.getEventTime();
+        } else if (e.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN || e.getActionMasked() == MotionEvent.ACTION_CANCEL) {
+            swiping = false;
+        } else if (e.getActionMasked() == MotionEvent.ACTION_UP && swiping) {
+            swiping = false;
+            float dx = e.getX() - downX, dy = Math.abs(e.getY() - downY);
+            if (dx > Ui.dp(this, 80) && dx > dy * 2 && e.getEventTime() - downAt < 600 && current().canUp()) {
+                // The row under the finger must not also receive a click.
+                e.setAction(MotionEvent.ACTION_CANCEL);
+                boolean handled = super.dispatchTouchEvent(e);
+                current().up();
+                return handled;
+            }
+        }
+        return super.dispatchTouchEvent(e);
     }
 
     @Override public void onBackPressed() {
         if (!current().selected.isEmpty()) current().clearSelection();
         else if (searchOpen) closeSearch();
-        else if (current().dir.equals(Places.home()) || !current().up()) super.onBackPressed();
+        else if (!current().canUp() || !current().up()) super.onBackPressed();
     }
 
     // ---------- drag and drop ----------
@@ -472,9 +523,9 @@ public class MainActivity extends Activity implements Panel.Host {
                 target.setHover(folder);
                 if (pager != null) {
                     int edge = Ui.dp(this, 44);
-                    int index = target == panels[0] ? 0 : 1;
-                    if (e.getX() > target.frame.getWidth() - edge && index == 0) flipAfter(1, 450);
-                    else if (e.getX() < edge && index == 1) flipAfter(0, 450);
+                    int index = java.util.Arrays.asList(panels).indexOf(target);
+                    if (e.getX() > target.frame.getWidth() - edge && index < panels.length - 1) flipAfter(index + 1, 450);
+                    else if (e.getX() < edge && index > 0) flipAfter(index - 1, 450);
                     else cancelFlip();
                 }
                 break;
@@ -545,9 +596,29 @@ public class MainActivity extends Activity implements Panel.Host {
                 .item(R.drawable.ic_sort, L.t("Sort by"), this::sortSheet)
                 .item(R.drawable.ic_star, L.t(Places.isPinned(this, dir) ? "Remove from Places" : "Add to Places"), () -> Places.toggle(this, dir))
                 .item(R.drawable.ic_move, L.t("Open in other panel"), () -> openInOther(dir))
+                .item(grid() ? R.drawable.ic_list : R.drawable.ic_grid, L.t(grid() ? "List view" : "Grid view"), () -> {
+                    Ui.prefs(this).edit().putInt("view", grid() ? 0 : 1).apply();
+                    applyView();
+                })
+                .item(R.drawable.ic_copy, L.t("Panels") + "   ·   " + panels.length, this::panelSheet)
                 .item(R.drawable.ic_refresh, L.t("Refresh"), () -> { Panel.FOLDER_SIZES.clear(); for (Panel p : panels) p.refresh(); })
                 .item(R.drawable.ic_settings, L.t("Settings"), () -> Opener.screen(this, new Intent(this, SettingsActivity.class)))
                 .show();
+    }
+
+    private boolean grid() { return Ui.prefs(this).getInt("view", 0) == 1; }
+
+    private void panelSheet() {
+        Sheet s = new Sheet(this, L.t("Panels"));
+        for (int i = 2; i <= 4; i++) {
+            final int count = i;
+            s.choice(L.f("%d panels", i), panels.length == i, () -> {
+                onPause(); // remember where each panel is before rebuilding
+                Ui.prefs(this).edit().putInt("panels", count - 2).apply();
+                recreate();
+            });
+        }
+        s.show();
     }
 
     private void selectionMenu() {
@@ -726,7 +797,14 @@ public class MainActivity extends Activity implements Panel.Host {
 
     private void send(boolean move) {
         List<File> files = new ArrayList<>(current().selected);
-        File dest = other().dir;
+        if (panels.length > 2) {
+            choosePanel(L.f(move ? "Move %d item(s)" : "Copy %d item(s)", files.size()), index -> {
+                current().clearSelection();
+                transfer(files, panels[index].dir, move);
+            });
+            return;
+        }
+        File dest = panels[next()].dir;
         if (!Ui.prefs(this).getBoolean("ask_transfer", true)) {
             current().clearSelection();
             transfer(files, dest, move);
@@ -848,11 +926,15 @@ public class MainActivity extends Activity implements Panel.Host {
 
     private void extract(File archive) {
         String folder = folderName(archive);
-        new Sheet(this, archive.getName())
-                .item(R.drawable.ic_archive, L.f("Extract here, into \"%s\"", folder), () -> extractInto(archive, archive.getParentFile(), folder))
-                .item(R.drawable.ic_move, L.t("Extract into the other panel"), () -> extractInto(archive, other().dir, folder))
-                .item(R.drawable.ic_file, L.t("Open with…"), () -> Opener.external(this, archive))
-                .show();
+        Sheet s = new Sheet(this, archive.getName())
+                .item(R.drawable.ic_archive, L.f("Extract here, into \"%s\"", folder), () -> extractInto(archive, archive.getParentFile(), folder));
+        for (int i = 0; i < panels.length; i++) {
+            if (i == active) continue;
+            File into = panels[i].dir;
+            s.item(R.drawable.ic_move, panels.length == 2 ? L.t("Extract into the other panel") : L.f("Extract into panel %d", i + 1),
+                    () -> extractInto(archive, into, folder));
+        }
+        s.item(R.drawable.ic_file, L.t("Open with…"), () -> Opener.external(this, archive)).show();
     }
 
     /** Asks for a password only when the archive is really protected. */

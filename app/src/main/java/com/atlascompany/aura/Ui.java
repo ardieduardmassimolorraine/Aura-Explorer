@@ -1,5 +1,8 @@
 package com.atlascompany.aura;
 
+import android.animation.ObjectAnimator;
+import android.animation.PropertyValuesHolder;
+import android.animation.StateListAnimator;
 import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -11,6 +14,7 @@ import android.text.format.DateUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
+import android.view.animation.DecelerateInterpolator;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -37,7 +41,7 @@ final class Ui {
 
     static String themeKey(Context c) {
         SharedPreferences p = prefs(c);
-        return p.getInt("mode", 0) + ":" + p.getInt("accent", 0) + ":" + p.getInt("lang", 0) + ":" + p.getBoolean("compact", false);
+        return p.getInt("mode", 0) + ":" + p.getInt("accent", 0) + ":" + p.getInt("lang", 0) + ":" + p.getBoolean("compact", false) + ":" + panelCount(c);
     }
 
     /** Call before super.onCreate. */
@@ -50,7 +54,7 @@ final class Ui {
         a.getTheme().applyStyle(ACCENT_STYLES[acc], true);
         accent = ACCENT_COLORS[acc];
         if (mode == 2) {
-            bg = 0xFFECEAEF; surface = 0xFFF7F6F9; raised = 0xFFFFFFFF; text = 0xFF1C1A20; subtext = 0xFF66616D; line = 0xFFDAD7E0;
+            bg = 0xFFF6F5F7; surface = 0xFFFFFFFF; raised = 0xFFFFFFFF; text = 0xFF17151A; subtext = 0xFF6D6873; line = 0xFFE4E1E8;
         } else if (mode == 1) {
             bg = 0xFF000000; surface = 0xFF0B0B0E; raised = 0xFF131317; text = 0xFFF2F0F4; subtext = 0xFF918C99; line = 0xFF1F1D24;
         } else if (mode == 3) {
@@ -60,6 +64,27 @@ final class Ui {
         }
         a.getWindow().setStatusBarColor(light ? 0xFF1C1A20 : bg);
         a.getWindow().setNavigationBarColor(light ? 0xFF1C1A20 : surface);
+    }
+
+    static int panelCount(Context c) { return 2 + Math.max(0, Math.min(2, prefs(c).getInt("panels", 1))); }
+
+    /** Buttons sink a little while pressed and spring back. */
+    static void bounce(View v) {
+        StateListAnimator states = new StateListAnimator();
+        states.addState(new int[]{android.R.attr.state_pressed}, ObjectAnimator.ofPropertyValuesHolder(v,
+                PropertyValuesHolder.ofFloat(View.SCALE_X, 0.9f), PropertyValuesHolder.ofFloat(View.SCALE_Y, 0.9f)).setDuration(90));
+        states.addState(new int[0], ObjectAnimator.ofPropertyValuesHolder(v,
+                PropertyValuesHolder.ofFloat(View.SCALE_X, 1f), PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f)).setDuration(160));
+        v.setStateListAnimator(states);
+    }
+
+    /** Fades and lifts a view into place, one after another by position. */
+    static void rise(View v, int position) {
+        v.animate().cancel();
+        v.setAlpha(0f);
+        v.setTranslationY(dp(v.getContext(), 18));
+        v.animate().alpha(1f).translationY(0).setStartDelay(position * 22L).setDuration(240)
+                .setInterpolator(new DecelerateInterpolator(2f)).start();
     }
 
     static boolean animations(Context c) { return prefs(c).getBoolean("anim", true); }
@@ -127,6 +152,7 @@ final class Ui {
         v.setPadding(p, p, p, p);
         v.setContentDescription(L.t(description));
         ripple(v, true);
+        bounce(v);
         v.setOnClickListener(l);
         v.setLayoutParams(new LinearLayout.LayoutParams(dp(c, 48), dp(c, 48)));
         return v;
@@ -134,15 +160,16 @@ final class Ui {
 
     /** Bottom bar button: icon above a short label. */
     static TextView action(Context c, int icon, String name, View.OnClickListener l) {
-        TextView t = label(c, name, 10.5f, text);
+        TextView t = label(c, name, 11, text);
         t.setGravity(Gravity.CENTER);
         t.setSingleLine();
         Drawable d = c.getDrawable(icon).mutate();
         d.setTint(accent);
         d.setBounds(0, 0, dp(c, 22), dp(c, 22));
         t.setCompoundDrawables(null, d, null, null);
-        t.setPadding(0, dp(c, 8), 0, dp(c, 4));
+        t.setPadding(0, dp(c, 8), 0, dp(c, 6));
         ripple(t, false);
+        bounce(t);
         t.setOnClickListener(l);
         t.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
         return t;
@@ -180,6 +207,7 @@ final class Ui {
         LinearLayout bar = row(a);
         bar.setPadding(dp(a, 4), dp(a, 6), dp(a, 4), dp(a, 6));
         bar.addView(iconButton(a, R.drawable.ic_up, "Back", v -> a.onBackPressed()));
+        ((ImageView) bar.getChildAt(0)).setImageResource(R.drawable.ic_back);
         TextView t = title(a, title);
         t.setPadding(dp(a, 6), 0, 0, 0);
         bar.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
@@ -263,5 +291,5 @@ final class Ui {
         }
     }
 
-    static int colorFor(File f, boolean dir) { return dir ? accent : kindColor(kind(f)); }
+    static int colorFor(File f, boolean dir) { return dir ? accent : subtext; }
 }

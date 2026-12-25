@@ -31,7 +31,7 @@ final class Thumbs {
         final String key = file.getPath() + ':' + modified;
         v.setTag(key);
         int tint = Ui.colorFor(file, dir);
-        v.setBackground(Ui.round(c, Ui.alpha(tint, 0x24), selected ? Ui.accent : 0, 12));
+        v.setBackground(Ui.round(c, Ui.alpha(tint, 0x22), selected ? Ui.accent : 0, 12));
         v.setClipToOutline(true);
         Bitmap cached = selected ? null : CACHE.get(key);
         if (cached != null) {

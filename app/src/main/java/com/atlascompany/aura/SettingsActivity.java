@@ -41,6 +41,7 @@ public class SettingsActivity extends Activity {
         toggle("Compact list", "compact", false);
 
         section("Panels");
+        choice("Panels", "panels", new String[]{"2", "3", "4"}, 1);
         choice("Start panels in", "start", new String[]{"Last folder used", "Internal storage"});
         toggle("Ask before copy or move", "ask_transfer", true);
         choice("When you drop files", "drop", new String[]{"Ask", "Copy", "Move"});
@@ -58,8 +59,7 @@ public class SettingsActivity extends Activity {
 
         section("About");
         TextView about = Ui.label(this, "Aura Explorer " + BuildConfig.VERSION_NAME + "\nAtlas Company", 14, Ui.subtext);
-        about.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 14));
-        about.setBackground(Ui.round(this, Ui.raised, Ui.line, 16));
+        about.setPadding(Ui.dp(this, 6), Ui.dp(this, 14), Ui.dp(this, 6), Ui.dp(this, 14));
         page.addView(about);
 
         int y = state == null ? 0 : state.getInt("scroll");
@@ -77,16 +77,17 @@ public class SettingsActivity extends Activity {
         page.addView(t);
     }
 
+    /** Flat rows separated by hairlines, the same as the file list. */
     private void add(View v) {
-        v.setBackground(Ui.round(this, Ui.raised, Ui.line, 16));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.setMargins(0, Ui.dp(this, 3), 0, Ui.dp(this, 3));
-        v.setPadding(Ui.dp(this, 16), Ui.dp(this, 13), Ui.dp(this, 16), Ui.dp(this, 13));
-        page.addView(v, lp);
+        v.setPadding(Ui.dp(this, 6), Ui.dp(this, 14), Ui.dp(this, 6), Ui.dp(this, 14));
+        page.addView(v, new LinearLayout.LayoutParams(-1, -2));
+        page.addView(Ui.divider(this));
     }
 
-    private void choice(String title, String key, String[] options) {
-        int value = Ui.prefs(this).getInt(key, 0);
+    private void choice(String title, String key, String[] options) { choice(title, key, options, 0); }
+
+    private void choice(String title, String key, String[] options, int fallback) {
+        int value = Ui.prefs(this).getInt(key, fallback);
         LinearLayout row = Ui.row(this);
         row.addView(Ui.label(this, L.t(title), 15, Ui.text), new LinearLayout.LayoutParams(0, -2, 1));
         TextView current = Ui.medium(this, L.t(options[value]), 13, Ui.accent);

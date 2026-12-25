@@ -1,15 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <!-- aura ring -->
-    <path android:strokeColor="#26FF1744" android:strokeWidth="5" android:pathData="M54,20a34,34 0,1 1,-0.1 0z" />
-    <path android:strokeColor="#99FF4D6D" android:strokeWidth="0.8" android:pathData="M54,20a34,34 0,1 1,-0.1 0z" />
-    <!-- outer glow -->
-    <path android:strokeColor="#22FF1744" android:strokeWidth="14" android:strokeLineJoin="round"
-        android:pathData="M54,27 L78,79 L65,79 L54,54 L43,79 L30,79 Z" />
-    <path android:strokeColor="#55FF1744" android:strokeWidth="7" android:strokeLineJoin="round"
-        android:pathData="M54,27 L78,79 L65,79 L54,54 L43,79 L30,79 Z" />
-    <path android:fillColor="#FF1744" android:strokeColor="#FF8095" android:strokeWidth="1.2" android:strokeLineJoin="round"
-        android:pathData="M54,27 L78,79 L65,79 L54,54 L43,79 L30,79 Z" />
-    <path android:fillColor="#FFFFFF" android:pathData="M54,66 L60,79 L48,79 Z" />
+    <!-- soft shadow under the letter -->
+    <path android:fillColor="#59000000" android:pathData="M54,25 L80.5,79.5 L68.5,79.5 L54,47.5 L39.5,79.5 L27.5,79.5 Z" />
+    <path android:strokeWidth="1" android:strokeLineJoin="round" android:strokeColor="#FFFFB3BC" android:pathData="M54,22.5 L80,77 L68.5,77 L54,45 L39.5,77 L28,77 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="40" android:startY="24" android:endX="70" android:endY="82">
+                <item android:offset="0" android:color="#FFFF6A7A" />
+                <item android:offset="0.55" android:color="#FFE0143C" />
+                <item android:offset="1" android:color="#FF8A0A2E" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Amazonian geometric line work: contoured cross, corner hooks and a gold seed -->
+    <path android:strokeColor="#FFFFF4DC" android:strokeWidth="1.3" android:pathData="M51.90,62.30 L56.10,62.30 L56.10,67.40 L61.20,67.40 L61.20,71.60 L56.10,71.60 L56.10,76.70 L51.90,76.70 L51.90,71.60 L46.80,71.60 L46.80,67.40 L51.90,67.40 Z" />
+    <path android:strokeColor="#FFE7B14A" android:strokeWidth="1.3" android:pathData="M49.70,62.90 L49.70,65.20 L47.40,65.20 M49.70,76.10 L49.70,73.80 L47.40,73.80 M58.30,62.90 L58.30,65.20 L60.60,65.20 M58.30,76.10 L58.30,73.80 L60.60,73.80" />
+    <path android:pathData="M54.00,66.50 L57.00,69.50 L54.00,72.50 L51.00,69.50 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="51" android:startY="67" android:endX="57" android:endY="72">
+                <item android:offset="0" android:color="#FFFFE7A8" />
+                <item android:offset="0.5" android:color="#FFE7B14A" />
+                <item android:offset="1" android:color="#FF9A6516" />
+            </gradient>
+        </aapt:attr>
+    </path>
 </vector>

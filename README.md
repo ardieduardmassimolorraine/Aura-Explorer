@@ -22,7 +22,6 @@ Dual-panel file manager and file opener for Android. By Atlas Company. English a
 - Storage analyzer: open folders and files from the results
 - Search with type filters; folder sizes in the list
 - Trash, pins, editable Places
-- PC link from any browser ([API](docs/PC-LINK-API.md))
 - Themes: dark, pure black, graphite, light; eight accent colors
 
 ## Tests

@@ -51,7 +51,7 @@ public class UiTest {
         for (String name : new String[]{"photo.jpg", "photo2.jpg", "clip.mp4", "song.mp3", "doc.pdf", "pass.rar", "tree.zip"})
             Fixtures.copy(name, root);
         Ui.prefs(app).edit().clear().putInt("lang", 1)
-                .putString("last_a", root.getPath()).putString("last_b", target.getPath()).commit();
+                .putString("last_0", root.getPath()).putString("last_1", target.getPath()).commit();
     }
 
     private static void write(File f, String text) throws IOException {
@@ -223,9 +223,11 @@ public class UiTest {
         assertNotNull("search result", find(By.text("photo2.jpg")));
         shot("21-search");
         tap(By.desc("Back").pkg(app.getPackageName()));
-        tap(By.desc("Grid view"));
+        tap(By.desc("Menu"));
+        tap(By.text("Grid view"));
         shot("22-grid");
-        tap(By.desc("List view"));
+        tap(By.desc("Menu"));
+        tap(By.text("List view"));
         tap(By.text("Places"));
         shot("23-places");
         device.pressBack();
@@ -246,12 +248,37 @@ public class UiTest {
         shot("27-gallery");
         device.pressBack();
         device.pressBack();
-        tap(By.text("PC link"));
-        shot("28-pc-link");
-        device.pressBack();
         tap(By.desc("Menu"));
         tap(By.text("Settings"));
         shot("29-settings");
+    }
+
+    @Test public void backGoesUpOneFolder() {
+        launch();
+        open("Projects");
+        assertNotNull(find(By.text("readme.txt")));
+        device.pressBack();
+        assertNotNull("system back", find(By.text("notes.txt")));
+        open("Projects");
+        tap(By.desc("Up one folder").pkg(app.getPackageName()));
+        assertNotNull("arrow in the path", find(By.text("notes.txt")));
+        open("Projects");
+        shot("40-inside-folder");
+        int w = device.getDisplayWidth(), h = device.getDisplayHeight();
+        device.swipe(w / 4, h / 2, w * 3 / 4, h / 2, 12);
+        assertNotNull("swipe right", find(By.text("notes.txt")));
+    }
+
+    @Test public void fourPanelsCopyToTheChosenOne() {
+        Ui.prefs(app).edit().putInt("panels", 2).commit();
+        launch();
+        assertNotNull("fourth panel", find(By.textStartsWith("4  ·")));
+        row("report.txt").longClick();
+        SystemClock.sleep(700);
+        shot("41-four-panels-selection");
+        tap(By.text("Copy to…"));
+        tap(By.textStartsWith("Panel 2"));
+        assertTrue(waitFor(new File(target, "report.txt")));
     }
 
     @Test public void themesAndSpanish() {
