@@ -1,0 +1,163 @@
+Starting a Gradle Daemon (subsequent builds will be faster)
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :app:generateDebugBuildConfig
+> Task :app:javaPreCompileDebug
+> Task :app:generateDebugResValues
+> Task :app:checkDebugAarMetadata
+> Task :app:mapDebugSourceSetPaths
+> Task :app:generateDebugResources
+> Task :app:packageDebugResources
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDebug
+> Task :app:mergeDebugResources
+> Task :app:parseDebugLocalResources
+> Task :app:processDebugMainManifest
+> Task :app:processDebugManifest
+> Task :app:mergeDebugShaders
+> Task :app:compileDebugShaders NO-SOURCE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:mergeDebugAssets
+> Task :app:compressDebugAssets
+> Task :app:desugarDebugFileDependencies
+> Task :app:processDebugJavaRes NO-SOURCE
+> Task :app:mergeDebugJniLibFolders
+> Task :app:checkDebugDuplicateClasses
+> Task :app:processDebugManifestForPackage
+> Task :app:mergeDebugNativeLibs
+> Task :app:mergeDebugJavaResource
+> Task :app:mergeLibDexDebug
+> Task :app:processDebugResources
+
+> Task :app:stripDebugDebugSymbols
+Unable to strip the following libraries, packaging them as they are: lib7-Zip-JBinding.so. Run with --info option to learn more.
+
+> Task :app:validateSigningDebug
+> Task :app:mergeExtDexDebug
+
+> Task :app:compileDebugJavaWithJavac
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+
+> Task :app:dexBuilderDebug
+> Task :app:mergeDebugGlobalSynthetics
+> Task :app:writeDebugAppMetadata
+> Task :app:writeDebugSigningConfigVersions
+> Task :app:mergeProjectDexDebug
+> Task :app:packageDebug
+> Task :app:createDebugApkListingFileRedirect
+> Task :app:assembleDebug
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798254883488.json
+[Incubating] Problems report is available at: file:///home/runner/work/Aura-Explorer/Aura-Explorer/build/reports/problems/problems-report.html
+
+BUILD SUCCESSFUL in 22s
+35 actionable tasks: 35 executed
+total 43668
+-rw-r--r-- 1 runner runner 2500891 Dec 26 03:15 aes.zip
+-rw-r--r-- 1 runner runner 1500232 Dec 26 03:15 broken.rar
+-rw-r--r-- 1 runner runner 2500741 Dec 26 03:15 broken.zip
+-rw-r--r-- 1 runner runner  303659 Dec 26 03:15 clip.mp4
+-rw-r--r-- 1 runner runner     561 Dec 26 03:15 doc.pdf
+-rw-r--r-- 1 runner runner 2500513 Dec 26 03:15 enc.7z
+-rw-r--r-- 1 runner runner 2505566 Dec 26 03:15 headers.rar
+-rw-r--r-- 1 runner runner 2500777 Dec 26 03:15 legacy.zip
+-rw-r--r-- 1 runner runner     245 Dec 26 03:15 manifest.sha256
+-rw-r--r-- 1 runner runner 2505252 Dec 26 03:15 pass.rar
+-rw-r--r-- 1 runner runner   24943 Dec 26 03:15 photo.jpg
+-rw-r--r-- 1 runner runner   29276 Dec 26 03:15 photo2.jpg
+-rw-r--r-- 1 runner runner 2500445 Dec 26 03:15 plain.7z
+-rw-r--r-- 1 runner runner 2500387 Dec 26 03:15 plain.rar
+-rw-r--r-- 1 runner runner 2500340 Dec 26 03:15 rar4.rar
+-rw-r--r-- 1 runner runner 2506793 Dec 26 03:15 rar4pass.rar
+-rw-r--r-- 1 runner runner     239 Dec 26 03:15 slip.zip
+-rw-r--r-- 1 runner runner 2505027 Dec 26 03:15 solid.rar
+-rw-r--r-- 1 runner runner  240603 Dec 26 03:15 song.mp3
+-rw-r--r-- 1 runner runner 1048576 Dec 26 03:15 split.part1.rar
+-rw-r--r-- 1 runner runner 1048576 Dec 26 03:15 split.part2.rar
+-rw-r--r-- 1 runner runner  408206 Dec 26 03:15 split.part3.rar
+-rw-r--r-- 1 runner runner 2500892 Dec 26 03:15 targz.bin
+-rw-r--r-- 1 runner runner 2508800 Dec 26 03:15 tree.tar
+-rw-r--r-- 1 runner runner 2511457 Dec 26 03:15 tree.tar.bz2
+-rw-r--r-- 1 runner runner 2501520 Dec 26 03:15 tree.tar.xz
+-rw-r--r-- 1 runner runner 2500741 Dec 26 03:15 tree.zip
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :app:generateDebugBuildConfig UP-TO-DATE
+> Task :app:javaPreCompileDebug UP-TO-DATE
+> Task :app:checkDebugAarMetadata UP-TO-DATE
+> Task :app:generateDebugResValues UP-TO-DATE
+> Task :app:mapDebugSourceSetPaths UP-TO-DATE
+> Task :app:generateDebugResources UP-TO-DATE
+> Task :app:mergeDebugResources UP-TO-DATE
+> Task :app:packageDebugResources UP-TO-DATE
+> Task :app:parseDebugLocalResources UP-TO-DATE
+> Task :app:createDebugCompatibleScreenManifests UP-TO-DATE
+> Task :app:extractDeepLinksDebug UP-TO-DATE
+> Task :app:processDebugMainManifest UP-TO-DATE
+> Task :app:processDebugManifest UP-TO-DATE
+> Task :app:processDebugManifestForPackage UP-TO-DATE
+> Task :app:processDebugResources UP-TO-DATE
+> Task :app:compileDebugJavaWithJavac UP-TO-DATE
+> Task :app:mergeDebugShaders UP-TO-DATE
+> Task :app:compileDebugShaders NO-SOURCE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:mergeDebugAssets UP-TO-DATE
+> Task :app:compressDebugAssets UP-TO-DATE
+> Task :app:desugarDebugFileDependencies UP-TO-DATE
+> Task :app:dexBuilderDebug UP-TO-DATE
+> Task :app:mergeDebugGlobalSynthetics UP-TO-DATE
+> Task :app:processDebugJavaRes NO-SOURCE
+> Task :app:mergeDebugJavaResource UP-TO-DATE
+> Task :app:checkDebugDuplicateClasses UP-TO-DATE
+> Task :app:mergeExtDexDebug UP-TO-DATE
+> Task :app:mergeLibDexDebug UP-TO-DATE
+> Task :app:mergeProjectDexDebug UP-TO-DATE
+> Task :app:mergeDebugJniLibFolders UP-TO-DATE
+> Task :app:mergeDebugNativeLibs UP-TO-DATE
+> Task :app:stripDebugDebugSymbols UP-TO-DATE
+> Task :app:validateSigningDebug UP-TO-DATE
+> Task :app:writeDebugAppMetadata UP-TO-DATE
+> Task :app:writeDebugSigningConfigVersions UP-TO-DATE
+> Task :app:preDebugAndroidTestBuild SKIPPED
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:processDebugAndroidTestManifest
+> Task :app:generateDebugAndroidTestBuildConfig
+> Task :app:javaPreCompileDebugAndroidTest
+> Task :app:checkDebugAndroidTestAarMetadata
+> Task :app:generateDebugAndroidTestResValues
+> Task :app:mapDebugAndroidTestSourceSetPaths
+> Task :app:generateDebugAndroidTestResources
+> Task :app:mergeDebugAndroidTestResources
+> Task :app:mergeDebugAndroidTestShaders
+> Task :app:compileDebugAndroidTestShaders NO-SOURCE
+> Task :app:generateDebugAndroidTestAssets UP-TO-DATE
+> Task :app:mergeDebugAndroidTestAssets
+> Task :app:processDebugAndroidTestResources
+> Task :app:packageDebug
+> Task :app:createDebugApkListingFileRedirect UP-TO-DATE
+> Task :app:assembleDebug
+> Task :app:compileDebugAndroidTestJavaWithJavac
+> Task :app:desugarDebugAndroidTestFileDependencies
+> Task :app:dexBuilderDebugAndroidTest
+> Task :app:compressDebugAndroidTestAssets
+> Task :app:processDebugAndroidTestJavaRes NO-SOURCE
+> Task :app:mergeDebugAndroidTestGlobalSynthetics
+> Task :app:checkDebugAndroidTestDuplicateClasses
+> Task :app:mergeDebugAndroidTestJniLibFolders
+> Task :app:mergeDebugAndroidTestJavaResource
+> Task :app:mergeLibDexDebugAndroidTest
+> Task :app:mergeDebugAndroidTestNativeLibs NO-SOURCE
+> Task :app:stripDebugAndroidTestDebugSymbols NO-SOURCE
+> Task :app:mergeProjectDexDebugAndroidTest
+> Task :app:validateSigningDebugAndroidTest
+> Task :app:writeDebugAndroidTestSigningConfigVersions
+> Task :app:mergeExtDexDebugAndroidTest
+> Task :app:packageDebugAndroidTest
+> Task :app:createDebugAndroidTestApkListingFileRedirect
+> Task :app:assembleDebugAndroidTest
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1798254920637.json
+
+BUILD SUCCESSFUL in 2s
+62 actionable tasks: 28 executed, 34 up-to-date

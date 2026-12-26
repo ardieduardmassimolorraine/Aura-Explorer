@@ -1,0 +1,38 @@
+
+7-Zip 26.00 (x64) : Copyright (c) 1999-2026 Igor Pavlov : 2026-02-12
+ 64-bit locale=C.UTF-8 Threads:4 OPEN_MAX:65536, ASM
+
+Scanning the drive for archives:
+1 file, 2501378 bytes (2443 KiB)
+
+Testing archive: ci-out/made/made.zip
+--
+Path = ci-out/made/made.zip
+Type = zip
+Physical Size = 2501378
+
+Everything is Ok
+
+Folders: 2
+Files: 3
+Size:       2500051
+Compressed: 2501378
+
+7-Zip 26.00 (x64) : Copyright (c) 1999-2026 Igor Pavlov : 2026-02-12
+ 64-bit locale=C.UTF-8 Threads:4 OPEN_MAX:65536, ASM
+
+Scanning the drive for archives:
+1 file, 2501528 bytes (2443 KiB)
+
+Testing archive: ci-out/made/made-aes.zip
+--
+Path = ci-out/made/made-aes.zip
+Type = zip
+Physical Size = 2501528
+
+Everything is Ok
+
+Folders: 2
+Files: 3
+Size:       2500051
+Compressed: 2501528

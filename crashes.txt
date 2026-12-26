@@ -1,0 +1,31 @@
+12-26 03:21:20.267  3510  3510 I AndroidRuntime: VM exiting with result code 0.
+12-26 03:21:20.300   519  2009 I ActivityManager: Force stopping com.atlascompany.aura appid=10192 user=0: finished inst
+12-26 03:21:20.309   519   548 E IPCThreadState: Binder transaction failure: 834561/29189/-22
+12-26 03:21:20.496     0     0 I binder  : 548:519 cannot find target node
+12-26 03:21:20.497     0     0 I binder  : 519:548 transaction async to 0:0 failed 834561/29189/-22, size 88-0 line 3210
+12-26 03:21:20.498     0     0 I binder  : 519:2009 ioctl 400c620e 77e6d59fa930 returned -11
+12-26 03:21:20.315   519   548 W ActivityManager: Error shutting down UiAutomationConnection
+12-26 03:21:20.504     0     0 I binder  : 519:2009 ioctl 400c620e 77e6d59fa930 returned -11
+12-26 03:21:20.318   519  2009 E ActivityManager: Unable to freeze binder for 3564: -11
+12-26 03:21:20.320   519   539 D DisplayManagerService: Drop pending events for gone uid 10192
+12-26 03:21:20.331   519  2009 I ActivityManager: Killing 3564:com.atlascompany.aura/u0a192 (adj 0): stop com.atlascompany.aura due to finished inst
+12-26 03:21:20.334   467  3268 I ResourceManagerMetrics: pushConcurrentUsageReport: Concurrent Codec Usage Report for the Process[pid(3564): uid(10192)] is Peak { AudioDec[ SW: 1 ] VideoDec[ SW: 1 ]  HW: 1 SW: 1 ] } Peak Pixels: 230400
+12-26 03:21:20.338  1704  2256 I A       : NGA enabled in interactor.
+12-26 03:21:20.338  1704  2256 I A       : Nga state changed to NgaStateDetails{state=ENABLED, isSpecialExperience=false}
+12-26 03:21:20.377  1586  1645 I A       : Initializing all components
+12-26 03:21:20.382   474   875 D BufferPoolAccessor2.0: bufferpool2 0x724754122128 : 0(0 size) total buffers - 0(0 size) used buffers - 1146/1151 (recycle/alloc) - 10/1151 (fetch/transfer)
+12-26 03:21:20.382   474   870 D BufferPoolAccessor2.0: bufferpool2 0x72475411dbc8 : 0(0 size) total buffers - 0(0 size) used buffers - 343/348 (recycle/alloc) - 6/348 (fetch/transfer)
+12-26 03:21:20.382   474   870 D BufferPoolAccessor2.0: Destruction - bufferpool2 0x72475411dbc8 cached: 0/0M, 0/0% in use; allocs: 348, 99% recycled; transfers: 348, 98% unfetched
+12-26 03:21:20.383   474   875 D BufferPoolConnection: connection 2037612753315 closed on death
+12-26 03:21:20.386   474  5216 I Codec2-Component@1.2: Client died ! release the component !!
+12-26 03:21:20.390  1586  2284 I A       : onIsEnabledChanged, isEnabled: false
+12-26 03:21:20.390  1586  2284 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-26 03:21:20.392   474  5216 D BufferPoolAccessor2.0: Destruction - bufferpool2 0x724754122128 cached: 0/0M, 0/0% in use; allocs: 1151, 100% recycled; transfers: 1151, 99% unfetched
+12-26 03:21:20.393  1586  2284 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-26 03:21:20.393  1586  2284 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-26 03:21:20.393  1586  2284 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-26 03:21:20.393  1586  2284 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-26 03:21:20.393  1586  2284 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-26 03:21:20.393  1586  2284 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-26 03:21:20.393  1586  2284 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-26 03:21:20.393  1586  2284 W A       : Disposing empty manager. Did you forgot to subscribe observables?
