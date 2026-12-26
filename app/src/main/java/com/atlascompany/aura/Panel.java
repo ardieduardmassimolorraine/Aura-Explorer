@@ -196,6 +196,7 @@ final class Panel {
                     rv.getParent().requestDisallowInterceptTouchEvent(true);
                 }
                 pinch.onTouchEvent(e);
+                if (action != MotionEvent.ACTION_MOVE || sweeping) android.util.Log.i("AuraDrag", "intercept " + action + " sweeping=" + sweeping + " pinching=" + pinching);
                 if (pinching) return true;
                 if (sweeping && action == MotionEvent.ACTION_MOVE) return true;
                 if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) sweeping = false;
@@ -207,6 +208,7 @@ final class Panel {
                     pinch.onTouchEvent(e);
                     return;
                 }
+                android.util.Log.i("AuraDrag", "touch " + e.getActionMasked() + " sweeping=" + sweeping + " " + (int) (e.getX() - pressX) + "," + (int) (e.getY() - pressY));
                 if (!sweeping) return;
                 if (e.getActionMasked() == MotionEvent.ACTION_MOVE) sweep(e.getX(), e.getY());
                 else if (e.getActionMasked() == MotionEvent.ACTION_UP || e.getActionMasked() == MotionEvent.ACTION_CANCEL) sweeping = false;
@@ -618,6 +620,7 @@ final class Panel {
                     startDrag(v);
                     return true;
                 }
+                android.util.Log.i("AuraDrag", "long press " + i.file.getName() + " at " + p);
                 before = new LinkedHashSet<>(selected);
                 anchor = p;
                 sweeping = true;
