@@ -464,8 +464,12 @@ public class MainActivity extends Activity implements Panel.Host {
         @Override public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup parent, int type) {
             View v = panels[type].view;
             if (v.getParent() != null) ((ViewGroup) v.getParent()).removeView(v);
-            v.setLayoutParams(new RecyclerView.LayoutParams(-1, -1));
-            return new RecyclerView.ViewHolder(v) { };
+            // Each page gets its own holder: RecyclerView leaves its accessibility hooks on the item view,
+            // and they crash if the panel itself is later moved beside another one in landscape.
+            FrameLayout page = new FrameLayout(MainActivity.this);
+            page.setLayoutParams(new RecyclerView.LayoutParams(-1, -1));
+            page.addView(v, new FrameLayout.LayoutParams(-1, -1));
+            return new RecyclerView.ViewHolder(page) { };
         }
 
         @Override public void onBindViewHolder(RecyclerView.ViewHolder h, int position) { }

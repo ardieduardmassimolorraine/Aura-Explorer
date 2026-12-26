@@ -45,7 +45,7 @@ public class SettingsActivity extends Activity {
         choice("View", "zoom", new String[]{"Compact list", "List", "Small grid", "Medium grid", "Large grid"}, 1);
 
         section("Panels");
-        choice("Panels", "panels", new String[]{"2", "3", "4"}, 1);
+        choice("Panels", "panels", new String[]{"2", "3", "4"}, 0);
         choice("Start panels in", "start", new String[]{"Last folder used", "Internal storage"});
         toggle("Ask before copy or move", "ask_transfer", true);
         choice("When you drop files", "drop", new String[]{"Ask", "Copy", "Move"});
