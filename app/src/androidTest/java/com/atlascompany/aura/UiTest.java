@@ -143,7 +143,12 @@ public class UiTest {
         launch();
         shot("01-panels");
         drag(By.text("Move me"), By.desc("Panel 2"));
-        assertNotNull("copy or move question", find(By.text("Move")));
+        UiObject2 move = find(By.text("Move"));
+        String trace = "";
+        if (move == null) {
+            try { trace = device.executeShellCommand("logcat -d -t 120 -s AuraDrag:I"); } catch (java.io.IOException ignored) { }
+        }
+        assertNotNull("copy or move question\n" + trace, move);
         shot("02-drop-question");
         tap(By.text("Move"));
         assertTrue("folder moved", waitFor(new File(target, "Move me/inside.txt")));
