@@ -16,11 +16,21 @@ import android.widget.ImageView;
 
 import java.io.File;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingDeque;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 /** Icon tiles with real thumbnails for images, videos, music covers and APKs. */
 final class Thumbs {
-    private static final ExecutorService POOL = Executors.newFixedThreadPool(3);
+    /** Newest request first, so what is on screen now never waits behind what already scrolled away. */
+    private static final ExecutorService POOL = new ThreadPoolExecutor(2, 2, 0, TimeUnit.SECONDS,
+            new LinkedBlockingDeque<Runnable>() {
+                @Override public boolean offer(Runnable r) { return offerFirst(r); }
+            },
+            r -> new Thread(() -> {
+                android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
+                r.run();
+            }));
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static final LruCache<String, Bitmap> CACHE = new LruCache<String, Bitmap>((int) (Runtime.getRuntime().maxMemory() / 10)) {
         @Override protected int sizeOf(String k, Bitmap v) { return v.getByteCount(); }
@@ -68,7 +78,7 @@ final class Thumbs {
 
     private static void picture(ImageView v, Bitmap b) {
         // The background gives the rounded outline the picture is clipped to.
-        v.setBackground(Ui.round(v.getContext(), 0x00000000, 0, 10));
+        v.setBackground(Ui.round(v.getContext(), 0x00000000, 0, 4));
         v.setClipToOutline(true);
         v.setScaleType(ImageView.ScaleType.CENTER_CROP);
         v.setImageBitmap(b);

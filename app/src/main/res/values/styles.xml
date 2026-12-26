@@ -3,14 +3,14 @@
     <style name="AppDark" parent="android:Theme.Material.NoActionBar" />
     <style name="AppLight" parent="android:Theme.Material.Light.NoActionBar" />
 
-    <style name="Aurora"><item name="android:colorAccent">#4F8CFF</item></style>
-    <style name="Ruby"><item name="android:colorAccent">#FF3D63</item></style>
-    <style name="Emerald"><item name="android:colorAccent">#1FD6A0</item></style>
-    <style name="Sunset"><item name="android:colorAccent">#FF7A45</item></style>
-    <style name="Gold"><item name="android:colorAccent">#EDBB4A</item></style>
-    <style name="Black"><item name="android:colorAccent">#FF1744</item></style>
-    <style name="Daylight"><item name="android:colorAccent">#2F6BF0</item></style>
-    <style name="Sakura"><item name="android:colorAccent">#E5366B</item></style>
+    <style name="Emerald"><item name="android:colorAccent">#3FAE86</item></style>
+    <style name="Graphite"><item name="android:colorAccent">#8AA2BC</item></style>
+    <style name="Ocean"><item name="android:colorAccent">#5A8BD6</item></style>
+    <style name="Ruby"><item name="android:colorAccent">#C4515F</item></style>
+    <style name="Gold"><item name="android:colorAccent">#BE9A55</item></style>
+    <style name="Black"><item name="android:colorAccent">#4C93C9</item></style>
+    <style name="Daylight"><item name="android:colorAccent">#2D6AAD</item></style>
+    <style name="Mint"><item name="android:colorAccent">#1F7F5F</item></style>
 
     <style name="DialogAnimation">
         <item name="android:windowEnterAnimation">@anim/pop_in</item>

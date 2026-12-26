@@ -41,7 +41,8 @@ public class VideoActivity extends Activity {
         view.setPlayer(player);
         view.setShowSubtitleButton(true);
         view.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener) visibility -> fullscreen(visibility != View.VISIBLE));
-        setContentView(view);
+        setContentView(new VideoGestures(this, view, player));
+        setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
 
         List<MediaItem> items = new ArrayList<>();
         for (File f : files) items.add(MediaItem.fromUri(Uri.fromFile(f)));

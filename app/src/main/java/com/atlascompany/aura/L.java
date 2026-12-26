@@ -95,6 +95,14 @@ final class L {
             "3. Type this PIN", "3. Escribe este PIN", "Copy address", "Copiar dirección", "Address copied", "Dirección copiada",
             "Allow the computer to change files", "Permitir que la PC modifique archivos",
             "Keep this screen open. The connection is not encrypted, so use only a Wi-Fi you trust.", "Deja esta pantalla abierta. La conexión no está cifrada: usa solo un Wi-Fi de confianza.",
+            "Select", "Seleccionar", "Invert selection", "Invertir selección", "Name, date or size", "Nombre, fecha o peso",
+            "Type a name, a date (2024, today) or a size (>10mb)", "Escribe un nombre, una fecha (2024, hoy) o un peso (>10mb)",
+            "Any date", "Cualquier fecha", "Last 7 days", "Últimos 7 días", "Last 30 days", "Últimos 30 días", "Last year", "Último año",
+            "Only for this folder", "Solo en esta carpeta", "Add this folder", "Agregar esta carpeta", "Add another folder…", "Agregar otra carpeta…",
+            "Add", "Agregar", "Up one level", "Subir un nivel", "Move earlier", "Mover antes", "Move later", "Mover después",
+            "Duplicates", "Duplicados", "Comparing files…", "Comparando archivos…", "No duplicate files", "No hay archivos duplicados",
+            "%s can be freed", "Se pueden liberar %s", "Copies are listed together. Keep one of each.", "Las copias salen juntas. Conserva una de cada una.",
+            "Volume %d%%", "Volumen %d%%", "Brightness %d%%", "Brillo %d%%", "Graphite", "Grafito", "Ocean", "Océano", "Mint", "Menta",
             "Connect the phone to Wi-Fi first", "Conecta primero el teléfono al Wi-Fi", "Could not start the connection", "No se pudo iniciar la conexión");
     }
 }

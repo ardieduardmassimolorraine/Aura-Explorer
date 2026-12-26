@@ -8,9 +8,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 
-/** The user's pinned folders and files, plus the standard places. */
+/** The user's places and the files pinned to the top of their folders. */
 final class Places {
     static File home() { return Environment.getExternalStorageDirectory(); }
 
@@ -40,30 +39,93 @@ final class Places {
         save(c, p);
     }
 
-    static void shift(Context c, String path, int by) {
-        List<String> p = pins(c);
-        int i = p.indexOf(path), j = i + by;
-        if (i < 0 || j < 0 || j >= p.size()) return;
-        p.set(i, p.get(j));
-        p.set(j, path);
-        save(c, p);
+    /** A folder or file the user keeps at hand, under whatever name they like. */
+    static final class Place {
+        final File file;
+        final String name;
+
+        Place(File file, String name) { this.file = file; this.name = name; }
     }
 
-    static List<File> standard(Context c) {
-        Set<String> hidden = Ui.prefs(c).getStringSet("hidden_places", new HashSet<>());
-        List<File> out = new ArrayList<>();
-        for (String name : Arrays.asList("Download", "DCIM", "Pictures", "Music", "Movies", "Documents")) {
-            File f = new File(home(), name);
-            if (f.isDirectory() && !hidden.contains(f.getPath())) out.add(f);
+    /** Everything in Places, in the user's order. It starts with the usual folders. */
+    static List<Place> list(Context c) {
+        String saved = Ui.prefs(c).getString("places", null);
+        if (saved == null) return defaults();
+        List<Place> out = new ArrayList<>();
+        for (String line : saved.split("\n")) {
+            int tab = line.indexOf('\t');
+            if (line.isEmpty()) continue;
+            File f = new File(tab < 0 ? line : line.substring(0, tab));
+            out.add(new Place(f, tab < 0 ? name(f) : line.substring(tab + 1)));
         }
         return out;
     }
 
-    static void hide(Context c, File f) {
-        Set<String> hidden = new HashSet<>(Ui.prefs(c).getStringSet("hidden_places", new HashSet<>()));
-        hidden.add(f.getPath());
-        Ui.prefs(c).edit().putStringSet("hidden_places", hidden).apply();
+    private static List<Place> defaults() {
+        List<Place> out = new ArrayList<>();
+        for (String folder : Arrays.asList("Download", "DCIM", "Pictures", "Music", "Movies", "Documents")) {
+            File f = new File(home(), folder);
+            if (f.isDirectory()) out.add(new Place(f, folder));
+        }
+        return out;
     }
+
+    private static void store(Context c, List<Place> places) {
+        StringBuilder out = new StringBuilder();
+        for (Place p : places) out.append(p.file.getPath()).append('\t').append(p.name).append('\n');
+        Ui.prefs(c).edit().putString("places", out.toString()).apply();
+    }
+
+    private static int indexOf(List<Place> places, File f) {
+        for (int i = 0; i < places.size(); i++) if (places.get(i).file.equals(f)) return i;
+        return -1;
+    }
+
+    static boolean has(Context c, File f) { return indexOf(list(c), f) >= 0; }
+
+    static void add(Context c, File f) {
+        List<Place> all = list(c);
+        if (indexOf(all, f) >= 0) return;
+        all.add(new Place(f, name(f)));
+        store(c, all);
+    }
+
+    static void remove(Context c, File f) {
+        List<Place> all = list(c);
+        int i = indexOf(all, f);
+        if (i < 0) return;
+        all.remove(i);
+        store(c, all);
+    }
+
+    static void rename(Context c, File f, String to) {
+        List<Place> all = list(c);
+        int i = indexOf(all, f);
+        String clean = to.replace('\t', ' ').replace('\n', ' ').trim();
+        if (i < 0 || clean.isEmpty()) return;
+        all.set(i, new Place(f, clean));
+        store(c, all);
+    }
+
+    static void shift(Context c, File f, int by) {
+        List<Place> all = list(c);
+        int i = indexOf(all, f), j = i + by;
+        if (i < 0 || j < 0 || j >= all.size()) return;
+        java.util.Collections.swap(all, i, j);
+        store(c, all);
+    }
+
+    /** A renamed or moved folder keeps its place. */
+    static void moved(Context c, File from, File to) {
+        List<Place> all = list(c);
+        int i = indexOf(all, from);
+        if (i < 0) return;
+        Place p = all.get(i);
+        all.set(i, new Place(to, p.name.equals(name(from)) ? name(to) : p.name));
+        store(c, all);
+    }
+
+    static void restore(Context c) { Ui.prefs(c).edit().remove("places").apply(); }
 
     /** SD cards and USB drives. */
     static List<File> volumes(Context c) {

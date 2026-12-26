@@ -1,8 +1,5 @@
 package com.atlascompany.aura;
 
-import android.animation.ObjectAnimator;
-import android.animation.PropertyValuesHolder;
-import android.animation.StateListAnimator;
 import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -15,7 +12,6 @@ import android.text.format.DateUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
-import android.view.animation.DecelerateInterpolator;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -28,37 +24,28 @@ final class Ui {
     static final class Theme {
         final String name;
         final boolean light;
-        final int bg, surface, raised, text, subtext, line, style;
-        /** One color per panel; the first is also the accent of the whole app. */
-        final int[] colors;
+        final int bg, surface, raised, text, subtext, line, style, accent;
 
-        Theme(String name, boolean light, int style, int bg, int surface, int raised, int text, int subtext, int line, int... colors) {
+        Theme(String name, boolean light, int style, int bg, int surface, int raised, int text, int subtext, int line, int accent) {
             this.name = name; this.light = light; this.style = style; this.bg = bg; this.surface = surface; this.raised = raised;
-            this.text = text; this.subtext = subtext; this.line = line; this.colors = colors;
+            this.text = text; this.subtext = subtext; this.line = line; this.accent = accent;
         }
     }
 
+    /** Quiet, neutral backgrounds and one accent each: made to be looked at for a long time. */
     static final Theme[] THEMES = {
-            new Theme("Aurora", false, R.style.Aurora, 0xFF0D1024, 0xFF171B36, 0xFF222747, 0xFFF4F5FF, 0xFFA3A9CF, 0xFF2C3258,
-                    0xFF4F8CFF, 0xFFB066FF, 0xFF22D3A6, 0xFFFFA63D),
-            new Theme("Ruby", false, R.style.Ruby, 0xFF170A12, 0xFF26111D, 0xFF35182A, 0xFFFFF3F6, 0xFFCBA2B0, 0xFF452236,
-                    0xFFFF3D63, 0xFFFF9A3D, 0xFFC45CFF, 0xFF38C8FF),
-            new Theme("Emerald", false, R.style.Emerald, 0xFF071714, 0xFF0F2621, 0xFF17352E, 0xFFEFFFF9, 0xFF96BEB1, 0xFF21473D,
-                    0xFF1FD6A0, 0xFF38BDF8, 0xFFB9E34A, 0xFFFFB547),
-            new Theme("Sunset", false, R.style.Sunset, 0xFF1A1026, 0xFF291A3B, 0xFF38244F, 0xFFFFF6F0, 0xFFC4ADD6, 0xFF483065,
-                    0xFFFF7A45, 0xFFFF4D9D, 0xFF9B7BFF, 0xFF2FD3C5),
-            new Theme("Gold", false, R.style.Gold, 0xFF100E09, 0xFF1C1910, 0xFF2A2517, 0xFFFFF9EA, 0xFFBDB191, 0xFF39321F,
-                    0xFFEDBB4A, 0xFFFF6B5E, 0xFF4FD1B5, 0xFF8FA8FF),
-            new Theme("Black", false, R.style.Black, 0xFF000000, 0xFF101014, 0xFF1A1A21, 0xFFF4F3F7, 0xFF9D9AA8, 0xFF26252F,
-                    0xFFFF1744, 0xFF00B8FF, 0xFF00D68F, 0xFFFFB300),
-            new Theme("Daylight", true, R.style.Daylight, 0xFFF1F4FD, 0xFFFFFFFF, 0xFFFFFFFF, 0xFF151A30, 0xFF626A8A, 0xFFE0E4F4,
-                    0xFF2F6BF0, 0xFF9141E6, 0xFF0E9F77, 0xFFE9780C),
-            new Theme("Sakura", true, R.style.Sakura, 0xFFFFF3F6, 0xFFFFFFFF, 0xFFFFFFFF, 0xFF2B1420, 0xFF85647A, 0xFFF4DDE6,
-                    0xFFE5366B, 0xFF7857F5, 0xFF0F9D8A, 0xFFE9730C),
+            new Theme("Emerald", false, R.style.Emerald, 0xFF101513, 0xFF171E1B, 0xFF212A26, 0xFFE4EAE7, 0xFF8B9A93, 0xFF242E2A, 0xFF3FAE86),
+            new Theme("Graphite", false, R.style.Graphite, 0xFF121314, 0xFF191B1D, 0xFF232629, 0xFFE6E8EA, 0xFF92979D, 0xFF272A2E, 0xFF8AA2BC),
+            new Theme("Ocean", false, R.style.Ocean, 0xFF10141A, 0xFF161C25, 0xFF202834, 0xFFE4E9F0, 0xFF8C97A8, 0xFF242C39, 0xFF5A8BD6),
+            new Theme("Ruby", false, R.style.Ruby, 0xFF141112, 0xFF1C1719, 0xFF272023, 0xFFEDE6E8, 0xFFA09296, 0xFF2D2528, 0xFFC4515F),
+            new Theme("Gold", false, R.style.Gold, 0xFF131210, 0xFF1B1916, 0xFF26231E, 0xFFECE8DF, 0xFF9E978A, 0xFF2B2822, 0xFFBE9A55),
+            new Theme("Black", false, R.style.Black, 0xFF000000, 0xFF0C0D0E, 0xFF17191B, 0xFFE6E8EA, 0xFF888E94, 0xFF1D2023, 0xFF4C93C9),
+            new Theme("Daylight", true, R.style.Daylight, 0xFFF7F8F9, 0xFFFFFFFF, 0xFFECEFF2, 0xFF1C2024, 0xFF66707A, 0xFFE2E6EA, 0xFF2D6AAD),
+            new Theme("Mint", true, R.style.Mint, 0xFFF5F8F6, 0xFFFFFFFF, 0xFFE9F0EC, 0xFF17211D, 0xFF617069, 0xFFDFE8E3, 0xFF1F7F5F),
     };
 
     static Theme theme = THEMES[0];
-    static int bg, surface, raised, text, subtext, accent, accent2, line;
+    static int bg, surface, raised, text, subtext, accent, line;
     static boolean light;
 
     static final String FOOTER = "Atlas Company  ·  v" + BuildConfig.VERSION_NAME;
@@ -79,8 +66,7 @@ final class Ui {
         theme = THEMES[themeIndex(a)];
         light = theme.light;
         bg = theme.bg; surface = theme.surface; raised = theme.raised; text = theme.text; subtext = theme.subtext; line = theme.line;
-        accent = theme.colors[0];
-        accent2 = theme.colors[1];
+        accent = theme.accent;
         a.setTheme(light ? R.style.AppLight : R.style.AppDark);
         a.getTheme().applyStyle(theme.style, true);
         a.getWindow().setStatusBarColor(bg);
@@ -91,8 +77,6 @@ final class Ui {
             a.getWindow().getDecorView().setSystemUiVisibility(flags);
         }
     }
-
-    static int panelColor(int panel) { return theme.colors[panel % theme.colors.length]; }
 
     static int panelCount(Context c) { return 2 + Math.max(0, Math.min(2, prefs(c).getInt("panels", 0))); }
 
@@ -134,10 +118,9 @@ final class Ui {
         return d;
     }
 
-    /** A raised card: soft shadow on light themes, a hairline on dark ones. */
-    static void card(View v, float radius) {
-        v.setBackground(round(v.getContext(), surface, light ? 0 : alpha(line, 0xB0), radius));
-        v.setElevation(dp(v.getContext(), light ? 3 : 0));
+    /** A flat panel with a hairline around it; the hairline takes the accent on the active one. */
+    static void card(View v, boolean active) {
+        v.setBackground(round(v.getContext(), bg, active ? alpha(accent, 0xB0) : line, 8));
     }
 
     static void ripple(View v, boolean borderless) {
@@ -145,25 +128,6 @@ final class Ui {
         v.getContext().getTheme().resolveAttribute(borderless ? android.R.attr.selectableItemBackgroundBorderless
                 : android.R.attr.selectableItemBackground, tv, true);
         v.setForeground(v.getContext().getDrawable(tv.resourceId));
-    }
-
-    /** Buttons sink a little while pressed and spring back. */
-    static void bounce(View v) {
-        StateListAnimator states = new StateListAnimator();
-        states.addState(new int[]{android.R.attr.state_pressed}, ObjectAnimator.ofPropertyValuesHolder(v,
-                PropertyValuesHolder.ofFloat(View.SCALE_X, 0.91f), PropertyValuesHolder.ofFloat(View.SCALE_Y, 0.91f)).setDuration(90));
-        states.addState(new int[0], ObjectAnimator.ofPropertyValuesHolder(v,
-                PropertyValuesHolder.ofFloat(View.SCALE_X, 1f), PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f)).setDuration(170));
-        v.setStateListAnimator(states);
-    }
-
-    /** Fades and lifts a view into place, one after another by position. */
-    static void rise(View v, int position) {
-        v.animate().cancel();
-        v.setAlpha(0f);
-        v.setTranslationY(dp(v.getContext(), 18));
-        v.animate().alpha(1f).translationY(0).setStartDelay(position * 22L).setDuration(240)
-                .setInterpolator(new DecelerateInterpolator(2f)).start();
     }
 
     static TextView label(Context c, String s, float size, int color) {
@@ -208,36 +172,34 @@ final class Ui {
         v.setPadding(p, p, p, p);
         v.setContentDescription(L.t(description));
         ripple(v, true);
-        bounce(v);
         v.setOnClickListener(l);
         v.setLayoutParams(new LinearLayout.LayoutParams(dp(c, 46), dp(c, 46)));
         return v;
     }
 
-    /** Dock button: icon above a short label. */
+    /** Toolbar button: icon above a short label. */
     static TextView action(Context c, int icon, String name, int color, View.OnClickListener l) {
-        TextView t = medium(c, name, 11, text);
+        TextView t = label(c, name, 10.5f, subtext);
         t.setGravity(Gravity.CENTER);
         t.setSingleLine();
         Drawable d = c.getDrawable(icon).mutate();
         d.setTint(color);
-        d.setBounds(0, 0, dp(c, 24), dp(c, 24));
+        d.setBounds(0, 0, dp(c, 22), dp(c, 22));
         t.setCompoundDrawables(null, d, null, null);
         t.setCompoundDrawablePadding(dp(c, 2));
-        t.setPadding(0, dp(c, 10), 0, dp(c, 8));
+        t.setPadding(0, dp(c, 7), 0, dp(c, 5));
         ripple(t, true);
-        bounce(t);
         t.setOnClickListener(l);
         t.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
         return t;
     }
 
     static TextView chip(Context c, String s, boolean on) {
-        TextView t = medium(c, s, 12.5f, on ? on(accent) : subtext);
+        TextView t = medium(c, s, 12.5f, on ? accent : subtext);
         t.setSingleLine();
-        t.setPadding(dp(c, 14), dp(c, 7), dp(c, 14), dp(c, 7));
-        t.setBackground(round(c, on ? accent : surface, on ? 0 : line, 18));
-        bounce(t);
+        t.setPadding(dp(c, 12), dp(c, 6), dp(c, 12), dp(c, 6));
+        t.setBackground(round(c, on ? alpha(accent, 0x22) : 0, on ? alpha(accent, 0x88) : line, 8));
+        ripple(t, false);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
         lp.setMargins(0, 0, dp(c, 6), 0);
         t.setLayoutParams(lp);
@@ -282,11 +244,18 @@ final class Ui {
 
     static String items(int n) { return L.f(n == 1 ? "%d item" : "%d items", n); }
 
+    private static java.text.DateFormat clockFormat, dayFormat;
+
     static String date(Context c, long time) {
-        String clock = DateFormat.getTimeFormat(c).format(time);
+        // Creating these for every row makes long lists stutter.
+        if (clockFormat == null) {
+            clockFormat = DateFormat.getTimeFormat(c.getApplicationContext());
+            dayFormat = DateFormat.getDateFormat(c.getApplicationContext());
+        }
+        String clock = clockFormat.format(time);
         if (DateUtils.isToday(time)) return L.t("Today") + " " + clock;
         if (DateUtils.isToday(time + DateUtils.DAY_IN_MILLIS)) return L.t("Yesterday") + " " + clock;
-        return DateFormat.getDateFormat(c).format(time);
+        return dayFormat.format(time);
     }
 
     static String ext(File f) {
@@ -339,22 +308,22 @@ final class Ui {
 
     static int kindColor(int kind) {
         switch (kind) {
-            case IMAGE: return 0xFF17B86A;
-            case VIDEO: return 0xFF8E5BFF;
-            case AUDIO: return 0xFFFF8A1F;
-            case DOC: return 0xFF2F86F6;
-            case ARCHIVE: return 0xFFE2A400;
-            case APK: return 0xFF10B39B;
-            default: return 0xFF7C86A8;
+            case IMAGE: return 0xFF4F9378;
+            case VIDEO: return 0xFF7A6EA8;
+            case AUDIO: return 0xFFB47D50;
+            case DOC: return 0xFF5479AD;
+            case ARCHIVE: return 0xFFA48C48;
+            case APK: return 0xFF4A8F88;
+            default: return 0xFF737C85;
         }
     }
 
     static int colorFor(File f, boolean dir) {
         if (dir) return accent;
         String e = ext(f);
-        if (e.equals("pdf")) return 0xFFF0453A;
-        if (e.startsWith("xls") || e.equals("csv") || e.equals("ods")) return 0xFF1E9E5A;
-        if (e.startsWith("ppt") || e.equals("odp")) return 0xFFF2622E;
+        if (e.equals("pdf")) return 0xFFB25557;
+        if (e.startsWith("xls") || e.equals("csv") || e.equals("ods")) return 0xFF478760;
+        if (e.startsWith("ppt") || e.equals("odp")) return 0xFFB66A49;
         return kindColor(kind(f));
     }
 }

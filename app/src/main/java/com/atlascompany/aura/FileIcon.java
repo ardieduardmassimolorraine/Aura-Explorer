@@ -2,12 +2,10 @@ package com.atlascompany.aura;
 
 import android.graphics.Canvas;
 import android.graphics.ColorFilter;
-import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.RectF;
-import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 
@@ -15,12 +13,14 @@ import java.io.File;
 import java.util.Locale;
 
 /**
- * The app's own full-color icons, drawn on a 48 by 48 grid so they stay sharp at any size:
- * folders in the color of their panel, with a picture of what is usually inside them,
+ * The app's own flat icons, drawn on a 48 by 48 grid so they stay sharp at any size:
+ * folders in the theme's color, with a picture of what is usually inside them,
  * and documents colored and labelled by type.
  */
 final class FileIcon extends Drawable {
     private static final int NONE = 0, PICTURE = 1, FILM = 2, NOTE = 3, DOWN = 4, PAGE = 5, CAMERA = 6, ROBOT = 7, ZIPPER = 8, HOME = 9;
+
+    private static final Typeface LABEL = Typeface.create("sans-serif-condensed", Typeface.BOLD);
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
@@ -96,69 +96,53 @@ final class FileIcon extends Drawable {
         paint.setColor(c);
     }
 
-    private void shaded(float x0, float y0, float x1, float y1, int from, int to) {
-        fill(0xFFFFFFFF);
-        paint.setShader(new LinearGradient(x0, y0, x1, y1, from, to, Shader.TileMode.CLAMP));
-    }
-
     private void drawFolder(Canvas c) {
-        // soft shadow, then the back with its tab, a sheet peeking out and the front
-        fill(0x30000000);
-        c.drawRoundRect(4, 14, 44, 43.5f, 6, 6, paint);
         path.reset();
-        path.moveTo(3, 11);
-        path.quadTo(3, 6, 8, 6);
-        path.lineTo(17.5f, 6);
-        path.quadTo(20, 6, 21.5f, 8);
-        path.lineTo(23.5f, 10.5f);
-        path.lineTo(40, 10.5f);
-        path.quadTo(45, 10.5f, 45, 15.5f);
-        path.lineTo(45, 36);
-        path.lineTo(3, 36);
+        path.moveTo(4, 11);
+        path.quadTo(4, 8, 7, 8);
+        path.lineTo(18, 8);
+        path.lineTo(23, 12.5f);
+        path.lineTo(41, 12.5f);
+        path.quadTo(44, 12.5f, 44, 15.5f);
+        path.lineTo(44, 30);
+        path.lineTo(4, 30);
         path.close();
-        fill(Ui.shade(color, -0.28f));
+        fill(Ui.shade(color, -0.3f));
         c.drawPath(path, paint);
-        fill(0xF2FFFFFF);
-        c.drawRoundRect(7.5f, 13.5f, 40.5f, 28, 2.5f, 2.5f, paint);
-        shaded(8, 17, 40, 44, Ui.shade(color, 0.28f), Ui.shade(color, -0.04f));
-        c.drawRoundRect(3, 17, 45, 42, 5, 5, paint);
-        fill(0x55FFFFFF);
-        c.drawRoundRect(5.5f, 18.2f, 42.5f, 19.4f, 0.6f, 0.6f, paint);
-        if (glyph != NONE) drawGlyph(c, glyph, 24, 30.5f, 1f, Ui.alpha(Ui.on(color), 0xE6));
+        fill(color);
+        c.drawRoundRect(4, 16, 44, 40, 3, 3, paint);
+        if (glyph != NONE) drawGlyph(c, glyph, 24, 28.5f, 0.95f, 0x70000000);
     }
 
     private void drawFile(Canvas c) {
-        fill(0x30000000);
-        c.drawRoundRect(9, 6, 41, 46, 6, 6, paint);
         path.reset();
-        path.moveTo(8, 9);
-        path.quadTo(8, 3, 14, 3);
-        path.lineTo(29, 3);
-        path.lineTo(40, 14);
-        path.lineTo(40, 39);
-        path.quadTo(40, 45, 34, 45);
-        path.lineTo(14, 45);
-        path.quadTo(8, 45, 8, 39);
+        path.moveTo(9, 7);
+        path.quadTo(9, 4, 12, 4);
+        path.lineTo(29, 4);
+        path.lineTo(39, 14);
+        path.lineTo(39, 41);
+        path.quadTo(39, 44, 36, 44);
+        path.lineTo(12, 44);
+        path.quadTo(9, 44, 9, 41);
         path.close();
-        shaded(10, 4, 38, 45, Ui.shade(color, 0.22f), Ui.shade(color, -0.12f));
+        fill(color);
         c.drawPath(path, paint);
         path.reset();
-        path.moveTo(29, 3);
-        path.lineTo(40, 14);
-        path.lineTo(32, 14);
-        path.quadTo(29, 14, 29, 11);
+        path.moveTo(29, 4);
+        path.lineTo(39, 14);
+        path.lineTo(29, 14);
         path.close();
-        fill(Ui.shade(color, 0.55f));
+        fill(Ui.shade(color, 0.4f));
         c.drawPath(path, paint);
         if (label.isEmpty()) {
-            drawGlyph(c, glyph, 24, 27, 1.35f, 0xFFFFFFFF);
+            drawGlyph(c, glyph, 24, 27, 1.2f, 0xF0FFFFFF);
             return;
         }
-        drawGlyph(c, glyph, glyph == ZIPPER ? 19 : 24, 21, 1.05f, 0xFFFFFFFF);
+        drawGlyph(c, glyph, glyph == ZIPPER ? 19 : 24, 22, 0.95f, 0xF0FFFFFF);
         fill(0xFFFFFFFF);
         paint.setTextAlign(Paint.Align.CENTER);
-        paint.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
-        paint.setTextSize(label.length() > 3 ? 9.6f : 11);
+        paint.setTypeface(LABEL);
+        paint.setTextSize(label.length() > 3 ? 8.6f : 9.8f);
         c.drawText(label, 24, 39, paint);
     }
 

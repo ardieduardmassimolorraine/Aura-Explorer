@@ -326,7 +326,8 @@ public class UiTest {
 
     @Test public void dialogsAndLandscape() throws Exception {
         launch();
-        tap(By.desc("Theme"));
+        tap(By.desc("Menu"));
+        tap(By.text("Theme"));
         shot("50-theme-picker");
         device.pressBack();
         tap(By.desc("Menu"));
@@ -340,6 +341,58 @@ public class UiTest {
         device.setOrientationNatural();
         SystemClock.sleep(1000);
         device.unfreezeRotation();
+    }
+
+    @Test public void slidingOnTheVideoChangesVolume() {
+        android.media.AudioManager audio = (android.media.AudioManager) app.getSystemService(Context.AUDIO_SERVICE);
+        launch();
+        open("clip.mp4");
+        SystemClock.sleep(1500);
+        audio.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, 0, 0);
+        int w = device.getDisplayWidth(), h = device.getDisplayHeight();
+        device.swipe(w * 3 / 4, h * 65 / 100, w * 3 / 4, h * 30 / 100, 30);
+        SystemClock.sleep(300);
+        shot("11b-volume");
+        assertTrue("slide up on the right raises the volume", audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) > 0);
+        device.swipe(w / 4, h * 65 / 100, w / 4, h * 30 / 100, 30);
+        SystemClock.sleep(200);
+        shot("11c-brightness");
+    }
+
+    @Test public void selectModePicksByTapping() {
+        launch();
+        tap(By.desc("Select"));
+        tap(By.text("notes.txt"));
+        tap(By.text("report.txt"));
+        assertNotNull("two picked", find(By.text("2 selected")));
+        tap(By.desc("Invert selection"));
+        assertNotNull("the others", find(By.textContains("selected")));
+        shot("46-inverted");
+        tap(By.desc("Select all"));
+        tap(By.desc("Select all"));
+        assertNotNull("nothing left selected", find(By.text("0 selected")));
+        tap(By.desc("Close"));
+        assertNotNull(find(By.text("AURA EXPLORER")));
+    }
+
+    @Test public void searchByDate() {
+        new File(root, "notes.txt").setLastModified(new java.util.GregorianCalendar(2005, 8, 4).getTimeInMillis());
+        launch();
+        tap(By.desc("Search"));
+        find(By.clazz(EditText.class)).setText("2005");
+        assertNotNull("found by its year", find(By.text("notes.txt")));
+        shot("47-search-date");
+        assertTrue("only that year", !device.hasObject(By.text("report.txt")));
+    }
+
+    @Test public void duplicatesAreFound() throws Exception {
+        write(new File(root, "Projects/copy of notes.txt"), "Aura Explorer\nEdit this note.");
+        launch();
+        tap(By.text("Analyze"));
+        SystemClock.sleep(2500);
+        tap(By.text("Duplicates"));
+        assertNotNull("the copy", find(By.text("copy of notes.txt")));
+        shot("48-duplicates");
     }
 
     @Test public void themesAndSpanish() {

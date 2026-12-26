@@ -12,7 +12,6 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.File;
-import java.util.HashSet;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public class SettingsActivity extends Activity {
@@ -56,7 +55,7 @@ public class SettingsActivity extends Activity {
         toggle("Thumbnails", "thumbs", true);
         toggle("Use built-in viewers and players", "builtin", true);
         action("Restore default places", () -> {
-            Ui.prefs(this).edit().putStringSet("hidden_places", new HashSet<>()).apply();
+            Places.restore(this);
             Toast.makeText(this, L.t("Done"), Toast.LENGTH_SHORT).show();
         });
         action("Empty Trash", this::emptyTrash);

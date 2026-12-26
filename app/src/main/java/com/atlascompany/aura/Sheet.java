@@ -30,7 +30,7 @@ final class Sheet {
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
 
         LinearLayout root = Ui.column(c);
-        root.setBackground(Ui.round(c, Ui.surface, Ui.line, 28));
+        root.setBackground(Ui.round(c, Ui.surface, Ui.line, 14));
         root.setPadding(0, Ui.dp(c, 6), 0, Ui.dp(c, 12));
         root.setClipToOutline(true);
 
@@ -92,7 +92,6 @@ final class Sheet {
             name.setMaxLines(2);
             name.setEllipsize(android.text.TextUtils.TruncateAt.END);
             cell.addView(name);
-            Ui.bounce(cell);
             cell.setOnClickListener(v -> { dialog.dismiss(); tile.action.run(); });
             if (tile.hold != null) cell.setOnLongClickListener(v -> { dialog.dismiss(); tile.hold.run(); return true; });
             line.addView(cell, new LinearLayout.LayoutParams(0, -2, 1));
@@ -155,10 +154,10 @@ final class Sheet {
     }
 
     TextView addButton(String text, boolean primary) {
-        TextView b = Ui.medium(c, text, 14, primary ? 0xFFFFFFFF : Ui.text);
+        TextView b = Ui.medium(c, text, 14, primary ? Ui.on(Ui.accent) : Ui.text);
         b.setGravity(Gravity.CENTER);
         b.setPadding(Ui.dp(c, 18), Ui.dp(c, 11), Ui.dp(c, 18), Ui.dp(c, 11));
-        b.setBackground(Ui.round(c, primary ? Ui.accent : Ui.raised, primary ? 0 : Ui.line, 22));
+        b.setBackground(Ui.round(c, primary ? Ui.accent : Ui.raised, primary ? 0 : Ui.line, 8));
         Ui.ripple(b, false);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
         lp.setMargins(Ui.dp(c, 8), 0, 0, 0);
@@ -187,7 +186,7 @@ final class Sheet {
         e.setTextSize(16);
         e.setImeOptions(EditorInfo.IME_ACTION_DONE);
         if (password) e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        e.setBackground(Ui.round(c, Ui.raised, Ui.accent, 14));
+        e.setBackground(Ui.round(c, Ui.raised, Ui.accent, 8));
         e.setPadding(Ui.dp(c, 16), Ui.dp(c, 13), Ui.dp(c, 16), Ui.dp(c, 13));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.setMargins(Ui.dp(c, 20), Ui.dp(c, 6), Ui.dp(c, 20), Ui.dp(c, 6));

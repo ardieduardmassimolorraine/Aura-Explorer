@@ -38,6 +38,11 @@ public class AnalyzerActivity extends Activity {
     }
 
     private final Map<String, Long> sizes = new ConcurrentHashMap<>();
+    /** Every file grouped by its exact size: only files of equal size can be copies. */
+    private final Map<Long, List<File>> bySize = new ConcurrentHashMap<>();
+    private List<List<File>> copies;
+    private static final int FOLDERS = 0, LARGEST = 1, DUPLICATES = 2;
+    private int mode;
     private final PriorityQueue<Entry> biggest = new PriorityQueue<>((a, b) -> Long.compare(a.size, b.size));
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final ExecutorService scanners = Executors.newFixedThreadPool(4);
@@ -47,9 +52,10 @@ public class AnalyzerActivity extends Activity {
     private final AtomicLong found = new AtomicLong();
     private final List<Entry> rows = new ArrayList<>();
     private File root, dir;
-    private boolean showingFiles, ready;
+    private boolean ready;
     private long total;
-    private TextView header, toggle;
+    private TextView header;
+    private final TextView[] chips = new TextView[3];
     private ProgressBar spinner;
 
     private final BaseAdapter adapter = new BaseAdapter() {
@@ -74,13 +80,19 @@ public class AnalyzerActivity extends Activity {
             name.setEllipsize(TextUtils.TruncateAt.MIDDLE);
             line.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
             int percent = total == 0 ? 0 : (int) (e.size * 100 / total);
-            line.addView(Ui.label(a, Ui.size(e.size) + "  " + percent + "%", 12, Ui.subtext));
+            line.addView(Ui.label(a, Ui.size(e.size) + (mode == DUPLICATES ? "" : "  " + percent + "%"), 12, Ui.subtext));
             box.addView(line);
             ProgressBar bar = new ProgressBar(a, null, android.R.attr.progressBarStyleHorizontal);
             bar.setProgressTintList(ColorStateList.valueOf(Ui.colorFor(e.file, folder)));
             bar.setMax(1000);
             bar.setProgress(total == 0 ? 0 : (int) (e.size * 1000 / total));
-            box.addView(bar);
+            if (mode == DUPLICATES) {
+                // Where each copy lives is what tells them apart.
+                TextView where = Ui.label(a, shorten(e.file.getParentFile()), 11.5f, Ui.subtext);
+                where.setSingleLine();
+                where.setEllipsize(TextUtils.TruncateAt.START);
+                box.addView(where);
+            } else box.addView(bar);
             row.addView(box, new LinearLayout.LayoutParams(0, -2, 1));
             ImageView more = Ui.iconButton(a, R.drawable.ic_more, "More", v -> options(e));
             more.setFocusable(false);
@@ -96,37 +108,86 @@ public class AnalyzerActivity extends Activity {
 
         LinearLayout page = Ui.column(this);
         page.setBackgroundColor(Ui.bg);
+        // The header is part of the list, so it scrolls away and leaves the room to the files.
+        LinearLayout top = Ui.column(this);
         LinearLayout bar = Ui.header(this, L.t("STORAGE"));
         bar.addView(Ui.iconButton(this, R.drawable.ic_folder, "Open in panel", v ->
-                Opener.goTo(this, "goto", showingFiles ? root : dir)));
-        page.addView(bar);
+                Opener.goTo(this, "goto", mode == FOLDERS ? dir : root)));
+        top.addView(bar);
         LinearLayout tabs = Ui.row(this);
         tabs.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 14), Ui.dp(this, 8));
-        toggle = Ui.chip(this, L.t("Largest files"), false);
-        toggle.setOnClickListener(v -> { if (ready) { showingFiles = !showingFiles; show(); } });
-        tabs.addView(toggle);
-        page.addView(tabs);
+        String[] names = {"By folder", "Largest files", "Duplicates"};
+        for (int i = 0; i < names.length; i++) {
+            final int choice = i;
+            chips[i] = Ui.chip(this, L.t(names[i]), i == FOLDERS);
+            chips[i].setOnClickListener(v -> pick(choice));
+            tabs.addView(chips[i]);
+        }
+        top.addView(tabs);
         header = Ui.label(this, "", 12, Ui.subtext);
         header.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 14), Ui.dp(this, 8));
-        page.addView(header);
-        page.addView(Ui.divider(this));
+        top.addView(header);
         spinner = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         spinner.setIndeterminate(true);
-        page.addView(spinner, new LinearLayout.LayoutParams(-1, -2));
+        top.addView(spinner, new LinearLayout.LayoutParams(-1, -2));
         ListView list = new ListView(this);
+        list.addHeaderView(top, null, false);
+        list.addFooterView(Ui.footer(this), null, false);
+        list.setFooterDividersEnabled(false);
         list.setAdapter(adapter);
         list.setOnItemClickListener((a, v, i, id) -> {
-            if (!ready) return;
-            Entry e = rows.get(i);
+            int at = i - list.getHeaderViewsCount();
+            if (!ready || at < 0 || at >= rows.size()) return;
+            Entry e = rows.get(at);
             if (e.file.isDirectory()) { dir = e.file; show(); }
             else if (Ui.isArchive(e.file)) Opener.goTo(this, "extract", e.file);
             else Opener.open(this, e.file);
         });
-        list.setOnItemLongClickListener((a, v, i, id) -> { options(rows.get(i)); return true; });
-        page.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
-        page.addView(Ui.footer(this));
+        list.setOnItemLongClickListener((a, v, i, id) -> {
+            int at = i - list.getHeaderViewsCount();
+            if (at >= 0 && at < rows.size()) options(rows.get(at));
+            return true;
+        });
+        page.addView(list, new LinearLayout.LayoutParams(-1, -1));
         setContentView(page);
         scan();
+    }
+
+    private void pick(int choice) {
+        if (!ready) return;
+        mode = choice;
+        if (mode == DUPLICATES && copies == null) findCopies();
+        else show();
+    }
+
+    private static String shorten(File f) {
+        return f.getPath().replace(Places.home().getPath(), L.t("Internal"));
+    }
+
+    /** Compares contents, but only among files that have exactly the same size. */
+    private void findCopies() {
+        ready = false;
+        rows.clear();
+        adapter.notifyDataSetChanged();
+        spinner.setVisibility(View.VISIBLE);
+        header.setText(L.t("Comparing files…"));
+        for (int i = 0; i < chips.length; i++) style(i);
+        worker.execute(() -> {
+            List<List<File>> result = Duplicates.find(bySize, stop);
+            main.post(() -> {
+                if (isDestroyed()) return;
+                copies = result;
+                ready = true;
+                spinner.setVisibility(View.GONE);
+                show();
+            });
+        });
+    }
+
+    private void style(int i) {
+        boolean on = i == mode;
+        chips[i].setTextColor(on ? Ui.accent : Ui.subtext);
+        chips[i].setBackground(Ui.round(this, on ? Ui.alpha(Ui.accent, 0x22) : 0, on ? Ui.alpha(Ui.accent, 0x88) : Ui.line, 8));
     }
 
     private void options(Entry e) {
@@ -173,6 +234,11 @@ public class AnalyzerActivity extends Activity {
                     if (s != null) sizes.put(f.getPath(), Math.max(0, s - e.size));
                 }
                 String prefix = e.file.getPath() + "/";
+                for (List<File> same : bySize.values()) same.removeIf(x -> x.equals(e.file) || x.getPath().startsWith(prefix));
+                if (copies != null) {
+                    for (List<File> group : copies) group.removeIf(x -> x.equals(e.file) || x.getPath().startsWith(prefix));
+                    copies.removeIf(group -> group.size() < 2);
+                }
                 biggest.removeIf(x -> x.file.equals(e.file) || x.file.getPath().startsWith(prefix));
                 Panel.FOLDER_SIZES.clear();
                 ready = true;
@@ -184,6 +250,7 @@ public class AnalyzerActivity extends Activity {
 
     private void scan() {
         ready = false;
+        copies = null;
         spinner.setVisibility(View.VISIBLE);
         rows.clear();
         adapter.notifyDataSetChanged();
@@ -199,6 +266,7 @@ public class AnalyzerActivity extends Activity {
         main.post(progress);
         worker.execute(() -> {
             sizes.clear();
+            bySize.clear();
             synchronized (biggest) { biggest.clear(); }
             // Top level folders are measured side by side, which is much faster on phone storage.
             File[] top = root.listFiles();
@@ -214,7 +282,8 @@ public class AnalyzerActivity extends Activity {
                 ready = true;
                 main.removeCallbacks(progress);
                 spinner.setVisibility(View.GONE);
-                show();
+                if (mode == DUPLICATES) findCopies();
+                else show();
             });
         });
     }
@@ -229,6 +298,8 @@ public class AnalyzerActivity extends Activity {
         } else {
             sum = f.length();
             seen.incrementAndGet();
+            if (sum > 0 && !f.getPath().startsWith(Places.trash().getPath()))
+                bySize.computeIfAbsent(sum, k -> Collections.synchronizedList(new ArrayList<>())).add(f);
             found.addAndGet(sum);
             synchronized (biggest) {
                 biggest.add(new Entry(f, sum));
@@ -240,24 +311,35 @@ public class AnalyzerActivity extends Activity {
 
     private void show() {
         rows.clear();
-        total = sizes.getOrDefault(showingFiles ? root.getPath() : dir.getPath(), 0L);
-        if (showingFiles) {
-            rows.addAll(biggest);
+        total = sizes.getOrDefault(mode == FOLDERS ? dir.getPath() : root.getPath(), 0L);
+        for (int i = 0; i < chips.length; i++) style(i);
+        if (mode == DUPLICATES) {
+            long spare = 0;
+            for (List<File> group : copies) {
+                long size = group.get(0).length();
+                spare += size * (group.size() - 1);
+                for (File f : group) rows.add(new Entry(f, size));
+            }
+            header.setText(copies.isEmpty() ? L.t("No duplicate files")
+                    : L.f("%s can be freed", Ui.size(spare)) + "\n" + L.t("Copies are listed together. Keep one of each."));
         } else {
-            File[] children = dir.listFiles();
-            if (children != null) for (File c : children)
-                rows.add(new Entry(c, c.isDirectory() ? sizes.getOrDefault(c.getPath(), 0L) : c.length()));
+            if (mode == LARGEST) {
+                rows.addAll(biggest);
+            } else {
+                File[] children = dir.listFiles();
+                if (children != null) for (File c : children)
+                    rows.add(new Entry(c, c.isDirectory() ? sizes.getOrDefault(c.getPath(), 0L) : c.length()));
+            }
+            Collections.sort(rows, (a, b) -> Long.compare(b.size, a.size));
+            File shown = mode == LARGEST ? root : dir;
+            header.setText(shorten(shown) + "  ·  " + L.f("%s used", Ui.size(total))
+                    + "  ·  " + L.f("%s free", Ui.size(root.getFreeSpace())) + "\n" + L.t("Tap to enter. Hold for options."));
         }
-        Collections.sort(rows, (a, b) -> Long.compare(b.size, a.size));
-        toggle.setText(L.t(showingFiles ? "By folder" : "Largest files"));
-        File shown = showingFiles ? root : dir;
-        header.setText(shown.getPath().replace(Places.home().getPath(), L.t("Internal")) + "  ·  " + L.f("%s used", Ui.size(total))
-                + "  ·  " + L.f("%s free", Ui.size(root.getFreeSpace())) + "\n" + L.t("Tap to enter. Hold for options."));
         adapter.notifyDataSetChanged();
     }
 
     @Override public void onBackPressed() {
-        if (showingFiles) { showingFiles = false; show(); }
+        if (mode != FOLDERS && ready) { mode = FOLDERS; show(); }
         else if (ready && !dir.equals(root)) { dir = dir.getParentFile(); show(); }
         else finish();
     }

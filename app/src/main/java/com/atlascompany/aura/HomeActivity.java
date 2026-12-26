@@ -7,7 +7,6 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
-import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -48,34 +47,31 @@ public class HomeActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         Ui.apply(this);
         super.onCreate(state);
-        LinearLayout root = Ui.column(this);
-        root.setBackground(new Glow(Ui.accent));
-        root.addView(Ui.header(this, "AURA"));
-
+        // Everything scrolls together, header included, so a phone lying down keeps its whole height.
         ScrollView scroll = new ScrollView(this);
+        scroll.setBackgroundColor(Ui.bg);
         scroll.setVerticalScrollBarEnabled(false);
+        scroll.setFillViewport(true);
         LinearLayout page = Ui.column(this);
-        page.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 14), Ui.dp(this, 20));
+        page.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 14), Ui.dp(this, 4));
         scroll.addView(page);
-        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        page.addView(Ui.header(this, "AURA"));
 
         total = Places.home().getTotalSpace();
         free = Places.home().getFreeSpace();
-        View hero = hero();
-        page.addView(hero);
-        if (Ui.animations(this)) Ui.rise(hero, 0);
+        page.addView(hero());
 
         page.addView(heading("Categories"));
         LinearLayout line = null;
+        int columns = getResources().getConfiguration().screenWidthDp >= 600 ? 8 : 4;
         for (int i = 0; i < KINDS.length; i++) {
-            if (i % 4 == 0) {
+            if (i % columns == 0) {
                 line = Ui.row(this);
                 line.setGravity(Gravity.TOP);
                 page.addView(line);
             }
             View tile = tile(i);
             line.addView(tile, new LinearLayout.LayoutParams(0, -2, 1));
-            if (Ui.animations(this)) Ui.rise(tile, 2 + i);
         }
 
         page.addView(heading("Folders"));
@@ -83,13 +79,14 @@ public class HomeActivity extends Activity {
         latestHeading = heading("Latest files");
         page.addView(latestHeading);
         latest = strip(page);
-        root.addView(Ui.footer(this));
-        setContentView(root);
+        page.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1));
+        page.addView(Ui.footer(this));
+        setContentView(scroll);
     }
 
     private TextView heading(String name) {
-        TextView t = Ui.medium(this, L.t(name), 15, Ui.text);
-        t.setPadding(Ui.dp(this, 4), Ui.dp(this, 20), 0, Ui.dp(this, 8));
+        TextView t = Ui.medium(this, L.t(name), 13, Ui.subtext);
+        t.setPadding(Ui.dp(this, 4), Ui.dp(this, 16), 0, Ui.dp(this, 6));
         return t;
     }
 
@@ -103,57 +100,51 @@ public class HomeActivity extends Activity {
         return row;
     }
 
-    /** The big colored card: free space, and a bar showing what takes it up. */
+    /** How much room is left, and a bar showing what takes it up. */
     private View hero() {
         LinearLayout card = Ui.column(this);
-        int ink = Ui.on(Ui.accent);
-        card.setBackground(Ui.gradient(this, Ui.accent, Ui.shade(Ui.accent2, -0.12f), 28));
-        card.setElevation(Ui.dp(this, 8));
-        int p = Ui.dp(this, 20);
+        card.setBackground(Ui.round(this, Ui.surface, Ui.line, 10));
+        int p = Ui.dp(this, 16);
         card.setPadding(p, p, p, p);
-        card.addView(Ui.medium(this, L.t("Internal storage"), 13, Ui.alpha(ink, 0xCC)));
-        TextView big = Ui.medium(this, L.f("%s free", Ui.size(free)), 34, ink);
+        card.addView(Ui.medium(this, L.t("Internal storage"), 12, Ui.subtext));
+        TextView big = Ui.medium(this, L.f("%s free", Ui.size(free)), 24, Ui.text);
         card.addView(big);
         long used = total - free;
         card.addView(Ui.label(this, L.f("%s used", Ui.size(used)) + "  ·  " + (total == 0 ? 0 : used * 100 / total) + "%  ·  " + Ui.size(total),
-                12.5f, Ui.alpha(ink, 0xCC)));
+                12, Ui.subtext));
         bar = new Bar(this);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 14));
-        lp.setMargins(0, Ui.dp(this, 16), 0, 0);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 8));
+        lp.setMargins(0, Ui.dp(this, 12), 0, 0);
         card.addView(bar, lp);
-        Ui.bounce(card);
         card.setContentDescription(L.t("Storage"));
         card.setOnClickListener(v -> Opener.screen(this,
                 new Intent(this, AnalyzerActivity.class).putExtra("path", Places.home().getPath())));
         return card;
     }
 
-    private int color(int i) { return KINDS[i] == Index.DOWNLOADS ? Ui.accent : KINDS[i] == Index.RECENT ? Ui.accent2 : Ui.kindColor(KINDS[i]); }
+    private int color(int i) { return KINDS[i] == Index.DOWNLOADS || KINDS[i] == Index.RECENT ? Ui.accent : Ui.kindColor(KINDS[i]); }
 
     private View tile(int i) {
         int color = color(i);
         LinearLayout tile = Ui.column(this);
         tile.setGravity(Gravity.CENTER_HORIZONTAL);
-        tile.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 8));
+        tile.setPadding(0, Ui.dp(this, 7), 0, Ui.dp(this, 7));
         ImageView icon = new ImageView(this);
         icon.setImageResource(ICONS[i]);
-        icon.setColorFilter(0xFFFFFFFF);
-        GradientDrawable circle = Ui.gradient(this, Ui.shade(color, 0.25f), Ui.shade(color, -0.18f), 22);
-        icon.setBackground(circle);
-        icon.setElevation(Ui.dp(this, 5));
-        int q = Ui.dp(this, 14);
+        icon.setColorFilter(color);
+        icon.setBackground(Ui.round(this, Ui.alpha(color, 0x24), 0, 10));
+        int q = Ui.dp(this, 11);
         icon.setPadding(q, q, q, q);
-        tile.addView(icon, new LinearLayout.LayoutParams(Ui.dp(this, 58), Ui.dp(this, 58)));
-        TextView title = Ui.medium(this, L.t(NAMES[i]), 12.5f, Ui.text);
+        tile.addView(icon, new LinearLayout.LayoutParams(Ui.dp(this, 46), Ui.dp(this, 46)));
+        TextView title = Ui.label(this, L.t(NAMES[i]), 12, Ui.text);
         title.setSingleLine();
         title.setGravity(Gravity.CENTER);
-        title.setPadding(0, Ui.dp(this, 7), 0, 0);
+        title.setPadding(0, Ui.dp(this, 5), 0, 0);
         counts[i] = Ui.label(this, "…", 10.5f, Ui.subtext);
         counts[i].setSingleLine();
         counts[i].setGravity(Gravity.CENTER);
         tile.addView(title);
         tile.addView(counts[i]);
-        Ui.bounce(tile);
         tile.setOnClickListener(v -> Opener.screen(this, new Intent(this, CategoryActivity.class)
                 .putExtra("category", KINDS[i]).putExtra("title", NAMES[i])));
         return tile;
@@ -172,7 +163,6 @@ public class HomeActivity extends Activity {
         t.setGravity(Gravity.CENTER);
         t.setPadding(0, Ui.dp(this, 4), 0, 0);
         box.addView(t, new LinearLayout.LayoutParams(Ui.dp(this, size), -2));
-        Ui.bounce(box);
         box.setOnClickListener(open);
         strip.addView(box);
         return icon;
@@ -181,14 +171,12 @@ public class HomeActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         folders.removeAllViews();
-        List<File> places = new ArrayList<>(Places.standard(this));
-        for (String path : Places.pins(this)) {
-            File f = new File(path);
-            if (f.exists() && !places.contains(f)) places.add(0, f);
-        }
-        for (File f : places)
-            card(folders, f.getName(), 70, v -> Opener.goTo(this, f.isDirectory() ? "goto" : "reveal", f))
+        for (Places.Place p : Places.list(this)) {
+            File f = p.file;
+            if (!f.exists()) continue;
+            card(folders, p.name, 52, v -> Opener.goTo(this, f.isDirectory() ? "goto" : "reveal", f))
                     .setImageDrawable(FileIcon.of(f, f.isDirectory(), Ui.accent, false));
+        }
         io.execute(() -> {
             show(Index.quick(this));
             List<Index.Entry> scanned = Index.scan(this);
@@ -219,7 +207,7 @@ public class HomeActivity extends Activity {
             latest.removeAllViews();
             latestHeading.setVisibility(top.isEmpty() ? View.GONE : View.VISIBLE);
             for (Index.Entry e : top)
-                Thumbs.bind(card(latest, e.file.getName(), 74, v -> {
+                Thumbs.bind(card(latest, e.file.getName(), 62, v -> {
                     if (Ui.isArchive(e.file)) Opener.goTo(this, "extract", e.file);
                     else Opener.open(this, e.file);
                 }), e.file, false, e.modified, false);
@@ -251,7 +239,7 @@ public class HomeActivity extends Activity {
             parts[BAR_KINDS] = Math.max(0, used - known) / (float) total;
             if (!animated && Ui.animations(getContext())) {
                 android.animation.ValueAnimator a = android.animation.ValueAnimator.ofFloat(0f, 1f);
-                a.setDuration(900);
+                a.setDuration(400);
                 a.setInterpolator(new DecelerateInterpolator(2f));
                 a.addUpdateListener(v -> { shown = (float) v.getAnimatedValue(); invalidate(); });
                 a.start();
@@ -265,11 +253,11 @@ public class HomeActivity extends Activity {
             clip.reset();
             clip.addRoundRect(new RectF(0, 0, w, h), h / 2, h / 2, Path.Direction.CW);
             canvas.clipPath(clip);
-            canvas.drawColor(0x55000000);
+            canvas.drawColor(Ui.raised);
             float x = 0;
             for (int i = 0; i < parts.length; i++) {
                 float width = parts[i] * w * shown;
-                paint.setColor(i == BAR_KINDS ? 0xF2FFFFFF : Ui.shade(Ui.kindColor(KINDS[i]), 0.15f));
+                paint.setColor(i == BAR_KINDS ? Ui.alpha(Ui.subtext, 0x99) : Ui.kindColor(KINDS[i]));
                 if (width > 0) canvas.drawRect(x, 0, x + width, h, paint);
                 x += width;
             }

@@ -6,7 +6,6 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Point;
 import android.graphics.drawable.Drawable;
-import android.graphics.drawable.InsetDrawable;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -17,6 +16,7 @@ import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.animation.DecelerateInterpolator;
 import android.widget.FrameLayout;
@@ -28,9 +28,11 @@ import android.widget.TextView;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 import java.io.File;
 import java.nio.file.Files;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -67,7 +69,11 @@ final class Panel {
     }
 
     static final Map<String, Long> FOLDER_SIZES = new ConcurrentHashMap<>();
-    private static final ExecutorService SIZER = Executors.newFixedThreadPool(2);
+    /** Measuring folders must never slow down scrolling. */
+    private static final ExecutorService SIZER = Executors.newFixedThreadPool(2, r -> new Thread(() -> {
+        android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
+        r.run();
+    }));
 
     final LinearLayout view;
     final FrameLayout frame;
@@ -75,8 +81,10 @@ final class Panel {
     final Set<File> selected = new LinkedHashSet<>();
     File dir;
     boolean searching;
-    /** This panel's own color: folders, highlights and its tab share it. */
-    final int color;
+    /** Selecting by tapping, switched on from the toolbar. */
+    boolean picking;
+    final int color = Ui.accent;
+    private final SwipeRefreshLayout swipe;
 
     private final Context ctx;
     private final Host host;
@@ -92,7 +100,6 @@ final class Panel {
     private LinearLayoutManager layout;
     private boolean grid;
     private int zoom = 1;
-    private long riseUntil;
 
     // Long press, then slide: sweeping selects a range, pulling sideways drags the files away.
     private boolean sweeping;
@@ -102,7 +109,6 @@ final class Panel {
     private File hover, reveal;
 
     Panel(Context c, Host host, File start, int number) {
-        this.color = Ui.panelColor(number);
         this.ctx = c;
         this.host = host;
         this.dir = start;
@@ -121,12 +127,18 @@ final class Panel {
         list.setAdapter(adapter);
         list.setItemAnimator(null);
         list.setVerticalScrollBarEnabled(true);
-        list.setItemViewCacheSize(16);
+        list.setItemViewCacheSize(24);
+        list.setHasFixedSize(true);
         list.setClipToPadding(false);
         list.setPadding(Ui.dp(c, 6), Ui.dp(c, 2), Ui.dp(c, 6), Ui.dp(c, 8));
         applyLayout();
         gestures();
-        frame.addView(list, new FrameLayout.LayoutParams(-1, -1));
+        swipe = new SwipeRefreshLayout(c);
+        swipe.setColorSchemeColors(Ui.accent);
+        swipe.setProgressBackgroundColorSchemeColor(Ui.raised);
+        swipe.addView(list, new ViewGroup.LayoutParams(-1, -1));
+        swipe.setOnRefreshListener(this::reload);
+        frame.addView(swipe, new FrameLayout.LayoutParams(-1, -1));
         empty = Ui.label(c, "", 14, Ui.subtext);
         empty.setGravity(Gravity.CENTER);
         empty.setPadding(Ui.dp(c, 32), 0, Ui.dp(c, 32), Ui.dp(c, 32));
@@ -181,6 +193,7 @@ final class Panel {
         pinch.setQuickScaleEnabled(false);
         list.addOnItemTouchListener(new RecyclerView.SimpleOnItemTouchListener() {
             private boolean pinching;
+            private final int slop = ViewConfiguration.get(ctx).getScaledTouchSlop();
 
             @Override public boolean onInterceptTouchEvent(RecyclerView rv, MotionEvent e) {
                 int action = e.getActionMasked();
@@ -189,6 +202,11 @@ final class Panel {
                     sweeping = false;
                     pressX = e.getX();
                     pressY = e.getY();
+                    // The pager behind only gets the finger once the movement is clearly sideways.
+                    rv.getParent().requestDisallowInterceptTouchEvent(true);
+                } else if (action == MotionEvent.ACTION_MOVE && !sweeping && !pinching) {
+                    float dx = Math.abs(e.getX() - pressX), dy = Math.abs(e.getY() - pressY);
+                    if (dx > slop && dx > dy * 1.7f) rv.getParent().requestDisallowInterceptTouchEvent(false);
                 }
                 if (e.getPointerCount() > 1) {
                     pinching = true;
@@ -218,7 +236,7 @@ final class Panel {
         float dx = Math.abs(x - pressX), dy = Math.abs(y - pressY);
         int p = positionAt(x, y);
         // Pulled sideways in a list, or up over the folder tabs: the files are being carried somewhere.
-        boolean aside = !grid && dx > Ui.dp(ctx, 52) && dx > dy;
+        boolean aside = !grid && dx > Ui.dp(ctx, 40) && dx > dy;
         boolean overTabs = y < -Ui.dp(ctx, 40) && !list.canScrollVertically(-1);
         if (aside || overTabs) {
             sweeping = false;
@@ -260,7 +278,7 @@ final class Panel {
         if (now.equals(selected)) return;
         selected.clear();
         selected.addAll(now);
-        adapter.notifyDataSetChanged();
+        adapter.notifyItemRangeChanged(0, items.size());
         list.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
         host.panelChanged(this);
     }
@@ -273,6 +291,7 @@ final class Panel {
         boolean changed = !target.equals(dir);
         dir = target;
         selected.clear();
+        picking = false;
         load(changed ? (deeper ? 1 : -1) : 0, false);
     }
 
@@ -299,6 +318,17 @@ final class Panel {
 
     void refresh() { load(0, true); }
 
+    /** Pulling down reads the folder again, sizes included. */
+    private void reload() {
+        if (searching) {
+            swipe.setRefreshing(false);
+            return;
+        }
+        String below = dir.getPath() + "/";
+        FOLDER_SIZES.keySet().removeIf(k -> k.startsWith(below));
+        load(0, true);
+    }
+
     private void buildCrumbs() {
         crumbs.removeAllViews();
         List<File> chain = new ArrayList<>();
@@ -324,7 +354,7 @@ final class Panel {
             part.setSingleLine();
             part.setGravity(Gravity.CENTER_VERTICAL);
             part.setPadding(Ui.dp(ctx, last ? 11 : 6), 0, Ui.dp(ctx, last ? 11 : 6), 0);
-            if (last) part.setBackground(new InsetDrawable(Ui.round(ctx, Ui.alpha(color, 0x30), 0, 14), 0, Ui.dp(ctx, 4), 0, Ui.dp(ctx, 4)));
+            if (last) part.setTextColor(color);
             Ui.ripple(part, false);
             part.setOnClickListener(v -> open(f));
             part.setOnLongClickListener(v -> { host.openInOther(f); return true; });
@@ -338,7 +368,7 @@ final class Panel {
         final File target = dir;
         final int gen = generation.incrementAndGet();
         final boolean hidden = Ui.prefs(ctx).getBoolean("hidden", false);
-        final int sort = Ui.prefs(ctx).getInt("sort", 0);
+        final int sort = sortMode(ctx, target);
         final Set<String> pins = new java.util.HashSet<>(Places.pins(ctx));
         buildCrumbs();
         io.execute(() -> {
@@ -356,6 +386,7 @@ final class Panel {
                 int keep = layout.findFirstVisibleItemPosition();
                 View first = layout.findViewByPosition(keep);
                 int offset = first == null ? 0 : first.getTop() - list.getPaddingTop();
+                swipe.setRefreshing(false);
                 show(out, L.t(files == null ? "Android does not allow access to this folder" : "Empty folder"));
                 if (keepPosition && keep >= 0) layout.scrollToPositionWithOffset(keep, offset);
                 else {
@@ -371,9 +402,9 @@ final class Panel {
                     main.postDelayed(() -> setHover(null), 1600);
                 }
                 if (direction != 0 && Ui.animations(ctx)) {
-                    riseUntil = SystemClock.uptimeMillis() + 250;
-                    list.setTranslationX(direction * Ui.dp(ctx, 44));
-                    list.animate().translationX(0).setDuration(230).setInterpolator(new DecelerateInterpolator(2f)).start();
+                    list.setAlpha(0f);
+                    list.setTranslationX(direction * Ui.dp(ctx, 16));
+                    list.animate().alpha(1f).translationX(0).setDuration(140).setInterpolator(new DecelerateInterpolator(2f)).start();
                 }
                 if (Ui.prefs(ctx).getBoolean("folder_sizes", true)) measureFolders(out, gen);
             });
@@ -397,35 +428,73 @@ final class Panel {
         }
     }
 
-    /** kind 0 means everything, otherwise one of the Ui kinds. */
-    void search(String query, int kind) {
+    /** The order chosen for this folder, or else the one for everything. */
+    static int sortMode(Context c, File folder) {
+        return Ui.prefs(c).getInt("sort:" + folder.getPath(), Ui.prefs(c).getInt("sort", 0));
+    }
+
+    /** kind 0 means everything, otherwise one of the Ui kinds; since 0 means any date. Results appear as they are found. */
+    void search(String typed, int kind, long since) {
         searching = true;
         selected.clear();
-        final String q = query.toLowerCase(Locale.ROOT);
+        picking = false;
+        swipe.setRefreshing(false);
+        final Query query = new Query(typed, System.currentTimeMillis());
         final File root = dir;
         final int gen = generation.incrementAndGet();
-        if (q.isEmpty() && kind == 0) {
-            show(new ArrayList<>(), L.t("Search this folder and subfolders"));
+        if (query.isEmpty() && kind == 0 && since == 0) {
+            show(new ArrayList<>(), L.t("Type a name, a date (2024, today) or a size (>10mb)"));
             return;
         }
         show(new ArrayList<>(), L.t("Searching…"));
-        io.execute(() -> {
-            List<Item> out = new ArrayList<>();
-            find(root, q, kind, out, gen);
-            main.post(() -> { if (gen == generation.get()) show(out, L.t("Nothing found")); });
+        io.execute(() -> find(root, query, kind, since, gen));
+    }
+
+    /** Looks level by level, so what is close to the current folder shows up first. */
+    private void find(File root, Query query, int kind, long since, int gen) {
+        ArrayDeque<File> waiting = new ArrayDeque<>();
+        waiting.add(root);
+        List<Item> fresh = new ArrayList<>();
+        long sent = SystemClock.uptimeMillis();
+        int total = 0;
+        while (!waiting.isEmpty() && total < 1000) {
+            File[] files = waiting.poll().listFiles();
+            if (files == null) continue;
+            for (File f : files) {
+                if (gen != generation.get() || total >= 1000) break;
+                if (f.getName().startsWith(".")) continue;
+                boolean folder = f.isDirectory();
+                if (folder && !Files.isSymbolicLink(f.toPath())) waiting.add(f);
+                if (kind != 0 && (folder || Ui.kind(f) != kind)) continue;
+                long modified = f.lastModified();
+                if (modified < since || !query.matches(f.getName(), folder ? -1 : f.length(), modified)) continue;
+                fresh.add(item(f));
+                total++;
+            }
+            if (gen != generation.get()) return;
+            if (!fresh.isEmpty() && SystemClock.uptimeMillis() - sent > 150) {
+                add(fresh, gen);
+                fresh = new ArrayList<>();
+                sent = SystemClock.uptimeMillis();
+            }
+        }
+        add(fresh, gen);
+        main.post(() -> {
+            if (gen == generation.get() && items.isEmpty()) show(new ArrayList<>(), L.t("Nothing found"));
         });
     }
 
-    private void find(File d, String q, int kind, List<Item> out, int gen) {
-        File[] files = d.listFiles();
-        if (files == null) return;
-        for (File f : files) {
-            if (gen != generation.get() || out.size() >= 500) return;
-            if (f.getName().startsWith(".")) continue;
-            boolean folder = f.isDirectory();
-            if (f.getName().toLowerCase(Locale.ROOT).contains(q) && (kind == 0 || (!folder && Ui.kind(f) == kind))) out.add(item(f));
-            if (folder && !Files.isSymbolicLink(f.toPath())) find(f, q, kind, out, gen);
-        }
+    private void add(List<Item> found, int gen) {
+        if (found.isEmpty()) return;
+        main.post(() -> {
+            if (gen != generation.get()) return;
+            empty.setText("");
+            empty.setCompoundDrawables(null, null, null, null);
+            int at = items.size();
+            items.addAll(found);
+            adapter.notifyItemRangeInserted(at, found.size());
+            host.panelChanged(this);
+        });
     }
 
     private static Item item(File f) {
@@ -472,18 +541,37 @@ final class Panel {
         host.panelChanged(this);
     }
 
-    int count() { return items.size(); }
-
     // ---------- selection ----------
 
+    boolean selecting() { return picking || !selected.isEmpty(); }
+
+    boolean allSelected() { return !items.isEmpty() && selected.size() >= items.size(); }
+
+    void startPicking() {
+        picking = true;
+        host.panelChanged(this);
+    }
+
+    /** Selects everything, or nothing if everything already is. */
     void selectAll() {
-        for (Item i : items) selected.add(i.file);
+        if (allSelected()) {
+            picking = true;
+            selected.clear();
+        } else for (Item i : items) selected.add(i.file);
+        adapter.notifyDataSetChanged();
+        host.panelChanged(this);
+    }
+
+    void invertSelection() {
+        picking = true;
+        for (Item i : items) if (!selected.remove(i.file)) selected.add(i.file);
         adapter.notifyDataSetChanged();
         host.panelChanged(this);
     }
 
     void clearSelection() {
-        if (selected.isEmpty()) return;
+        if (!selecting()) return;
+        picking = false;
         selected.clear();
         adapter.notifyDataSetChanged();
         host.panelChanged(this);
@@ -558,18 +646,18 @@ final class Panel {
             LinearLayout row = cell ? Ui.column(ctx) : Ui.row(ctx);
             RecyclerView.LayoutParams lp = new RecyclerView.LayoutParams(-1, -2);
             row.setLayoutParams(lp);
-            int v = Ui.dp(ctx, compact ? 4 : cell ? 8 : 7);
+            int v = Ui.dp(ctx, compact ? 3 : cell ? 6 : 6);
             row.setPadding(Ui.dp(ctx, cell ? 4 : 10), v, Ui.dp(ctx, cell ? 4 : 10), v);
             Ui.ripple(row, false);
             ImageView icon = new ImageView(ctx);
-            int size = Ui.dp(ctx, type == 4 ? 128 : type == 3 ? 84 : type == 2 ? 62 : compact ? 36 : 50);
+            int size = Ui.dp(ctx, type == 4 ? 112 : type == 3 ? 74 : type == 2 ? 52 : compact ? 30 : 42);
             row.addView(icon, new LinearLayout.LayoutParams(size, size));
             LinearLayout texts = Ui.column(ctx);
-            TextView name = Ui.label(ctx, "", cell ? 12 : compact ? 14.5f : 16, Ui.text);
+            TextView name = Ui.label(ctx, "", cell ? 11.5f : compact ? 13.5f : 15, Ui.text);
             name.setEllipsize(TextUtils.TruncateAt.MIDDLE);
             if (cell) name.setMaxLines(2);
             else name.setSingleLine();
-            TextView info = Ui.label(ctx, "", cell ? 10.5f : 12, Ui.subtext);
+            TextView info = Ui.label(ctx, "", cell ? 10 : 11.5f, Ui.subtext);
             info.setSingleLine();
             texts.addView(name);
             texts.addView(info);
@@ -580,7 +668,7 @@ final class Panel {
                 texts.setPadding(0, Ui.dp(ctx, 4), 0, 0);
                 row.addView(texts, new LinearLayout.LayoutParams(-1, -2));
             } else {
-                texts.setPadding(Ui.dp(ctx, 14), 0, 0, 0);
+                texts.setPadding(Ui.dp(ctx, 12), 0, 0, 0);
                 row.addView(texts, new LinearLayout.LayoutParams(0, -2, 1));
             }
             return new Holder(row, icon, name, info);
@@ -598,16 +686,13 @@ final class Panel {
             if (grid) h.info.setText(i.dir && FOLDER_SIZES.containsKey(i.file.getPath()) ? Ui.size(FOLDER_SIZES.get(i.file.getPath())) : i.dir ? Ui.items(i.count) : weight);
             else if (searching) h.info.setText(weight + "  ·  " + String.valueOf(i.file.getParent()).replace(Places.home().getPath(), L.t("Internal")));
             else h.info.setText(weight + "  ·  " + Ui.date(ctx, i.modified));
-            h.itemView.setBackground(sel || i.file.equals(hover) ? Ui.round(ctx, Ui.alpha(color, 0x33), Ui.alpha(color, 0x99), 18) : null);
+            if (sel || i.file.equals(hover)) h.itemView.setBackground(Ui.round(ctx, Ui.alpha(color, 0x2E), 0, 6));
+            else h.itemView.setBackground(null);
             Thumbs.bind(h.icon, i.file, i.dir, i.modified, sel, color);
-            h.itemView.animate().cancel();
-            h.itemView.setAlpha(1f);
-            h.itemView.setTranslationY(0);
-            if (position < 14 && SystemClock.uptimeMillis() < riseUntil) Ui.rise(h.itemView, position);
             h.itemView.setOnClickListener(v -> {
                 int p = h.getBindingAdapterPosition();
                 if (p < 0) return;
-                if (!selected.isEmpty()) toggle(i.file, p);
+                if (selecting()) toggle(i.file, p);
                 else if (i.dir) open(i.file);
                 else host.openFile(i.file);
             });
