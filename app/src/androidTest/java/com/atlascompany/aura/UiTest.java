@@ -61,7 +61,15 @@ public class UiTest {
 
     private void launch() {
         app.startActivity(new Intent(app, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
-        assertNotNull("main screen", find(By.text("AURA EXPLORER")));
+        UiObject2 title = find(By.text("AURA EXPLORER"));
+        if (title == null) {
+            // A slow emulator can cover the app with a "not responding" box from another program.
+            shot("00-blocked");
+            UiObject2 wait = device.findObject(By.text("Wait"));
+            if (wait != null) wait.click();
+            title = find(By.text("AURA EXPLORER"));
+        }
+        assertNotNull("main screen", title);
         SystemClock.sleep(800);
     }
 
