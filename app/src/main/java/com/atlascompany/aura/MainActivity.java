@@ -653,7 +653,6 @@ public class MainActivity extends Activity implements Panel.Host {
     private boolean onTabDrag(int index, DragEvent e) {
         if (!(e.getLocalState() instanceof Panel.Drag)) return false;
         Panel.Drag drag = (Panel.Drag) e.getLocalState();
-        if (e.getAction() != DragEvent.ACTION_DRAG_LOCATION) android.util.Log.i("AuraDrag", "tab " + index + " action " + e.getAction());
         if (e.getAction() == DragEvent.ACTION_DRAG_ENTERED) {
             tabs[index].setBackground(Ui.round(this, Ui.alpha(panels[index].color, 0x88), Ui.text, 18));
             flipAfter(index, 550);

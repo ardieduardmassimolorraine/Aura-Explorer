@@ -196,7 +196,6 @@ final class Panel {
                     rv.getParent().requestDisallowInterceptTouchEvent(true);
                 }
                 pinch.onTouchEvent(e);
-                if (action != MotionEvent.ACTION_MOVE || sweeping) android.util.Log.i("AuraDrag", "intercept " + action + " sweeping=" + sweeping + " pinching=" + pinching);
                 if (pinching) return true;
                 if (sweeping && action == MotionEvent.ACTION_MOVE) return true;
                 if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) sweeping = false;
@@ -208,7 +207,6 @@ final class Panel {
                     pinch.onTouchEvent(e);
                     return;
                 }
-                android.util.Log.i("AuraDrag", "touch " + e.getActionMasked() + " sweeping=" + sweeping + " " + (int) (e.getX() - pressX) + "," + (int) (e.getY() - pressY));
                 if (!sweeping) return;
                 if (e.getActionMasked() == MotionEvent.ACTION_MOVE) sweep(e.getX(), e.getY());
                 else if (e.getActionMasked() == MotionEvent.ACTION_UP || e.getActionMasked() == MotionEvent.ACTION_CANCEL) sweeping = false;
@@ -219,8 +217,10 @@ final class Panel {
     private void sweep(float x, float y) {
         float dx = Math.abs(x - pressX), dy = Math.abs(y - pressY);
         int p = positionAt(x, y);
-        // Sideways, and not onto a neighbour in a grid: the files are being carried somewhere.
-        if (!grid && dx > Ui.dp(ctx, 52) && dx > dy) {
+        // Pulled sideways in a list, or up over the folder tabs: the files are being carried somewhere.
+        boolean aside = !grid && dx > Ui.dp(ctx, 52) && dx > dy;
+        boolean overTabs = y < -Ui.dp(ctx, 40) && !list.canScrollVertically(-1);
+        if (aside || overTabs) {
             sweeping = false;
             // Started after this touch event has been handled, from the list itself.
             list.post(() -> {
@@ -535,8 +535,7 @@ final class Panel {
                 canvas.drawText(shown, Ui.dp(ctx, 18), h / 2f - (paint.ascent() + paint.descent()) / 2f, paint);
             }
         };
-        boolean started = v.startDragAndDrop((ClipData) null, shadow, new Drag(this, files), 0);
-        android.util.Log.i("AuraDrag", "drag started=" + started + " files=" + files.size());
+        v.startDragAndDrop((ClipData) null, shadow, new Drag(this, files), 0);
     }
 
     // ---------- rows ----------
@@ -620,7 +619,6 @@ final class Panel {
                     startDrag(v);
                     return true;
                 }
-                android.util.Log.i("AuraDrag", "long press " + i.file.getName() + " at " + p);
                 before = new LinkedHashSet<>(selected);
                 anchor = p;
                 sweeping = true;
