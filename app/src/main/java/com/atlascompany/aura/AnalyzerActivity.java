@@ -154,8 +154,9 @@ public class AnalyzerActivity extends Activity {
     }
 
     private void pick(int choice) {
-        if (!ready) return;
         mode = choice;
+        for (int i = 0; i < chips.length; i++) style(i);
+        if (!ready) return; // the scan shows the chosen view when it ends
         if (mode == DUPLICATES && copies == null) findCopies();
         else show();
     }

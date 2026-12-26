@@ -767,6 +767,7 @@ public class MainActivity extends Activity implements Panel.Host {
                 })
                 .item(R.drawable.ic_copy, L.t("Panels") + "   ·   " + panels.length, this::panelSheet)
                 .item(R.drawable.ic_refresh, L.t("Refresh"), () -> { Panel.FOLDER_SIZES.clear(); for (Panel p : panels) p.refresh(); })
+                .item(R.drawable.ic_computer, L.t("Connect to PC"), () -> Opener.screen(this, new Intent(this, LinkActivity.class)))
                 .item(R.drawable.ic_palette, L.t("Theme"), () -> Themes.pick(this))
                 .item(R.drawable.ic_settings, L.t("Settings"), () -> Opener.screen(this, new Intent(this, SettingsActivity.class)))
                 .show();

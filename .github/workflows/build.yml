@@ -13,7 +13,51 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Build the Windows program
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          New-Item -ItemType Directory -Force out, input, out-windows | Out-Null
+          Invoke-WebRequest https://repo1.maven.org/maven2/com/google/zxing/core/3.5.3/core-3.5.3.jar -OutFile input/zxing-core.jar
+          $sources = Get-ChildItem app/src/main/java/com/atlascompany/aura/link/*.java, desktop/core/com/atlascompany/aura/link/*.java, desktop/app/*.java | ForEach-Object FullName
+          javac -encoding utf-8 --release 17 -cp input/zxing-core.jar -d out $sources
+          jar --create --file input/aura.jar --main-class AuraPc -C out . -C desktop/res .
+          jpackage --type app-image --input input --main-jar aura.jar --main-class AuraPc --name "Aura Explorer" --app-version 3.1.0 --vendor "Atlas Company" --icon desktop/aura.ico --add-modules java.desktop --dest app
+          Compress-Archive -Path "app/Aura Explorer" -DestinationPath out-windows/AuraExplorer-PC-Windows.zip
+
+      - name: Start it once and take a picture
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $p = Start-Process "app/Aura Explorer/Aura Explorer.exe" -PassThru
+          Start-Sleep 12
+          if ($p.HasExited) { throw "The program closed on its own" }
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $area = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $picture = New-Object System.Drawing.Bitmap $area.Width, $area.Height
+          [System.Drawing.Graphics]::FromImage($picture).CopyFromScreen($area.Location, [System.Drawing.Point]::Empty, $area.Size)
+          $picture.Save("$PWD/out-windows/windows.png")
+          Get-Process "Aura Explorer" -ErrorAction SilentlyContinue | Stop-Process -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: out-windows/
+
   build:
+    needs: windows
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -28,10 +72,21 @@ jobs:
         with:
           gradle-version: '8.11.1'
 
+      - name: Test the computer link
+        run: |
+          set -o pipefail
+          javac -d /tmp/link app/src/main/java/com/atlascompany/aura/link/*.java desktop/core/com/atlascompany/aura/link/*.java desktop/test/LinkTest.java 2>&1 | tee build.log
+          timeout 120 java -cp /tmp/link LinkTest 2>&1 | tee -a build.log
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows
+          path: windows
+
       - name: Build for phones
         run: |
           set -o pipefail
-          gradle :app:assembleDebug --stacktrace 2>&1 | tee build.log
+          gradle :app:assembleDebug --stacktrace 2>&1 | tee -a build.log
           cp app/build/outputs/apk/debug/app-debug.apk AuraExplorer.apk
 
       - name: Make the test files
@@ -69,8 +124,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="v3.1.0-build${{ github.run_number }}"
-          gh release create "$TAG" AuraExplorer.apk --target "$GITHUB_SHA" \
-            --title "Aura Explorer 3.1.0" --notes "Atlas Company. Uninstall any earlier Aura Explorer first (your files are not touched), then open AuraExplorer.apk on your phone."
+          gh release create "$TAG" AuraExplorer.apk windows/AuraExplorer-PC-Windows.zip --target "$GITHUB_SHA" \
+            --title "Aura Explorer 3.1.0" --notes "Atlas Company. Uninstall any earlier Aura Explorer first (your files are not touched), then open AuraExplorer.apk on your phone. For your Windows computer download AuraExplorer-PC-Windows.zip, unzip it and open Aura Explorer.exe."
 
       - name: Save test results
         if: always()
@@ -80,6 +135,7 @@ jobs:
           out=$(mktemp -d)
           cp -r ci-out/. "$out"/ 2>/dev/null || true
           cp build.log "$out"/ 2>/dev/null || true
+          cp windows/windows.png "$out"/ 2>/dev/null || true
           cd "$out"
           git init -q
           git config user.name "github-actions"

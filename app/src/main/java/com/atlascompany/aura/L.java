@@ -103,6 +103,16 @@ final class L {
             "Duplicates", "Duplicados", "Comparing files…", "Comparando archivos…", "No duplicate files", "No hay archivos duplicados",
             "%s can be freed", "Se pueden liberar %s", "Copies are listed together. Keep one of each.", "Las copias salen juntas. Conserva una de cada una.",
             "Volume %d%%", "Volumen %d%%", "Brightness %d%%", "Brillo %d%%", "Graphite", "Grafito", "Ocean", "Océano", "Mint", "Menta",
+            "Connect to PC", "Conectar a la PC", "CONNECT TO PC", "CONECTAR A LA PC", "Connected to %s", "Conectado a %s", "Connecting to %s…", "Conectando con %s…",
+            "Manage the files from the computer. You can go back and keep using the phone.", "Administra los archivos desde la computadora. Puedes volver y seguir usando el teléfono.",
+            "Let the computer change files", "Permitir que la PC modifique archivos", "Disconnect", "Desconectar",
+            "See your phone and your computer side by side.", "Tu teléfono y tu computadora, lado a lado.",
+            "1.  On the computer, open Aura Explorer for Windows.\n2.  Use the same Wi-Fi on both.\n3.  Scan the code on the computer screen.",
+            "1.  En la computadora abre Aura Explorer para Windows.\n2.  Usa el mismo Wi-Fi en los dos.\n3.  Escanea el código de la pantalla de la computadora.",
+            "Scan QR code", "Escanear código QR", "Paste code", "Pegar código", "Get the Windows program on your computer at %s", "Descarga el programa para Windows desde tu computadora en %s",
+            "Point at the code on the computer", "Apunta al código de la computadora", "That is not an Aura code", "Ese no es un código de Aura",
+            "The computer disconnected", "La computadora se desconectó",
+            "Could not connect. Check that both are on the same Wi-Fi and that Windows allowed it.", "No se pudo conectar. Revisa que ambos estén en el mismo Wi-Fi y que Windows lo haya permitido.",
             "Connect the phone to Wi-Fi first", "Conecta primero el teléfono al Wi-Fi", "Could not start the connection", "No se pudo iniciar la conexión");
     }
 }

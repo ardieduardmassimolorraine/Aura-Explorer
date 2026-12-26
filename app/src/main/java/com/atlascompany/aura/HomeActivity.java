@@ -60,6 +60,7 @@ public class HomeActivity extends Activity {
         total = Places.home().getTotalSpace();
         free = Places.home().getFreeSpace();
         page.addView(hero());
+        page.addView(computer());
 
         page.addView(heading("Categories"));
         LinearLayout line = null;
@@ -120,6 +121,24 @@ public class HomeActivity extends Activity {
         card.setOnClickListener(v -> Opener.screen(this,
                 new Intent(this, AnalyzerActivity.class).putExtra("path", Places.home().getPath())));
         return card;
+    }
+
+    /** The way to the computer link, where it is easy to find. */
+    private View computer() {
+        TextView t = Ui.medium(this, L.t("Connect to PC"), 14, Ui.text);
+        t.setGravity(Gravity.CENTER_VERTICAL);
+        t.setPadding(Ui.dp(this, 16), Ui.dp(this, 13), Ui.dp(this, 16), Ui.dp(this, 13));
+        android.graphics.drawable.Drawable icon = getDrawable(R.drawable.ic_computer).mutate();
+        icon.setTint(Ui.accent);
+        icon.setBounds(0, 0, Ui.dp(this, 22), Ui.dp(this, 22));
+        t.setCompoundDrawables(icon, null, null, null);
+        t.setCompoundDrawablePadding(Ui.dp(this, 14));
+        t.setBackground(Ui.round(this, Ui.surface, Ui.line, 10));
+        t.setOnClickListener(v -> Opener.screen(this, new Intent(this, LinkActivity.class)));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.setMargins(0, Ui.dp(this, 8), 0, 0);
+        t.setLayoutParams(lp);
+        return t;
     }
 
     private int color(int i) { return KINDS[i] == Index.DOWNLOADS || KINDS[i] == Index.RECENT ? Ui.accent : Ui.kindColor(KINDS[i]); }

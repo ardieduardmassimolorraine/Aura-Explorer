@@ -7,6 +7,8 @@ adb install -r -g app/build/outputs/apk/debug/app-debug.apk || exit 1
 adb install -r -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || exit 1
 adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow
 adb shell settings put global window_animation_scale 0.5
+# The emulator's own launcher is slow enough to raise "not responding" boxes over the app under test.
+adb shell settings put global hide_error_dialogs 1
 adb logcat -c
 timeout 900 adb shell am instrument -w -r $PKG.test/androidx.test.runner.AndroidJUnitRunner | tee ci-out/instrument.txt
 adb pull /sdcard/Download/aura-shots ci-out/shots || true

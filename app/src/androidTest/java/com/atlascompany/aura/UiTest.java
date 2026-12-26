@@ -376,7 +376,7 @@ public class UiTest {
     }
 
     @Test public void searchByDate() {
-        new File(root, "notes.txt").setLastModified(new java.util.GregorianCalendar(2005, 8, 4).getTimeInMillis());
+        assertTrue("date set", new File(root, "notes.txt").setLastModified(new java.util.GregorianCalendar(2005, 8, 4).getTimeInMillis()));
         launch();
         tap(By.desc("Search"));
         find(By.clazz(EditText.class)).setText("2005");
@@ -393,6 +393,41 @@ public class UiTest {
         tap(By.text("Duplicates"));
         assertNotNull("the copy", find(By.text("copy of notes.txt")));
         shot("48-duplicates");
+    }
+
+    /** The real link between the app and the computer's code, over the emulator's own network. */
+    @Test public void computerManagesThePhone() throws Exception {
+        java.util.concurrent.atomic.AtomicReference<String> phone = new java.util.concurrent.atomic.AtomicReference<>();
+        com.atlascompany.aura.link.ComputerSide computer = new com.atlascompany.aura.link.ComputerSide("Test PC", phone::set);
+        try {
+            launch();
+            tap(By.desc("Menu"));
+            tap(By.text("Connect to PC"));
+            shot("60-connect");
+            device.pressBack();
+            String code = computer.code(java.util.Collections.singletonList("127.0.0.1")).toString();
+            app.startActivity(new Intent(app, LinkActivity.class).putExtra("code", code).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            assertNotNull("connected", find(By.text("Connected to Test PC")));
+            shot("61-connected");
+            boolean listed = false;
+            for (com.atlascompany.aura.link.ComputerSide.Item i : computer.list("AuraTest").items) listed |= i.name.equals("notes.txt");
+            assertTrue("sees the files", listed);
+            java.util.concurrent.atomic.AtomicBoolean go = new java.util.concurrent.atomic.AtomicBoolean();
+            File here = new File(app.getCacheDir(), "from-phone.bin");
+            here.delete();
+            computer.download("AuraTest/pass.rar", here, go, n -> { });
+            assertTrue("download is identical", Fixtures.sha256(here).equals(Fixtures.sha256(new File(root, "pass.rar"))));
+            String saved = computer.upload(here, "AuraTest", go, n -> { });
+            assertTrue("upload arrived", Fixtures.sha256(new File(root, saved)).equals(Fixtures.sha256(here)));
+            computer.rename("AuraTest/" + saved, "renamed by pc.bin");
+            assertTrue("renamed", new File(root, "renamed by pc.bin").exists());
+            computer.delete("AuraTest/renamed by pc.bin");
+            assertTrue("gone to the Trash", !new File(root, "renamed by pc.bin").exists());
+            tap(By.text("Disconnect"));
+            assertNotNull("disconnected", find(By.text("Scan QR code")));
+        } finally {
+            computer.close();
+        }
     }
 
     @Test public void themesAndSpanish() {
