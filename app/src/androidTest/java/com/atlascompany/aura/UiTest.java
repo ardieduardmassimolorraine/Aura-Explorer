@@ -146,7 +146,7 @@ public class UiTest {
         UiObject2 move = find(By.text("Move"));
         String trace = "";
         if (move == null) {
-            try { trace = device.executeShellCommand("logcat -d -t 120 -s AuraDrag:I"); } catch (java.io.IOException ignored) { }
+            try { trace = device.executeShellCommand("logcat -d -s AuraDrag:I"); } catch (java.io.IOException ignored) { }
         }
         assertNotNull("copy or move question\n" + trace, move);
         shot("02-drop-question");
