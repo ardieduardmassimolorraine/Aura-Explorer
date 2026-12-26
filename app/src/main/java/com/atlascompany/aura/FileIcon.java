@@ -35,6 +35,15 @@ final class FileIcon extends Drawable {
         this.checked = checked; this.badge = badge;
     }
 
+    private boolean onlyCheck;
+
+    /** Just the check mark, to lay over a thumbnail. */
+    static FileIcon check(int color) {
+        FileIcon icon = new FileIcon(false, color, NONE, "", true, color);
+        icon.onlyCheck = true;
+        return icon;
+    }
+
     static FileIcon folder(String name, int color, boolean checked, int badge) {
         return new FileIcon(true, color, glyphFor(name), "", checked, badge);
     }
@@ -74,7 +83,8 @@ final class FileIcon extends Drawable {
         canvas.save();
         canvas.translate(getBounds().exactCenterX() - 24 * s, getBounds().exactCenterY() - 24 * s);
         canvas.scale(s, s);
-        if (folder) drawFolder(canvas);
+        if (onlyCheck) { /* nothing under the mark */ }
+        else if (folder) drawFolder(canvas);
         else drawFile(canvas);
         if (checked) drawCheck(canvas);
         canvas.restore();

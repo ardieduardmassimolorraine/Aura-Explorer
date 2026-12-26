@@ -220,8 +220,11 @@ final class Panel {
         // Sideways, and not onto a neighbour in a grid: the files are being carried somewhere.
         if (!grid && dx > Ui.dp(ctx, 52) && dx > dy) {
             sweeping = false;
-            View row = layout.findViewByPosition(anchor);
-            if (row != null) startDrag(row);
+            // Started after this touch event has been handled, from the list itself.
+            list.post(() -> {
+                View row = layout.findViewByPosition(anchor);
+                startDrag(row != null ? row : list);
+            });
             return;
         }
         fingerY = y;
@@ -530,7 +533,8 @@ final class Panel {
                 canvas.drawText(shown, Ui.dp(ctx, 18), h / 2f - (paint.ascent() + paint.descent()) / 2f, paint);
             }
         };
-        v.startDragAndDrop((ClipData) null, shadow, new Drag(this, files), 0);
+        boolean started = v.startDragAndDrop((ClipData) null, shadow, new Drag(this, files), 0);
+        android.util.Log.i("AuraDrag", "drag started=" + started + " files=" + files.size());
     }
 
     // ---------- rows ----------

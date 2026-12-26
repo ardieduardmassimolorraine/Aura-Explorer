@@ -37,9 +37,11 @@ final class Thumbs {
         v.setTag(key);
         v.setPadding(0, 0, 0, 0);
         v.setColorFilter(null);
-        Bitmap cached = selected ? null : CACHE.get(key);
+        Bitmap cached = CACHE.get(key);
         if (cached != null) {
+            // A selected picture stays visible and only gains the check mark.
             picture(v, cached);
+            v.setForeground(selected ? FileIcon.check(panelColor) : null);
             return;
         }
         v.setForeground(null);

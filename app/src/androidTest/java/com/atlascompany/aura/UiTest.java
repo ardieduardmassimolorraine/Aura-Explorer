@@ -156,6 +156,9 @@ public class UiTest {
     @Test public void dropWithoutAskingWhenSet() {
         Ui.prefs(app).edit().putInt("drop", 1).commit();
         launch();
+        // Sliding up and down selects, so the file is selected first and then carried.
+        row("report.txt").longClick();
+        SystemClock.sleep(700);
         drag(By.text("report.txt"), By.desc("Panel 2"));
         assertTrue(waitFor(new File(target, "report.txt")));
     }
