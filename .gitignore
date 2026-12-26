@@ -6,3 +6,4 @@ local.properties
 *.jks
 app/src/androidTest/assets/
 ci-out/
+.java/
