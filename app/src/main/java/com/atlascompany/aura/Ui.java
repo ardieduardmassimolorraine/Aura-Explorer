@@ -89,7 +89,9 @@ final class Ui {
     static int themeIndex(Context c) { return Math.max(0, Math.min(THEMES.length - 1, prefs(c).getInt("theme", 0))); }
 
     static String themeKey(Context c) {
-        return themeIndex(c) + ":" + prefs(c).getInt("lang", 0) + ":" + panelCount(c);
+        int night = c.getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
+        boolean follows = THEMES[themeIndex(c)].name.equals("Automatic");
+        return themeIndex(c) + ":" + prefs(c).getInt("lang", 0) + ":" + panelCount(c) + ":" + (follows ? night : 0);
     }
 
     /** Call before super.onCreate. */

@@ -589,6 +589,8 @@ public class MainActivity extends Activity implements Panel.Host {
 
     @Override public void onConfigurationChanged(Configuration c) {
         super.onConfigurationChanged(c);
+        // With the automatic theme, night falling changes the whole look.
+        if (!themeKey.equals(Ui.themeKey(this))) { recreate(); return; }
         arrange();
         if (searchOpen) {
             dateScroll.setVisibility(wide() ? View.GONE : View.VISIBLE);
