@@ -29,7 +29,11 @@ final class VideoGestures extends FrameLayout {
     private float downX, downY, startValue;
     private long startPosition, seekTo;
     private int mode;
-    private boolean ignored;
+    private boolean ignored, doubling;
+    private long tapAt;
+    private float tapX;
+    /** Set while the screen is locked. */
+    boolean locked;
 
     VideoGestures(Activity activity, View video, Player player) {
         super(activity);
@@ -49,12 +53,21 @@ final class VideoGestures extends FrameLayout {
 
     @Override public boolean onInterceptTouchEvent(MotionEvent e) {
         int action = e.getActionMasked();
+        if (locked) return false;
+        if (action == MotionEvent.ACTION_UP && mode == NONE && !ignored
+                && Math.abs(e.getX() - downX) < slop && Math.abs(e.getY() - downY) < slop) {
+            tapAt = e.getEventTime();
+            tapX = e.getX();
+        }
         if (action == MotionEvent.ACTION_DOWN) {
             mode = NONE;
             downX = e.getX();
             downY = e.getY();
             // The edges belong to the system bars and to the time line of the controls.
-            ignored = downY < getHeight() * 0.08f || downY > getHeight() * 0.8f;
+            ignored = downY < getHeight() * 0.14f || downY > getHeight() * 0.8f;
+            // A second quick tap near one side jumps ten seconds.
+            doubling = !ignored && e.getEventTime() - tapAt < 320 && side(downX) != 0 && side(downX) == side(tapX);
+            if (doubling) return true;
         } else if (action == MotionEvent.ACTION_POINTER_DOWN) {
             ignored = true;
         } else if (action == MotionEvent.ACTION_MOVE && !ignored && mode == NONE) {
@@ -84,6 +97,18 @@ final class VideoGestures extends FrameLayout {
     @Override public boolean onTouchEvent(MotionEvent e) {
         int action = e.getActionMasked();
         if (action == MotionEvent.ACTION_DOWN) return true;
+        if (doubling) {
+            if (action == MotionEvent.ACTION_UP) {
+                int side = side(e.getX());
+                long length = Math.max(0, player.getDuration());
+                player.seekTo(Math.max(0, Math.min(length, player.getCurrentPosition() + side * 10_000L)));
+                show(side < 0 ? "−10 s" : "+10 s");
+                postDelayed(hide, 600);
+                tapAt = e.getEventTime();
+                doubling = false;
+            } else if (action == MotionEvent.ACTION_CANCEL) doubling = false;
+            return true;
+        }
         if (mode == NONE) {
             if (action == MotionEvent.ACTION_MOVE && !ignored) begin(e);
             return true;
@@ -105,6 +130,9 @@ final class VideoGestures extends FrameLayout {
         }
         return true;
     }
+
+    /** -1 for the left third, 1 for the right third, 0 for the middle. */
+    private int side(float x) { return x < getWidth() / 3f ? -1 : x > getWidth() * 2 / 3f ? 1 : 0; }
 
     private void volume(float to) {
         int max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC);

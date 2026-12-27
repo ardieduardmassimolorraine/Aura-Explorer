@@ -1,10 +1,15 @@
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.FlowLayout;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.GridLayout;
 import java.awt.datatransfer.DataFlavor;
 import java.awt.datatransfer.StringSelection;
 import java.awt.datatransfer.Transferable;
 import java.awt.event.ActionEvent;
+import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -16,22 +21,24 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import javax.swing.AbstractAction;
+import javax.swing.AbstractListModel;
 import javax.swing.BorderFactory;
+import javax.swing.Box;
 import javax.swing.DropMode;
+import javax.swing.JButton;
 import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JList;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
-import javax.swing.JTable;
 import javax.swing.KeyStroke;
+import javax.swing.ListCellRenderer;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.TransferHandler;
-import javax.swing.table.AbstractTableModel;
-import javax.swing.table.DefaultTableCellRenderer;
-import javax.swing.table.TableCellRenderer;
 
-/** The list of one side, with its path and buttons. */
-final class FilePane extends JPanel {
+/** One panel: its number and color, its path, its files as a grid or a list, and its own bar. */
+final class FilePane extends Ux.Card {
     interface Host {
         void open(FilePane pane, Side.Entry file);
         /** Files dragged from the other pane, or from the computer's own file manager, onto this one. */
@@ -40,141 +47,232 @@ final class FilePane extends JPanel {
         void rename(FilePane pane);
         void delete(FilePane pane);
         void copyAcross(FilePane from);
+        void cut(FilePane pane);
+        void paste(FilePane pane);
+        /** How many cut files are waiting to be pasted on this side. */
+        int waiting(FilePane pane);
+        void activated(FilePane pane);
         void failed(String message);
     }
 
     private static final String DRAG = "aura-drag";
     private static FilePane dragging;
+    private static final int GRID = 118;
 
     final Side side;
     private final Host host;
+    private final int number;
+    private final Color color;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final List<Side.Entry> rows = new ArrayList<>();
-    private final javax.swing.JLabel where, foot;
-    final JTable table;
+    private final JLabel info, where;
+    private final JButton view, paste, across;
+    final JList<Side.Entry> list;
+    private boolean grid = true;
     String path;
 
-    private final AbstractTableModel model = new AbstractTableModel() {
-        @Override public int getRowCount() { return rows.size(); }
-        @Override public int getColumnCount() { return 3; }
+    private final class Model extends AbstractListModel<Side.Entry> {
+        @Override public int getSize() { return rows.size(); }
+        @Override public Side.Entry getElementAt(int i) { return rows.get(i); }
+        void changed() { fireContentsChanged(this, 0, Math.max(0, rows.size())); }
+    }
 
-        @Override public String getColumnName(int c) {
-            return c == 0 ? Ux.t("Name", "Nombre") : c == 1 ? Ux.t("Size", "Tamaño") : Ux.t("Modified", "Modificado");
-        }
+    private final Model model = new Model();
 
-        @Override public Object getValueAt(int r, int c) {
-            Side.Entry e = rows.get(r);
-            return c == 0 ? e.name : c == 1 ? e.folder ? "" : Ux.size(e.size) : Ux.date(e.modified);
-        }
-    };
-
-    FilePane(String title, Side side, String start, Host host) {
-        super(new BorderLayout());
+    FilePane(int number, String title, Side side, String start, Host host) {
+        super(Ux.SURFACE, Ux.LINE, 26);
+        this.number = number;
+        this.color = Ux.PANEL[number];
         this.side = side;
         this.host = host;
         path = start;
-        setBackground(Ux.SURFACE);
-        setBorder(BorderFactory.createLineBorder(Ux.LINE));
+        setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
 
-        JPanel head = new JPanel(new BorderLayout(0, 8));
-        head.setOpaque(false);
-        head.setBorder(BorderFactory.createEmptyBorder(12, 14, 10, 14));
-        head.add(Ux.label(title, Ux.bold(15), Ux.TEXT), BorderLayout.NORTH);
-        where = Ux.label(" ", Ux.font(12), Ux.SUB);
-        head.add(where, BorderLayout.CENTER);
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        buttons.setOpaque(false);
-        for (JComponent b : new JComponent[]{
-                Ux.button(Ux.t("↑ Up", "↑ Subir"), false, e -> up()),
-                Ux.button(Ux.t("Refresh", "Actualizar"), false, e -> reload()),
-                Ux.button(Ux.t("New folder", "Nueva carpeta"), false, e -> host.newFolder(this)),
-                Ux.button(Ux.t("Rename", "Renombrar"), false, e -> host.rename(this)),
-                Ux.button(Ux.t("Delete", "Eliminar"), false, e -> host.delete(this))}) {
-            buttons.add(b);
-            buttons.add(javax.swing.Box.createHorizontalStrut(6));
-        }
-        head.add(buttons, BorderLayout.SOUTH);
+        Ux.Card head = new Ux.Card(Ux.mix(color, Ux.SURFACE, 0.13f), Ux.alpha(color, 0x70), 20);
+        head.setBorder(BorderFactory.createEmptyBorder(10, 12, 10, 10));
+        JLabel badge = new JLabel(String.valueOf(number + 1), SwingConstants.CENTER) {
+            @Override protected void paintComponent(Graphics g) {
+                Graphics2D g2 = Ux.smooth(g);
+                g2.setColor(color);
+                g2.fillRoundRect(0, (getHeight() - 26) / 2, 26, 26, 10, 10);
+                g2.dispose();
+                super.paintComponent(g);
+            }
+        };
+        badge.setFont(Ux.bold(13));
+        badge.setForeground(Ux.BG);
+        badge.setPreferredSize(new java.awt.Dimension(26, 26));
+        JPanel words = new JPanel(new GridLayout(2, 1));
+        words.setOpaque(false);
+        words.setBorder(BorderFactory.createEmptyBorder(0, 12, 0, 8));
+        where = Ux.label(title, Ux.bold(14), Ux.TEXT);
+        info = Ux.label(" ", Ux.font(11.5f), Ux.SUB);
+        words.add(where);
+        words.add(info);
+        view = Ux.button(Ux.t("List", "Lista"), Ux.alpha(color, 0), color, e -> toggle());
+        head.add(badge, BorderLayout.WEST);
+        head.add(words, BorderLayout.CENTER);
+        head.add(view, BorderLayout.EAST);
         add(head, BorderLayout.NORTH);
 
-        table = new JTable(model);
-        style();
-        JScrollPane scroll = new JScrollPane(table);
-        scroll.setBorder(BorderFactory.createEmptyBorder());
+        list = new JList<Side.Entry>(model) {
+            @Override public boolean getScrollableTracksViewportWidth() { return true; }
+
+            @Override protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                if (rows.isEmpty()) {
+                    g.setFont(Ux.font(13));
+                    g.setColor(Ux.SUB);
+                    String s = Ux.t("Nothing here", "Aquí no hay nada");
+                    g.drawString(s, (getWidth() - g.getFontMetrics().stringWidth(s)) / 2, 80);
+                }
+            }
+        };
+        list.setBackground(Ux.SURFACE);
+        list.setForeground(Ux.TEXT);
+        list.setCellRenderer(new Cell());
+        list.setVisibleRowCount(-1);
+        layoutList();
+        JScrollPane scroll = new JScrollPane(list);
+        scroll.setBorder(BorderFactory.createEmptyBorder(8, 0, 6, 0));
+        scroll.setOpaque(false);
         scroll.getViewport().setBackground(Ux.SURFACE);
-        scroll.getViewport().setTransferHandler(new Dropping());
         scroll.getVerticalScrollBar().setUI(new ThinBar());
         scroll.getVerticalScrollBar().setPreferredSize(new java.awt.Dimension(10, 0));
         scroll.getVerticalScrollBar().setUnitIncrement(24);
         add(scroll, BorderLayout.CENTER);
 
-        foot = Ux.label(" ", Ux.font(11), Ux.SUB);
-        foot.setBorder(BorderFactory.createEmptyBorder(6, 14, 8, 14));
-        add(foot, BorderLayout.SOUTH);
+        Ux.Card bar = new Ux.Card(Ux.RAISED, Ux.LINE, 22);
+        bar.setLayout(new BorderLayout());
+        bar.setBorder(BorderFactory.createEmptyBorder(5, 6, 5, 6));
+        JPanel tools = new JPanel(new FlowLayout(FlowLayout.LEFT, 2, 0));
+        tools.setOpaque(false);
+        for (JButton b : new JButton[]{
+                tool(Ux.t("↑ Up", "↑ Subir"), e -> up()),
+                tool(Ux.t("New", "Nuevo"), e -> host.newFolder(this)),
+                tool(Ux.t("Cut", "Cortar"), e -> host.cut(this)),
+                tool(Ux.t("Rename", "Renombrar"), e -> host.rename(this)),
+                tool(Ux.t("Delete", "Borrar"), e -> host.delete(this))}) tools.add(b);
+        paste = Ux.button("", Ux.alpha(color, 0x40), Ux.TEXT, e -> host.paste(this));
+        paste.setVisible(false);
+        tools.add(Box.createHorizontalStrut(4));
+        tools.add(paste);
+        bar.add(tools, BorderLayout.CENTER);
+        across = Ux.button(number == 0 ? Ux.t("Copy to 2  →", "Copiar al 2  →") : Ux.t("←  Copy to 1", "←  Copiar al 1"),
+                color, Ux.BG, e -> host.copyAcross(this));
+        bar.add(across, BorderLayout.EAST);
+        add(bar, BorderLayout.SOUTH);
+        wire();
         reload();
     }
 
-    private void style() {
-        table.setBackground(Ux.SURFACE);
-        table.setForeground(Ux.TEXT);
-        table.setFont(Ux.font(13));
-        table.setRowHeight(30);
-        table.setShowGrid(false);
-        table.setIntercellSpacing(new java.awt.Dimension(0, 0));
-        table.setFillsViewportHeight(true);
-        table.setSelectionBackground(Ux.SELECTED);
-        table.setSelectionForeground(Ux.TEXT);
-        table.setAutoResizeMode(JTable.AUTO_RESIZE_SUBSEQUENT_COLUMNS);
-        TableCellRenderer cell = new DefaultTableCellRenderer() {
-            @Override public Component getTableCellRendererComponent(JTable t, Object value, boolean selected, boolean focus, int row, int column) {
-                super.getTableCellRendererComponent(t, value, selected, false, row, column);
-                setBorder(BorderFactory.createEmptyBorder(0, column == 0 ? 14 : 6, 0, 10));
-                setForeground(column == 0 ? Ux.TEXT : Ux.SUB);
-                setBackground(selected ? Ux.SELECTED : Ux.SURFACE);
-                setHorizontalAlignment(column == 1 ? SwingConstants.RIGHT : SwingConstants.LEFT);
-                Side.Entry e = rows.get(row);
-                setIcon(column == 0 ? Ux.icon(e.folder, e.name) : null);
-                setIconTextGap(10);
-                return this;
-            }
-        };
-        table.setDefaultRenderer(Object.class, cell);
-        table.getColumnModel().getColumn(0).setPreferredWidth(260);
-        table.getColumnModel().getColumn(1).setPreferredWidth(80);
-        table.getColumnModel().getColumn(2).setPreferredWidth(130);
-        table.getTableHeader().setReorderingAllowed(false);
-        table.getTableHeader().setDefaultRenderer(new DefaultTableCellRenderer() {
-            @Override public Component getTableCellRendererComponent(JTable t, Object value, boolean selected, boolean focus, int row, int column) {
-                super.getTableCellRendererComponent(t, value, false, false, row, column);
-                setFont(Ux.font(11));
-                setForeground(Ux.SUB);
-                setBackground(Ux.SURFACE);
-                setHorizontalAlignment(column == 1 ? SwingConstants.RIGHT : SwingConstants.LEFT);
-                setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Ux.LINE),
-                        BorderFactory.createEmptyBorder(4, column == 0 ? 14 : 6, 6, 10)));
-                return this;
-            }
-        });
-
-        table.addMouseListener(new MouseAdapter() {
-            @Override public void mouseClicked(MouseEvent e) {
-                if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)) openRow(table.rowAtPoint(e.getPoint()));
-            }
-        });
-        key(KeyEvent.VK_ENTER, () -> openRow(table.getSelectedRow()));
-        key(KeyEvent.VK_BACK_SPACE, this::up);
-        key(KeyEvent.VK_F2, () -> host.rename(this));
-        key(KeyEvent.VK_DELETE, () -> host.delete(this));
-        key(KeyEvent.VK_F5, () -> host.copyAcross(this));
-
-        table.setDragEnabled(true);
-        table.setDropMode(DropMode.ON);
-        table.setTransferHandler(new Dropping());
+    private JButton tool(String text, java.awt.event.ActionListener action) {
+        JButton b = Ux.button(text, Ux.alpha(Ux.RAISED, 0), Ux.TEXT, action);
+        b.setBorder(BorderFactory.createEmptyBorder(8, 9, 8, 9));
+        return b;
     }
 
-    private void key(int code, Runnable action) {
-        String id = "aura" + code;
-        table.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(KeyStroke.getKeyStroke(code, 0), id);
-        table.getActionMap().put(id, new AbstractAction() {
+    private void layoutList() {
+        list.setLayoutOrientation(grid ? JList.HORIZONTAL_WRAP : JList.VERTICAL);
+        list.setFixedCellWidth(grid ? GRID : -1);
+        list.setFixedCellHeight(grid ? 112 : 46);
+    }
+
+    private void toggle() {
+        grid = !grid;
+        view.setText(grid ? Ux.t("List", "Lista") : Ux.t("Grid", "Cuadrícula"));
+        layoutList();
+        list.revalidate();
+        list.repaint();
+    }
+
+    /** A grid tile or a list row, like the ones on the phone. */
+    private final class Cell extends JPanel implements ListCellRenderer<Side.Entry> {
+        private final JLabel icon = new JLabel(), name = new JLabel(), more = new JLabel();
+        private boolean on;
+
+        Cell() {
+            super(null);
+            setOpaque(false);
+            add(icon);
+            add(name);
+            add(more);
+        }
+
+        @Override public Component getListCellRendererComponent(JList<? extends Side.Entry> l, Side.Entry e,
+                                                                int index, boolean selected, boolean focus) {
+            on = selected;
+            int width = grid ? GRID : l.getWidth();
+            icon.setIcon(Ux.icon(e.folder, e.name, number, grid ? 62 : 32));
+            name.setText(e.name);
+            name.setFont(Ux.font(grid ? 12 : 13));
+            name.setForeground(Ux.TEXT);
+            more.setForeground(Ux.SUB);
+            more.setFont(Ux.font(11));
+            if (grid) {
+                icon.setBounds((width - 62) / 2, 8, 62, 62);
+                name.setHorizontalAlignment(SwingConstants.CENTER);
+                name.setBounds(6, 72, width - 12, 18);
+                more.setHorizontalAlignment(SwingConstants.CENTER);
+                more.setBounds(6, 89, width - 12, 16);
+                more.setText(e.folder ? "" : Ux.size(e.size));
+            } else {
+                icon.setBounds(10, 7, 32, 32);
+                name.setHorizontalAlignment(SwingConstants.LEFT);
+                name.setBounds(54, 4, width - 66, 20);
+                more.setHorizontalAlignment(SwingConstants.LEFT);
+                more.setBounds(54, 23, width - 66, 17);
+                more.setText((e.folder ? "" : Ux.size(e.size) + "   ·   ") + Ux.date(e.modified));
+            }
+            setToolTipText(e.name);
+            return this;
+        }
+
+        @Override protected void paintComponent(Graphics g) {
+            if (!on) return;
+            Graphics2D g2 = Ux.smooth(g);
+            g2.setColor(Ux.alpha(color, 0x2E));
+            g2.fillRoundRect(3, 2, getWidth() - 6, getHeight() - 4, 16, 16);
+            g2.setColor(Ux.alpha(color, 0x99));
+            g2.drawRoundRect(3, 2, getWidth() - 7, getHeight() - 5, 16, 16);
+            g2.dispose();
+        }
+    }
+
+    private void wire() {
+        list.addMouseListener(new MouseAdapter() {
+            @Override public void mousePressed(MouseEvent e) {
+                host.activated(FilePane.this);
+                list.requestFocusInWindow();
+                // A click on the empty part lets go of the selection.
+                if (at(e.getPoint()) < 0) list.clearSelection();
+            }
+
+            @Override public void mouseClicked(MouseEvent e) {
+                if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)) openRow(at(e.getPoint()));
+            }
+        });
+        key(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), () -> openRow(list.getSelectedIndex()));
+        key(KeyStroke.getKeyStroke(KeyEvent.VK_BACK_SPACE, 0), this::up);
+        key(KeyStroke.getKeyStroke(KeyEvent.VK_F2, 0), () -> host.rename(this));
+        key(KeyStroke.getKeyStroke(KeyEvent.VK_DELETE, 0), () -> host.delete(this));
+        key(KeyStroke.getKeyStroke(KeyEvent.VK_F5, 0), () -> host.copyAcross(this));
+        key(KeyStroke.getKeyStroke(KeyEvent.VK_X, InputEvent.CTRL_DOWN_MASK), () -> host.cut(this));
+        key(KeyStroke.getKeyStroke(KeyEvent.VK_V, InputEvent.CTRL_DOWN_MASK), () -> host.paste(this));
+        list.setDragEnabled(true);
+        list.setDropMode(DropMode.ON);
+        list.setTransferHandler(new Dropping());
+    }
+
+    private int at(java.awt.Point p) {
+        int i = list.locationToIndex(p);
+        return i >= 0 && list.getCellBounds(i, i).contains(p) ? i : -1;
+    }
+
+    private void key(KeyStroke stroke, Runnable action) {
+        String id = "aura" + stroke;
+        list.getInputMap(JComponent.WHEN_FOCUSED).put(stroke, id);
+        list.getActionMap().put(id, new AbstractAction() {
             @Override public void actionPerformed(ActionEvent e) { action.run(); }
         });
     }
@@ -198,10 +296,8 @@ final class FilePane extends JPanel {
         @Override public boolean importData(TransferSupport s) {
             if (!canImport(s)) return false;
             String folder = path;
-            if (s.getComponent() == table) {
-                int row = table.rowAtPoint(s.getDropLocation().getDropPoint());
-                if (row >= 0 && rows.get(row).folder) folder = rows.get(row).path;
-            }
+            int row = at(s.getDropLocation().getDropPoint());
+            if (row >= 0 && rows.get(row).folder) folder = rows.get(row).path;
             try {
                 if (s.isDataFlavorSupported(DataFlavor.javaFileListFlavor)) {
                     host.dropped(FilePane.this, folder, null, null,
@@ -217,11 +313,19 @@ final class FilePane extends JPanel {
         }
     }
 
-    List<Side.Entry> selected() {
-        List<Side.Entry> out = new ArrayList<>();
-        for (int row : table.getSelectedRows()) if (row < rows.size()) out.add(rows.get(row));
-        return out;
+    /** The panel being used wears its color around it. */
+    void active(boolean on) { colors(Ux.SURFACE, on ? Ux.alpha(color, 0xB0) : Ux.LINE); }
+
+    void pending() {
+        int n = host.waiting(this);
+        paste.setText(Ux.t("Paste ", "Pegar ") + n);
+        paste.setVisible(n > 0);
+        revalidate();
     }
+
+    List<Side.Entry> selected() { return new ArrayList<>(list.getSelectedValuesList()); }
+
+    List<Side.Entry> entries() { return new ArrayList<>(rows); }
 
     private void openRow(int row) {
         if (row < 0 || row >= rows.size()) return;
@@ -232,8 +336,9 @@ final class FilePane extends JPanel {
 
     void go(String to) {
         path = to;
+        list.clearSelection();
         rows.clear();
-        model.fireTableDataChanged();
+        model.changed();
         reload();
     }
 
@@ -245,7 +350,7 @@ final class FilePane extends JPanel {
     void reload() {
         String at = path;
         where.setText(side.show(at));
-        foot.setText(Ux.t("Loading…", "Cargando…"));
+        info.setText(Ux.t("Loading…", "Cargando…"));
         io.execute(() -> {
             List<Side.Entry> found = new ArrayList<>();
             String error = null;
@@ -260,11 +365,16 @@ final class FilePane extends JPanel {
             String message = error;
             SwingUtilities.invokeLater(() -> {
                 if (!at.equals(path)) return;
+                list.clearSelection();
                 rows.clear();
                 rows.addAll(result);
-                model.fireTableDataChanged();
+                model.changed();
+                list.revalidate();
+                list.repaint();
+                long folders = rows.stream().filter(e -> e.folder).count(), bytes = rows.stream().mapToLong(e -> e.size).sum();
                 String free = side.free < 0 ? "" : "   ·   " + Ux.size(side.free) + " " + Ux.t("free", "libres");
-                foot.setText(message != null ? message : rows.size() + " " + Ux.t("items", "elementos") + free);
+                info.setText(message != null ? message : folders + " " + Ux.t("folders", "carpetas") + "  ·  "
+                        + (rows.size() - folders) + " " + Ux.t("files", "archivos") + "  ·  " + Ux.size(bytes) + free);
             });
         });
     }
@@ -273,7 +383,7 @@ final class FilePane extends JPanel {
 
     private static final class ThinBar extends javax.swing.plaf.basic.BasicScrollBarUI {
         @Override protected void configureScrollBarColors() {
-            thumbColor = Ux.RAISED;
+            thumbColor = Ux.LINE;
             trackColor = Ux.SURFACE;
         }
 
@@ -288,7 +398,7 @@ final class FilePane extends JPanel {
 
         @Override protected void paintThumb(java.awt.Graphics g, JComponent c, java.awt.Rectangle r) {
             java.awt.Graphics2D g2 = Ux.smooth(g);
-            g2.setColor(new java.awt.Color(0x3A4A43));
+            g2.setColor(Ux.LINE);
             g2.fillRoundRect(r.x + 2, r.y + 2, r.width - 4, r.height - 4, 6, 6);
             g2.dispose();
         }

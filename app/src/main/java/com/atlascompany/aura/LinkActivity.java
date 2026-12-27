@@ -62,13 +62,15 @@ public class LinkActivity extends Activity {
 
         if (on) {
             text(L.f("Connected to %s", LinkSession.computer), 20, Ui.accent);
-            text(L.t("Manage the files from the computer. You can go back and keep using the phone."), 13, Ui.subtext);
+            text(L.t("Manage each device's files from the other. You can go back and keep using the phone."), 13, Ui.subtext);
             CheckBox allow = new CheckBox(this);
             allow.setText(L.t("Let the computer change files"));
             allow.setTextColor(Ui.text);
             allow.setChecked(LinkSession.allowChanges);
             allow.setOnCheckedChangeListener((v, checked) -> LinkSession.allow(checked));
             box.addView(allow);
+            button(L.t("Browse the computer's files"), true,
+                    v -> startActivity(new Intent(this, PcActivity.class)));
             button(L.t("Disconnect"), false, v -> LinkSession.disconnect());
             return;
         }

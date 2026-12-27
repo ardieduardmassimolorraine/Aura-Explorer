@@ -1,4 +1,5 @@
 import com.atlascompany.aura.link.ComputerSide;
+import com.atlascompany.aura.link.FileServer;
 import com.atlascompany.aura.link.LinkCode;
 
 import java.awt.BorderLayout;
@@ -49,7 +50,7 @@ import javax.swing.WindowConstants;
 
 /** Aura Explorer for the computer: show the code, the phone scans it, and both sit side by side. */
 public final class AuraPc implements FilePane.Host, ComputerSide.Listener {
-    static final String VERSION = "3.1";
+    static final String VERSION = "3.3";
     static AuraPc running;
 
     final ComputerSide link;
@@ -64,6 +65,11 @@ public final class AuraPc implements FilePane.Host, ComputerSide.Listener {
     private final JLabel phoneStatus = Ux.label(" ", Ux.font(12), Ux.SUB);
     private final javax.swing.JButton stop;
     private FilePane computer, phone;
+    /** Cut files waiting to be pasted, and the panel they came from. */
+    private final List<Side.Entry> cut = new ArrayList<>();
+    private FilePane cutFrom;
+    private boolean browse = true, changes = true;
+    private FileServer served;
     private BufferedImage qr;
     private String qrFor = "";
     private final JComponent qrView = new JComponent() {
@@ -90,6 +96,11 @@ public final class AuraPc implements FilePane.Host, ComputerSide.Listener {
                 UIManager.put("OptionPane.background", Ux.SURFACE);
                 UIManager.put("Panel.background", Ux.SURFACE);
                 UIManager.put("OptionPane.messageForeground", Ux.TEXT);
+                UIManager.put("TextField.background", Ux.RAISED);
+                UIManager.put("TextField.foreground", Ux.TEXT);
+                UIManager.put("TextField.caretForeground", Ux.TEXT);
+                UIManager.put("Button.background", Ux.RAISED);
+                UIManager.put("Button.foreground", Ux.TEXT);
                 running = new AuraPc();
             } catch (Exception e) {
                 JOptionPane.showMessageDialog(null, String.valueOf(e.getMessage()), "Aura Explorer", JOptionPane.ERROR_MESSAGE);
@@ -100,6 +111,7 @@ public final class AuraPc implements FilePane.Host, ComputerSide.Listener {
 
     private AuraPc() throws IOException {
         link = new ComputerSide(computerName(), this);
+        share();
         stop = Ux.button(Ux.t("Cancel", "Cancelar"), false, e -> cancel.set(true));
         pages.add(welcome(), "welcome");
         files.setBackground(Ux.BG);
@@ -130,6 +142,29 @@ public final class AuraPc implements FilePane.Host, ComputerSide.Listener {
 
         refreshCode();
         new Timer(3000, e -> refreshCode()).start();
+    }
+
+    /** Lets the connected phone see and organize this computer's personal folder, if allowed. */
+    private void share() throws IOException {
+        if (served == null) {
+            served = new FileServer(new File(System.getProperty("user.home")),
+                    file -> SwingUtilities.invokeLater(this::touched),
+                    file -> new Side.Computer().delete(new Side.Entry(file.getName(), file.getPath(), file.isDirectory(), 0, 0)),
+                    Side.Computer::safe);
+        }
+        served.allowChanges(changes);
+        link.share(browse ? served : null);
+    }
+
+    private Timer refresh;
+
+    /** Something the phone did on this computer; many changes make one fresh look. */
+    private void touched() {
+        if (refresh == null) {
+            refresh = new Timer(700, e -> { if (computer != null) computer.reload(); });
+            refresh.setRepeats(false);
+        }
+        refresh.restart();
     }
 
     private static String computerName() {
@@ -220,42 +255,39 @@ public final class AuraPc implements FilePane.Host, ComputerSide.Listener {
             computer.close();
             phone.close();
         }
-        computer = new FilePane(Ux.t("This computer", "Esta computadora"), new Side.Computer(), start, this);
-        phone = new FilePane(name, new Side.Phone(link), "", this);
+        cut.clear();
+        computer = new FilePane(0, Ux.t("This computer", "Esta computadora"), new Side.Computer(), start, this);
+        phone = new FilePane(1, name, new Side.Phone(link), "", this);
         files.removeAll();
-        files.setBorder(BorderFactory.createEmptyBorder(12, 12, 0, 12));
+        files.setBorder(BorderFactory.createEmptyBorder(14, 14, 0, 14));
 
-        JPanel middle = new JPanel(new GridBagLayout());
-        middle.setOpaque(false);
-        GridBagConstraints g = new GridBagConstraints();
-        g.gridx = 0;
-        g.fill = GridBagConstraints.HORIZONTAL;
-        g.insets = new Insets(5, 0, 5, 0);
-        middle.add(Ux.button(Ux.t("Copy  →", "Copiar  →"), true, e -> copyAcross(computer)), g);
-        middle.add(Ux.button(Ux.t("←  Copy", "←  Copiar"), true, e -> copyAcross(phone)), g);
+        JPanel top = new JPanel(new BorderLayout());
+        top.setOpaque(false);
+        top.setBorder(BorderFactory.createEmptyBorder(0, 6, 4, 0));
+        JLabel title = Ux.label("AURA EXPLORER", Ux.bold(21), Ux.TEXT);
+        top.add(title, BorderLayout.WEST);
+        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        right.setOpaque(false);
+        right.add(option(Ux.t("Phone can browse this PC", "El teléfono puede ver esta PC"), browse, on -> browse = on));
+        right.add(option(Ux.t("and change files", "y cambiar archivos"), changes, on -> changes = on));
+        phoneStatus.setText("●  " + name);
+        phoneStatus.setForeground(Ux.ACCENT);
+        right.add(phoneStatus);
+        right.add(Ux.button(Ux.t("Disconnect", "Desconectar"), false, e -> link.disconnect()));
+        top.add(right, BorderLayout.EAST);
+        files.add(top, BorderLayout.NORTH);
 
-        JPanel both = new JPanel(new GridBagLayout());
+        JPanel both = new JPanel(new java.awt.GridLayout(1, 2, 14, 0));
         both.setOpaque(false);
-        GridBagConstraints c = new GridBagConstraints();
-        c.fill = GridBagConstraints.BOTH;
-        c.weighty = 1;
-        c.weightx = 1;
         computer.setPreferredSize(new Dimension(100, 100));
         phone.setPreferredSize(new Dimension(100, 100));
-        both.add(computer, c);
-        c.weightx = 0;
-        c.insets = new Insets(0, 10, 0, 10);
-        both.add(middle, c);
-        c.weightx = 1;
-        c.insets = new Insets(0, 0, 0, 0);
-        both.add(phone, c);
+        both.add(computer);
+        both.add(phone);
         files.add(both, BorderLayout.CENTER);
+        computer.active(true);
 
         JPanel bar = new JPanel(new BorderLayout(12, 0));
         bar.setOpaque(false);
-        phoneStatus.setText("●  " + Ux.t("Connected to ", "Conectado a ") + name);
-        phoneStatus.setForeground(Ux.ACCENT);
-        bar.add(phoneStatus, BorderLayout.WEST);
         JPanel work = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
         work.setOpaque(false);
         progress.setPreferredSize(new Dimension(220, 6));
@@ -265,14 +297,62 @@ public final class AuraPc implements FilePane.Host, ComputerSide.Listener {
         progress.setVisible(false);
         stop.setVisible(false);
         status.setText(Ux.t("Drag files from one side to the other.", "Arrastra archivos de un lado al otro."));
+        bar.setBorder(BorderFactory.createEmptyBorder(6, 0, 0, 0));
         work.add(status);
         work.add(progress);
         work.add(stop);
-        work.add(Ux.button(Ux.t("Disconnect", "Desconectar"), false, e -> link.disconnect()));
         bar.add(work, BorderLayout.CENTER);
         files.add(bar, BorderLayout.SOUTH);
         files.revalidate();
         cards.show(pages, "files");
+    }
+
+    private javax.swing.JCheckBox option(String text, boolean on, java.util.function.Consumer<Boolean> set) {
+        javax.swing.JCheckBox box = new javax.swing.JCheckBox(text, on);
+        box.setOpaque(false);
+        box.setForeground(Ux.SUB);
+        box.setFont(Ux.font(12));
+        box.setFocusable(false);
+        box.addActionListener(e -> {
+            set.accept(box.isSelected());
+            try {
+                share();
+            } catch (IOException problem) {
+                failed(problem.getMessage());
+            }
+        });
+        return box;
+    }
+
+    // ---------- cut and paste on one side ----------
+
+    @Override public void activated(FilePane pane) {
+        computer.active(pane == computer);
+        phone.active(pane == phone);
+    }
+
+    @Override public void cut(FilePane pane) {
+        List<Side.Entry> chosen = pane.selected();
+        if (chosen.isEmpty() || !pane.side.writable(pane.path)) return;
+        cut.clear();
+        cut.addAll(chosen);
+        cutFrom = pane;
+        status.setText(Ux.t("Now open the folder you want and press Paste.", "Abre la carpeta que quieras y pulsa Pegar."));
+        computer.pending();
+        phone.pending();
+    }
+
+    @Override public int waiting(FilePane pane) { return pane == cutFrom ? cut.size() : 0; }
+
+    @Override public void paste(FilePane pane) {
+        if (cut.isEmpty() || pane != cutFrom || !pane.side.writable(pane.path)) return;
+        List<Side.Entry> moving = new ArrayList<>(cut);
+        String folder = pane.path;
+        cut.clear();
+        pane.pending();
+        run(Ux.t("Moving…", "Moviendo…"), new long[1], done -> {
+            for (Side.Entry e : moving) pane.side.move(e, folder);
+        });
     }
 
     // ---------- copying ----------
@@ -362,7 +442,7 @@ public final class AuraPc implements FilePane.Host, ComputerSide.Listener {
             link.upload(new File(e.path), folder, cancel, done::addAndGet);
             return;
         }
-        String made = Side.Phone.join(folder, link.mkdir(folder, e.name));
+        String made = phone.side.join(folder, link.mkdir(folder, e.name));
         File[] children = new File(e.path).listFiles();
         if (children == null) throw new IOException(Ux.t("Cannot read ", "No se puede leer ") + e.name);
         for (File f : children) {
@@ -428,7 +508,14 @@ public final class AuraPc implements FilePane.Host, ComputerSide.Listener {
 
     @Override public void rename(FilePane pane) {
         List<Side.Entry> chosen = pane.selected();
-        if (chosen.size() != 1 || !pane.side.writable(pane.path)) return;
+        if (chosen.isEmpty() || !pane.side.writable(pane.path)) return;
+        if (chosen.size() > 1) {
+            String folder = pane.path;
+            List<String> names = RenameDialog.ask(frame, chosen, pane.entries());
+            if (names != null) run(Ux.t("Renaming…", "Renombrando…"), new long[1],
+                    done -> RenameDialog.apply(pane.side, folder, chosen, names));
+            return;
+        }
         String name = ask(Ux.t("New name", "Nuevo nombre"), chosen.get(0).name);
         if (name != null) run(Ux.t("Renaming…", "Renombrando…"), new long[1], done -> pane.side.rename(chosen.get(0), name));
     }

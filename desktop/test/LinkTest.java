@@ -1,10 +1,15 @@
 import com.atlascompany.aura.link.ComputerSide;
 import com.atlascompany.aura.link.LinkCode;
+import com.atlascompany.aura.link.FileServer;
+import com.atlascompany.aura.link.PhoneBrowser;
 import com.atlascompany.aura.link.PhoneSide;
+import com.atlascompany.aura.link.Renamer;
 
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Random;
@@ -87,11 +92,75 @@ public class LinkTest {
         refused("cancelling an upload", () -> computer.upload(got, "Renamed", stop, n -> stop.set(true)));
         check(new File(shared, "Renamed").list().length == 0, "leaves nothing behind");
 
+        // The other way round: the phone looks at the computer on a second line.
+        Files.write(new File(pc, ".hidden").toPath(), "x".getBytes());
+        refused("browsing while the computer shares nothing", () -> new PhoneBrowser(code, "127.0.0.1", "Test phone"));
+        File binned = new File(phone, "bin");
+        binned.mkdirs();
+        computer.share(new FileServer(pc, f -> { }, f -> f.renameTo(new File(binned, f.getName())), n -> n));
+        PhoneBrowser browser = new PhoneBrowser(code, "127.0.0.1", "Test phone");
+        check(browser.list("").items.size() == 1, "the phone lists the computer, hidden files aside");
+        File back = new File(phone, "back.bin");
+        browser.download("big.bin", back, go, n -> { });
+        check(Arrays.equals(big, Files.readAllBytes(back.toPath())), "phone downloads from the computer");
+        check(browser.upload(back, "", go, n -> { }).equals("back.bin"), "phone uploads to the computer");
+        browser.rename("back.bin", "from phone.bin");
+        check(new File(pc, "from phone.bin").exists(), "phone renames on the computer");
+        String box = browser.mkdir("", "box");
+        browser.move("from phone.bin", box);
+        check(new File(pc, "box/from phone.bin").exists(), "phone moves files on the computer");
+        refused("a folder cannot go inside itself", () -> browser.move(box, box));
+        browser.move("box/from phone.bin", "");
+        browser.delete(box);
+        browser.delete("from phone.bin");
+        check(new File(binned, "from phone.bin").exists(), "phone deletes into the computer's bin");
+        refused("hidden files stay private", () -> browser.download(".hidden", new File(phone, "h"), go, n -> { }));
+        refused("outside the shared folder", () -> browser.list("../.."));
+
         side.close();
         serving.join(3000);
         refused("after the phone leaves", () -> computer.list(""));
         check(connected.get() == null, "the computer notices");
+        Thread.sleep(200);
+        refused("browsing ends with the link", () -> browser.list(""));
         computer.close();
+        renaming();
         System.out.println("LINK OK");
+    }
+
+    static void renaming() throws Exception {
+        File dir = Files.createTempDirectory("names").toFile();
+        List<File> files = new ArrayList<>();
+        for (String n : new String[]{"IMG_1.JPG", "IMG_2.JPG", "IMG_3.JPG"}) {
+            File f = new File(dir, n);
+            Files.write(f.toPath(), n.getBytes());
+            files.add(f);
+        }
+        Renamer.Rules r = new Renamer.Rules();
+        r.find = "img_";
+        r.replace = "trip-";
+        r.scope = 0;
+        check(Renamer.preview(files, r).get(0).equals("trip-1.JPG"), "find and replace keeps the extension");
+        r.regex = true;
+        r.find = "IMG_(\\d)";
+        r.replace = "$1 photo";
+        check(Renamer.preview(files, r).get(2).equals("3 photo.JPG"), "expressions with groups");
+        r = new Renamer.Rules();
+        r.pattern = "Holiday {n}";
+        r.digits = 3;
+        r.scope = 2;
+        r.letters = 1;
+        List<String> names = Renamer.preview(files, r);
+        check(names.get(1).equals("holiday 002.jpg"), "numbering and lower case: " + names.get(1));
+        List<File> done = Renamer.apply(files, names);
+        check(done.get(2).getName().equals("holiday 003.jpg") && done.get(2).exists(), "applied");
+        List<String> swap = Arrays.asList("holiday 002.jpg", "holiday 001.jpg", "holiday 003.jpg");
+        List<File> swapped = Renamer.apply(done, swap);
+        check(new String(Files.readAllBytes(swapped.get(0).toPath())).equals("IMG_1.JPG")
+                && swapped.get(0).getName().equals("holiday 002.jpg"), "two names can swap");
+        check(Renamer.problems(swapped, Arrays.asList("a", "A", "b"))[1], "repeated names are refused");
+        check(Renamer.problems(swapped, Arrays.asList("holiday 003.jpg", "x", "holiday 003.jpg"))[0], "taken names are refused");
+        refused("nothing changes when one name is bad", () -> Renamer.apply(swapped, Arrays.asList("ok", "a/b", "ok2")));
+        check(swapped.get(0).exists() && !new File(dir, "ok").exists(), "all or nothing");
     }
 }

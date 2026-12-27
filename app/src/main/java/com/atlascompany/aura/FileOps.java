@@ -45,19 +45,21 @@ final class FileOps {
         return sum;
     }
 
-    static void transfer(File src, File destDir, boolean move, int conflict, AtomicBoolean cancel, Progress p) throws IOException {
+    /** Returns what arrived, or null if nothing did. */
+    static File transfer(File src, File destDir, boolean move, int conflict, AtomicBoolean cancel, Progress p) throws IOException {
         if (src.isDirectory() && isInside(destDir, src))
             throw new IOException("Cannot put a folder inside itself: " + src.getName());
         File target = new File(destDir, src.getName());
         if (target.exists() && target.getCanonicalPath().equals(src.getCanonicalPath())) {
-            if (move || conflict != KEEP_BOTH) return;
+            if (move || conflict != KEEP_BOTH) return null;
         }
         if (target.exists()) {
-            if (conflict == SKIP) return;
+            if (conflict == SKIP) return null;
             if (conflict == KEEP_BOTH) target = unique(target);
         }
-        if (move && !target.exists() && src.renameTo(target)) return;
+        if (move && !target.exists() && src.renameTo(target)) return target;
         copy(src, target, move, conflict, cancel, p);
+        return target;
     }
 
     private static void copy(File src, File target, boolean move, int conflict, AtomicBoolean cancel, Progress p) throws IOException {

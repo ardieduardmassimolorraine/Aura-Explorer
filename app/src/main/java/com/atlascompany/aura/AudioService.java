@@ -19,9 +19,12 @@ import java.util.List;
 /** Keeps music playing in the background, with controls in the notification. */
 public class AudioService extends MediaSessionService {
     private MediaSession session;
+    /** True while the service exists, so the main screen only connects when there may be music. */
+    static boolean active;
 
     @Override public void onCreate() {
         super.onCreate();
+        active = true;
         ExoPlayer player = new ExoPlayer.Builder(this)
                 .setAudioAttributes(new AudioAttributes.Builder().setUsage(C.USAGE_MEDIA)
                         .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
@@ -45,6 +48,7 @@ public class AudioService extends MediaSessionService {
     }
 
     @Override public void onDestroy() {
+        active = false;
         if (session != null) {
             session.getPlayer().release();
             session.release();

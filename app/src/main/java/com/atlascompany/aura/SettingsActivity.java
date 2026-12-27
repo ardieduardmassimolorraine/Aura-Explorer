@@ -3,8 +3,8 @@ package com.atlascompany.aura;
 import android.app.Activity;
 import android.content.res.ColorStateList;
 import android.os.Bundle;
-import android.view.Gravity;
 import android.view.View;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Switch;
@@ -12,10 +12,11 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.File;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.IntConsumer;
 
+/** Settings in cards: every choice is visible and one tap away. */
 public class SettingsActivity extends Activity {
-    private LinearLayout page;
+    private LinearLayout page, card;
     private ScrollView scroll;
 
     @Override protected void onCreate(Bundle state) {
@@ -25,35 +26,33 @@ public class SettingsActivity extends Activity {
         root.setBackgroundColor(Ui.bg);
         root.addView(Ui.header(this, L.t("SETTINGS")));
         scroll = new ScrollView(this);
+        scroll.setVerticalScrollBarEnabled(false);
         page = Ui.column(this);
-        page.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), Ui.dp(this, 16));
+        page.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 14), Ui.dp(this, 20));
         scroll.addView(page);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
-        root.addView(Ui.footer(this));
         setContentView(root);
 
+        section("Theme");
+        themes();
+
         section("Appearance");
-        LinearLayout theme = Ui.row(this);
-        theme.addView(Ui.label(this, L.t("Theme"), 15, Ui.text), new LinearLayout.LayoutParams(0, -2, 1));
-        theme.addView(Ui.medium(this, L.t(Ui.THEMES[Ui.themeIndex(this)].name), 13, Ui.accent));
-        Ui.ripple(theme, false);
-        theme.setOnClickListener(v -> Themes.pick(this));
-        add(theme);
-        choice("Language", "lang", new String[]{"Automatic", "English", "Español"});
-        toggle("Animations", "anim", true);
-        choice("View", "zoom", new String[]{"Compact list", "List", "Small grid", "Medium grid", "Large grid"}, 3);
+        choice("Language", null, "lang", new String[]{"Automatic", "English", "Español"}, 0, true);
+        choice("View", "You can also pinch the files", "zoom",
+                new String[]{"Compact", "List", "Small", "Medium", "Large"}, 3, false);
+        toggle("Animations", null, "anim", true);
 
         section("Panels");
-        choice("Panels", "panels", new String[]{"2", "3", "4"}, 0);
-        choice("Start panels in", "start", new String[]{"Last folder used", "Internal storage"});
-        toggle("Ask before copy or move", "ask_transfer", true);
-        choice("When you drop files", "drop", new String[]{"Ask", "Copy", "Move"});
+        choice("Panels", null, "panels", new String[]{"2", "3", "4"}, 0, false);
+        choice("Start panels in", null, "start", new String[]{"Last folder used", "Internal storage"}, 0, false);
+        choice("When you drop files", null, "drop", new String[]{"Ask", "Copy", "Move"}, 0, false);
+        toggle("Ask before copy or move", "When you use Copy to or Move to", "ask_transfer", true);
 
         section("Files");
-        toggle("Show hidden files", "hidden", false);
-        toggle("Show folder sizes", "folder_sizes", true);
-        toggle("Thumbnails", "thumbs", true);
-        toggle("Use built-in viewers and players", "builtin", true);
+        toggle("Show hidden files", null, "hidden", false);
+        toggle("Show folder sizes", null, "folder_sizes", true);
+        toggle("Thumbnails", "Small pictures of photos and videos", "thumbs", true);
+        toggle("Use built-in viewers and players", null, "builtin", true);
         action("Restore default places", () -> {
             Places.restore(this);
             Toast.makeText(this, L.t("Done"), Toast.LENGTH_SHORT).show();
@@ -61,10 +60,12 @@ public class SettingsActivity extends Activity {
         action("Empty Trash", this::emptyTrash);
 
         section("About");
-        TextView about = Ui.label(this, "Aura Explorer " + BuildConfig.VERSION_NAME + "\nAtlas Company", 14, Ui.subtext);
-        about.setPadding(Ui.dp(this, 6), Ui.dp(this, 14), Ui.dp(this, 6), Ui.dp(this, 14));
-        page.addView(about);
+        TextView about = Ui.label(this, "Aura Explorer " + BuildConfig.VERSION_NAME + "\nAtlas Company  ·  "
+                + L.t("Free, with everything included"), 13, Ui.subtext);
+        about.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 12));
+        card.addView(about);
 
+        Themes.fadeIn(this);
         int y = state == null ? 0 : state.getInt("scroll");
         scroll.post(() -> scroll.scrollTo(0, y));
     }
@@ -75,45 +76,82 @@ public class SettingsActivity extends Activity {
     }
 
     private void section(String name) {
-        TextView t = Ui.medium(this, L.t(name), 13, Ui.accent);
-        t.setPadding(Ui.dp(this, 6), Ui.dp(this, 16), 0, Ui.dp(this, 6));
+        TextView t = Ui.medium(this, L.t(name), 12.5f, Ui.accent);
+        t.setPadding(Ui.dp(this, 8), Ui.dp(this, 16), 0, Ui.dp(this, 7));
         page.addView(t);
+        card = Ui.column(this);
+        card.setBackground(Ui.round(this, Ui.surface, Ui.line, 18));
+        card.setPadding(Ui.dp(this, 14), Ui.dp(this, 2), Ui.dp(this, 14), Ui.dp(this, 2));
+        page.addView(card);
     }
 
-    /** Flat rows separated by hairlines, the same as the file list. */
-    private void add(View v) {
-        v.setPadding(Ui.dp(this, 6), Ui.dp(this, 14), Ui.dp(this, 6), Ui.dp(this, 14));
-        page.addView(v, new LinearLayout.LayoutParams(-1, -2));
-        page.addView(Ui.divider(this));
-    }
-
-    private void choice(String title, String key, String[] options) { choice(title, key, options, 0); }
-
-    private void choice(String title, String key, String[] options, int fallback) {
-        int value = Ui.prefs(this).getInt(key, fallback);
+    private void themes() {
+        HorizontalScrollView strip = new HorizontalScrollView(this);
+        strip.setHorizontalScrollBarEnabled(false);
         LinearLayout row = Ui.row(this);
-        row.addView(Ui.label(this, L.t(title), 15, Ui.text), new LinearLayout.LayoutParams(0, -2, 1));
-        TextView current = Ui.medium(this, L.t(options[value]), 13, Ui.accent);
-        current.setGravity(Gravity.END);
-        row.addView(current);
-        Ui.ripple(row, false);
-        row.setOnClickListener(v -> {
-            Sheet s = new Sheet(this, L.t(title));
+        row.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 8));
+        strip.addView(row);
+        for (int i = 0; i < Ui.THEMES.length; i++) {
+            final int index = i;
+            View picture = Themes.card(this, i);
+            picture.setOnClickListener(v -> Themes.apply(this, index));
+            row.addView(picture);
+        }
+        card.addView(strip);
+        int chosen = Ui.themeIndex(this);
+        strip.post(() -> {
+            View child = row.getChildAt(chosen);
+            if (child != null) strip.scrollTo(child.getLeft() - Ui.dp(this, 90), 0);
+        });
+    }
+
+    /** A hairline between the rows of a card. */
+    private void add(View v) {
+        if (card.getChildCount() > 0) card.addView(Ui.divider(this));
+        v.setPadding(0, Ui.dp(this, 11), 0, Ui.dp(this, 11));
+        card.addView(v, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    private void choice(String title, String note, String key, String[] options, int fallback, boolean rebuild) {
+        LinearLayout row = Ui.column(this);
+        row.addView(Ui.label(this, L.t(title), 15, Ui.text));
+        if (note != null) row.addView(Ui.label(this, L.t(note), 11.5f, Ui.subtext));
+        LinearLayout chips = Ui.row(this);
+        chips.setPadding(0, Ui.dp(this, 8), 0, 0);
+        HorizontalScrollView sideways = new HorizontalScrollView(this);
+        sideways.setHorizontalScrollBarEnabled(false);
+        sideways.addView(chips);
+        row.addView(sideways);
+        IntConsumer[] draw = new IntConsumer[1];
+        draw[0] = chosen -> {
+            chips.removeAllViews();
             for (int i = 0; i < options.length; i++) {
                 final int index = i;
-                s.choice(L.t(options[i]), i == value, () -> {
+                TextView chip = Ui.chip(this, L.t(options[i]), i == chosen);
+                chip.setOnClickListener(v -> {
                     Ui.prefs(this).edit().putInt(key, index).apply();
-                    recreate();
+                    if (rebuild) {
+                        Themes.fadeFrom(this);
+                        recreate();
+                    } else draw[0].accept(index);
                 });
+                chips.addView(chip);
             }
-            s.show();
-        });
+        };
+        draw[0].accept(Math.max(0, Math.min(options.length - 1, Ui.prefs(this).getInt(key, fallback))));
         add(row);
     }
 
-    private void toggle(String title, String key, boolean fallback) {
+    private void toggle(String title, String note, String key, boolean fallback) {
         Switch s = new Switch(this);
-        s.setText(L.t(title));
+        String text = L.t(title);
+        if (note == null) s.setText(text);
+        else {
+            android.text.SpannableString both = new android.text.SpannableString(text + "\n" + L.t(note));
+            both.setSpan(new android.text.style.RelativeSizeSpan(0.76f), text.length(), both.length(), 0);
+            both.setSpan(new android.text.style.ForegroundColorSpan(Ui.subtext), text.length(), both.length(), 0);
+            s.setText(both);
+        }
         s.setTextColor(Ui.text);
         s.setTextSize(15);
         ColorStateList tint = new ColorStateList(new int[][]{{android.R.attr.state_checked}, {}}, new int[]{Ui.accent, Ui.subtext});
@@ -140,12 +178,9 @@ public class SettingsActivity extends Activity {
         new Sheet(this, L.t("Empty Trash"))
                 .message(Ui.items(files.length) + ". " + L.t("This cannot be undone."))
                 .button(L.t("Cancel"), false, null)
-                .button(L.t("Delete forever"), true, () -> new Thread(() -> {
-                    for (File f : files) {
-                        try { FileOps.delete(f, new AtomicBoolean(), n -> { }); } catch (Exception ignored) { }
-                    }
-                    runOnUiThread(() -> Toast.makeText(this, L.t("Done"), Toast.LENGTH_SHORT).show());
-                }).start())
+                .button(L.t("Delete forever"), true, () -> Tasks.add(this, L.t("Empty Trash"), "", (cancel, p) -> {
+                    for (File f : files) FileOps.delete(f, cancel, p);
+                }))
                 .show();
     }
 }

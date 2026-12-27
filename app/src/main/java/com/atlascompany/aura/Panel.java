@@ -56,6 +56,9 @@ final class Panel {
         void openInOther(File folder);
         boolean onDrag(Panel target, DragEvent e);
         void zoom(int by);
+        void sortFor(Panel p);
+        void toggleView();
+        void closePanel(Panel p);
     }
 
     /** What travels with a drag and drop gesture. */
@@ -90,7 +93,11 @@ final class Panel {
     private final Host host;
     private final LinearLayout crumbs;
     private final HorizontalScrollView crumbScroll;
-    private final TextView empty;
+    private final TextView empty, stats, sortChip;
+    private final ImageView viewChip;
+    /** Names to point out for a moment after a copy or a move. */
+    private final Set<String> flashing = new java.util.HashSet<>();
+    private boolean flashScroll;
     private final Adapter adapter = new Adapter();
     private final List<Item> items = new ArrayList<>();
     private final Map<String, Integer> scroll = new HashMap<>();
@@ -122,6 +129,36 @@ final class Panel {
         crumbScroll.addView(crumbs);
         view.addView(crumbScroll, new LinearLayout.LayoutParams(-1, Ui.dp(c, 36)));
 
+        // Each panel is its own workspace: its number and color, what it holds, and how it is shown.
+        LinearLayout info = Ui.row(c);
+        info.setPadding(Ui.dp(c, 14), 0, Ui.dp(c, 8), Ui.dp(c, 2));
+        TextView badge = Ui.medium(c, String.valueOf(number + 1), 11, Ui.on(color));
+        badge.setGravity(Gravity.CENTER);
+        badge.setBackground(Ui.round(c, color, 0, 6));
+        info.addView(badge, new LinearLayout.LayoutParams(Ui.dp(c, 19), Ui.dp(c, 19)));
+        stats = Ui.label(c, "", 11.5f, Ui.subtext);
+        stats.setSingleLine();
+        stats.setEllipsize(TextUtils.TruncateAt.END);
+        stats.setPadding(Ui.dp(c, 8), 0, Ui.dp(c, 4), 0);
+        info.addView(stats, new LinearLayout.LayoutParams(0, -2, 1));
+        sortChip = Ui.medium(c, "", 11.5f, color);
+        sortChip.setGravity(Gravity.CENTER);
+        sortChip.setSingleLine();
+        sortChip.setContentDescription(L.t("Sort by"));
+        sortChip.setPadding(Ui.dp(c, 8), 0, Ui.dp(c, 8), 0);
+        Ui.ripple(sortChip, false);
+        sortChip.setOnClickListener(v -> host.sortFor(this));
+        info.addView(sortChip, new LinearLayout.LayoutParams(-2, Ui.dp(c, 30)));
+        viewChip = Ui.iconButton(c, R.drawable.ic_grid, "Change view", v -> host.toggleView());
+        small(viewChip);
+        info.addView(viewChip);
+        if (Ui.panelCount(c) > 2) {
+            ImageView close = Ui.iconButton(c, R.drawable.ic_close, "Close panel", v -> host.closePanel(this));
+            small(close);
+            info.addView(close);
+        }
+        view.addView(info, new LinearLayout.LayoutParams(-1, Ui.dp(c, 32)));
+
         frame = new FrameLayout(c);
         list = new RecyclerView(c);
         list.setContentDescription("Files " + (number + 1));
@@ -148,6 +185,44 @@ final class Panel {
         view.addView(frame, new LinearLayout.LayoutParams(-1, 0, 1));
     }
 
+    private void small(ImageView v) {
+        v.setColorFilter(Ui.subtext);
+        int p = Ui.dp(ctx, 7);
+        v.setPadding(p, p, p, p);
+        v.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(ctx, 32), Ui.dp(ctx, 30)));
+    }
+
+    /** Highlights these names after the next reading of the folder. */
+    void flash(java.util.Collection<String> names) {
+        flashing.clear();
+        flashing.addAll(names);
+        flashScroll = true;
+        refresh();
+        main.postDelayed(() -> {
+            flashing.clear();
+            adapter.notifyDataSetChanged();
+        }, 2600);
+    }
+
+    private void describe() {
+        String[] names = {"Name", "Newest", "Largest", "Type"};
+        sortChip.setText(L.t(names[Math.max(0, Math.min(3, sortMode(ctx, dir)))]) + " ▾");
+        viewChip.setImageResource(grid ? R.drawable.ic_list : R.drawable.ic_grid);
+        if (searching) {
+            stats.setText(L.f("%d results", items.size()));
+            return;
+        }
+        int folders = 0;
+        long bytes = 0;
+        for (Item i : items) {
+            if (i.dir) folders++;
+            else bytes += i.size;
+        }
+        int files = items.size() - folders;
+        stats.setText(L.f(folders == 1 ? "%d folder" : "%d folders", folders) + "  ·  "
+                + L.f(files == 1 ? "%d file" : "%d files", files) + (bytes > 0 ? "  ·  " + Ui.size(bytes) : ""));
+    }
+
     void applyLayout() {
         int keep = layout == null ? 0 : layout.findFirstVisibleItemPosition();
         zoom = Ui.zoom(ctx);
@@ -168,6 +243,7 @@ final class Panel {
         list.setLayoutManager(layout);
         list.setAdapter(adapter);
         if (keep > 0) layout.scrollToPosition(keep);
+        if (viewChip != null) describe();
     }
 
     /** Grows the whole list into place after its size changed. */
@@ -417,6 +493,7 @@ final class Panel {
                 View first = layout.findViewByPosition(keep);
                 int offset = first == null ? 0 : first.getTop() - list.getPaddingTop();
                 swipe.setRefreshing(false);
+                selected.removeIf(f -> !f.exists());
                 show(out, L.t(files == null ? "Android does not allow access to this folder" : "Empty folder"));
                 if (keepPosition && keep >= 0) layout.scrollToPositionWithOffset(keep, offset);
                 else {
@@ -430,6 +507,14 @@ final class Panel {
                     reveal = null;
                     adapter.notifyDataSetChanged();
                     main.postDelayed(() -> setHover(null), 1600);
+                }
+                if (flashScroll) {
+                    flashScroll = false;
+                    for (int i = 0; i < items.size(); i++)
+                        if (flashing.contains(items.get(i).file.getName())) {
+                            layout.scrollToPositionWithOffset(i, Ui.dp(ctx, 80));
+                            break;
+                        }
                 }
                 if (direction != 0 && Ui.animations(ctx)) {
                     list.setAlpha(0f);
@@ -523,6 +608,7 @@ final class Panel {
             int at = items.size();
             items.addAll(found);
             adapter.notifyItemRangeInserted(at, found.size());
+            describe();
             host.panelChanged(this);
         });
     }
@@ -568,6 +654,7 @@ final class Panel {
         }
         empty.setCompoundDrawables(null, picture, null, null);
         adapter.notifyDataSetChanged();
+        describe();
         host.panelChanged(this);
     }
 
@@ -633,13 +720,24 @@ final class Panel {
         }
     }
 
+    /** What travels under the finger: a small card with the file, stacked when there are several. */
     private void startDrag(View v) {
         List<File> files = new ArrayList<>(selected);
-        String text = files.size() == 1 ? files.get(0).getName() : L.f("%d selected", files.size());
+        if (files.isEmpty()) return;
+        File first = files.get(0);
+        int count = files.size();
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        paint.setTextSize(Ui.dp(ctx, 14));
-        String shown = TextUtils.ellipsize(text, new android.text.TextPaint(paint), Ui.dp(ctx, 190), TextUtils.TruncateAt.MIDDLE).toString();
-        int w = (int) paint.measureText(shown) + Ui.dp(ctx, 36), h = Ui.dp(ctx, 46);
+        android.text.TextPaint words = new android.text.TextPaint(Paint.ANTI_ALIAS_FLAG);
+        int w = Ui.dp(ctx, 232), h = Ui.dp(ctx, 74), step = Ui.dp(ctx, 6);
+        int cardW = w - 2 * step, cardH = h - 2 * step;
+        words.setTextSize(Ui.dp(ctx, 14));
+        words.setFakeBoldText(true);
+        words.setColor(Ui.text);
+        String name = TextUtils.ellipsize(first.getName(), words, cardW - Ui.dp(ctx, 76), TextUtils.TruncateAt.MIDDLE).toString();
+        String below = count > 1 ? L.f("and %d more", count - 1) : first.isDirectory() ? L.t("Folder") : Ui.size(first.length());
+        Drawable icon = FileIcon.of(first, first.isDirectory(), color, false);
+        icon.setBounds(Ui.dp(ctx, 10), step * 2 + (cardH - Ui.dp(ctx, 42)) / 2,
+                Ui.dp(ctx, 52), step * 2 + (cardH - Ui.dp(ctx, 42)) / 2 + Ui.dp(ctx, 42));
         View.DragShadowBuilder shadow = new View.DragShadowBuilder(v) {
             @Override public void onProvideShadowMetrics(Point size, Point touch) {
                 size.set(w, h);
@@ -647,10 +745,36 @@ final class Panel {
             }
 
             @Override public void onDrawShadow(Canvas canvas) {
-                paint.setColor(color);
-                canvas.drawRoundRect(0, 0, w, h, h / 2f, h / 2f, paint);
-                paint.setColor(Ui.on(color));
-                canvas.drawText(shown, Ui.dp(ctx, 18), h / 2f - (paint.ascent() + paint.descent()) / 2f, paint);
+                float r = Ui.dp(ctx, 16);
+                for (int back = Math.min(2, count - 1); back >= 0; back--) {
+                    float left = (2 - back) * step, top = (2 - back) * step;
+                    if (count == 1) { left = 0; top = 2 * step; }
+                    paint.setStyle(Paint.Style.FILL);
+                    paint.setColor(Ui.raised);
+                    canvas.drawRoundRect(left, top, left + cardW, top + cardH, r, r, paint);
+                    paint.setStyle(Paint.Style.STROKE);
+                    paint.setStrokeWidth(Ui.dp(ctx, 1.5f));
+                    paint.setColor(back == 0 ? color : Ui.alpha(color, 0x77));
+                    canvas.drawRoundRect(left, top, left + cardW, top + cardH, r, r, paint);
+                }
+                float left = count == 1 ? 0 : 2 * step;
+                canvas.save();
+                canvas.translate(left, 0);
+                icon.draw(canvas);
+                canvas.drawText(name, Ui.dp(ctx, 62), 2 * step + cardH / 2f - Ui.dp(ctx, 3), words);
+                paint.setStyle(Paint.Style.FILL);
+                paint.setTextSize(Ui.dp(ctx, 12));
+                paint.setColor(Ui.subtext);
+                canvas.drawText(below, Ui.dp(ctx, 62), 2 * step + cardH / 2f + Ui.dp(ctx, 15), paint);
+                canvas.restore();
+                if (count > 1) {
+                    paint.setColor(color);
+                    canvas.drawCircle(w - Ui.dp(ctx, 14), Ui.dp(ctx, 14), Ui.dp(ctx, 12), paint);
+                    paint.setColor(Ui.on(color));
+                    paint.setTextAlign(Paint.Align.CENTER);
+                    canvas.drawText(count > 99 ? "99+" : String.valueOf(count), w - Ui.dp(ctx, 14), Ui.dp(ctx, 18), paint);
+                    paint.setTextAlign(Paint.Align.LEFT);
+                }
             }
         };
         v.startDragAndDrop((ClipData) null, shadow, new Drag(this, files), 0);
@@ -721,7 +845,7 @@ final class Panel {
             if (grid) h.info.setText(i.dir && FOLDER_SIZES.containsKey(i.file.getPath()) ? Ui.size(FOLDER_SIZES.get(i.file.getPath())) : i.dir ? Ui.items(i.count) : weight);
             else if (searching) h.info.setText(weight + "  ·  " + String.valueOf(i.file.getParent()).replace(Places.home().getPath(), L.t("Internal")));
             else h.info.setText(weight + "  ·  " + Ui.date(ctx, i.modified));
-            boolean marked = sel || i.file.equals(hover);
+            boolean marked = sel || i.file.equals(hover) || flashing.contains(i.file.getName());
             if (grid) {
                 android.graphics.drawable.GradientDrawable card = Ui.round(ctx, Ui.surface, 0, 20);
                 if (marked) {

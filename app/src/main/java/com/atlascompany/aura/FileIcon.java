@@ -2,6 +2,8 @@ package com.atlascompany.aura;
 
 import android.graphics.Canvas;
 import android.graphics.ColorFilter;
+import android.graphics.LinearGradient;
+import android.graphics.Shader;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PixelFormat;
@@ -31,7 +33,8 @@ final class FileIcon extends Drawable {
         this.checked = checked; this.badge = badge;
     }
 
-    private boolean onlyCheck;
+    private boolean onlyCheck, square;
+    private Shader face;
 
     /** Just the check mark, to lay over a thumbnail. */
     static FileIcon check(int color) {
@@ -48,7 +51,10 @@ final class FileIcon extends Drawable {
         if (dir) return folder(f.getName(), panelColor, checked, panelColor);
         String e = Ui.ext(f).toUpperCase(Locale.ROOT);
         if (e.length() > 4) e = e.substring(0, 4);
-        return new FileIcon(false, Ui.colorFor(f, false), e, checked, panelColor);
+        FileIcon icon = new FileIcon(false, Ui.colorFor(f, false), e, checked, panelColor);
+        int kind = Ui.kind(f);
+        icon.square = kind == Ui.ARCHIVE || kind == Ui.APK;
+        return icon;
     }
 
     @Override public void draw(Canvas canvas) {
@@ -69,36 +75,84 @@ final class FileIcon extends Drawable {
         paint.setColor(c);
     }
 
+    private void outline(int c, float width) {
+        paint.setShader(null);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(width);
+        paint.setColor(c);
+    }
+
+    /** A plain folder with some depth: a soft shadow, a darker back and a front lit from above. */
     private void drawFolder(Canvas c) {
+        fill(0x30000000);
+        c.drawRoundRect(3, 17, 45, 45.6f, 7, 7, paint);
         path.reset();
-        path.moveTo(2, 9);
-        path.quadTo(2, 4, 7, 4);
-        path.lineTo(16.2f, 4);
-        path.lineTo(21.9f, 9.7f);
-        path.lineTo(41, 9.7f);
-        path.quadTo(46, 9.7f, 46, 14.7f);
-        path.lineTo(46, 24);
-        path.lineTo(2, 24);
+        path.moveTo(2, 10);
+        path.quadTo(2, 4.4f, 7.6f, 4.4f);
+        path.lineTo(15.4f, 4.4f);
+        path.cubicTo(18.4f, 4.4f, 19.4f, 9.6f, 22.8f, 9.6f);
+        path.lineTo(40.4f, 9.6f);
+        path.quadTo(46, 9.6f, 46, 15.2f);
+        path.lineTo(46, 30);
+        path.lineTo(2, 30);
         path.close();
         fill(Ui.folderBack(color));
         c.drawPath(path, paint);
-        fill(Ui.folderFront(color));
-        c.drawRoundRect(2, 14.6f, 46, 43.8f, 6.4f, 6.4f, paint);
+        int front = Ui.folderFront(color);
+        if (face == null) face = new LinearGradient(0, 15, 0, 44, Ui.shade(front, 0.22f), Ui.shade(front, -0.08f), Shader.TileMode.CLAMP);
+        fill(front);
+        paint.setShader(face);
+        c.drawRoundRect(2, 15, 46, 44, 6.5f, 6.5f, paint);
+        fill(0x66FFFFFF);
+        c.drawRoundRect(6.5f, 15.9f, 41.5f, 17, 0.6f, 0.6f, paint);
     }
 
+    /** A sheet with a turned corner, or a box for packages, with its type on a solid label. */
     private void drawFile(Canvas c) {
-        fill(color);
-        c.drawRoundRect(7, 3, 41, 45, 8, 8, paint);
-        fill(Ui.light ? 0xFFFFFFFF : 0xFF0B1022);
+        int body = androidx.core.graphics.ColorUtils.compositeColors(Ui.alpha(color, Ui.light ? 0x1C : 0x30), Ui.surface);
+        path.reset();
+        if (square) {
+            path.addRoundRect(7, 7, 41, 41, 9, 9, Path.Direction.CW);
+        } else {
+            path.moveTo(10, 8);
+            path.quadTo(10, 4, 14, 4);
+            path.lineTo(29, 4);
+            path.lineTo(39, 14);
+            path.lineTo(39, 40);
+            path.quadTo(39, 44, 35, 44);
+            path.lineTo(14, 44);
+            path.quadTo(10, 44, 10, 40);
+            path.close();
+        }
+        fill(body);
+        c.drawPath(path, paint);
+        outline(Ui.alpha(color, 0x99), 1.3f);
+        c.drawPath(path, paint);
+        if (!square) {
+            path.reset();
+            path.moveTo(29, 4);
+            path.lineTo(29, 11);
+            path.quadTo(29, 14, 32, 14);
+            path.lineTo(39, 14);
+            path.close();
+            fill(color);
+            c.drawPath(path, paint);
+        }
         if (label.isEmpty()) {
-            c.drawRoundRect(15, 18, 33, 21, 1.5f, 1.5f, paint);
-            c.drawRoundRect(15, 25, 29, 28, 1.5f, 1.5f, paint);
+            fill(color);
+            c.drawRoundRect(16, 20, 33, 22.6f, 1.3f, 1.3f, paint);
+            c.drawRoundRect(16, 26, 33, 28.6f, 1.3f, 1.3f, paint);
+            c.drawRoundRect(16, 32, 27, 34.6f, 1.3f, 1.3f, paint);
             return;
         }
+        float top = square ? 17.5f : 23, height = 13;
+        fill(color);
+        c.drawRoundRect(square ? 11 : 6, top, square ? 37 : 36, top + height, 3.5f, 3.5f, paint);
+        fill(Ui.light ? 0xFFFFFFFF : 0xFF0B1022);
         paint.setTextAlign(Paint.Align.CENTER);
         paint.setTypeface(LABEL);
-        paint.setTextSize(label.length() > 3 ? 8.8f : 10.5f);
-        c.drawText(label, 24, 27.8f, paint);
+        paint.setTextSize(label.length() > 3 ? 8 : 9.4f);
+        c.drawText(label, square ? 24 : 21, top + 9.6f, paint);
     }
 
     private void drawCheck(Canvas c) {

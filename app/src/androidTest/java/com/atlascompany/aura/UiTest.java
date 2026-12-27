@@ -50,7 +50,7 @@ public class UiTest {
         write(new File(root, "report.txt"), "copied by drag");
         for (String name : new String[]{"photo.jpg", "photo2.jpg", "clip.mp4", "song.mp3", "doc.pdf", "pass.rar", "tree.zip"})
             Fixtures.copy(name, root);
-        Ui.prefs(app).edit().clear().putInt("lang", 1).putInt("zoom", 1)
+        Ui.prefs(app).edit().clear().putInt("lang", 1).putInt("zoom", 1).putBoolean("asked_notices", true)
                 .putString("last_0", root.getPath()).putString("last_1", target.getPath()).commit();
     }
 
@@ -147,9 +147,9 @@ public class UiTest {
         launch();
         shot("01-panels");
         drag(By.text("Move me"), By.desc("Panel 2"));
-        assertNotNull("copy or move question", find(By.text("Move")));
+        assertNotNull("copy or move question", find(By.text("Move here")));
         shot("02-drop-question");
-        tap(By.text("Move"));
+        tap(By.text("Move here"));
         assertTrue("folder moved", waitFor(new File(target, "Move me/inside.txt")));
         assertTrue("source removed", !new File(root, "Move me").exists());
     }
@@ -160,7 +160,7 @@ public class UiTest {
         row("report.txt").longClick();
         SystemClock.sleep(700);
         drag(By.text("report.txt"), By.text("Projects"));
-        tap(By.text("Copy"));
+        tap(By.text("Copy here"));
         assertTrue(waitFor(new File(root, "Projects/report.txt")));
         assertTrue("copy keeps the original", new File(root, "report.txt").exists());
     }
@@ -365,7 +365,8 @@ public class UiTest {
 
     @Test public void selectModePicksByTapping() {
         launch();
-        tap(By.desc("Select"));
+        tap(By.desc("Menu"));
+        tap(By.text("Select files"));
         tap(By.text("notes.txt"));
         tap(By.text("report.txt"));
         assertNotNull("two picked", find(By.text("2 selected")));
@@ -481,4 +482,68 @@ public class UiTest {
         shot("31-spanish");
         assertNotNull("Spanish labels", find(By.text("Lugares")));
     }
+
+    @Test public void selectionStaysWhileVisitingTheOtherPanel() {
+        launch();
+        row("notes.txt").longClick();
+        SystemClock.sleep(700);
+        tap(By.desc("Panel 2"));
+        shot("80-other-panel");
+        tap(By.desc("Panel 1"));
+        assertNotNull("still selected", find(By.text("1 selected")));
+    }
+
+    @Test public void renamesSeveralAtOnce() {
+        launch();
+        row("photo.jpg").longClick();
+        SystemClock.sleep(700);
+        tap(By.text("photo2.jpg"));
+        tap(By.text("Rename"));
+        assertNotNull("rename screen", find(By.text("RENAME 2 ITEMS")));
+        device.findObjects(By.clazz(EditText.class)).get(0).setText("Trip {n}");
+        SystemClock.sleep(700);
+        shot("81-batch-rename");
+        tap(By.text("Rename 2"));
+        assertTrue("renamed", waitFor(new File(root, "Trip 1.jpg")) && waitFor(new File(root, "Trip 2.jpg")));
+        shot("82-after-rename");
+    }
+
+    @Test public void musicStaysAsAMiniPlayer() {
+        launch();
+        open("song.mp3");
+        SystemClock.sleep(1500);
+        device.pressBack();
+        assertNotNull("mini player", find(By.desc("Now playing")));
+        shot("83-mini-player");
+    }
+
+    /** The phone looking at, and copying from, the computer's files. */
+    @Test public void phoneManagesTheComputer() throws Exception {
+        File pc = new File(app.getCacheDir(), "pc");
+        Fixtures.wipe(pc);
+        new File(pc, "Holidays").mkdirs();
+        write(new File(pc, "from the pc.txt"), "hello from the computer");
+        java.util.concurrent.atomic.AtomicReference<String> phone = new java.util.concurrent.atomic.AtomicReference<>();
+        com.atlascompany.aura.link.ComputerSide computer = new com.atlascompany.aura.link.ComputerSide("Test PC", phone::set);
+        computer.share(new com.atlascompany.aura.link.FileServer(pc, f -> { }, File::delete, n -> n));
+        try {
+            String code = computer.code(java.util.Collections.singletonList("127.0.0.1")).toString();
+            app.startActivity(new Intent(app, LinkActivity.class).putExtra("code", code)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+            tap(By.text("Browse the computer's files"));
+            assertNotNull("computer file", find(By.text("from the pc.txt")));
+            shot("62-pc-files");
+            find(By.text("from the pc.txt")).click();
+            SystemClock.sleep(700);
+            shot("63-pc-selected");
+            tap(By.text("To phone"));
+            File arrived = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "from the pc.txt");
+            assertTrue("copied to the phone", waitFor(arrived));
+            arrived.delete();
+        } finally {
+            computer.close();
+            LinkSession.disconnect();
+        }
+    }
+
 }

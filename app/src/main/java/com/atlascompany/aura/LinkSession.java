@@ -7,6 +7,7 @@ import android.os.Handler;
 import android.os.Looper;
 
 import com.atlascompany.aura.link.LinkCode;
+import com.atlascompany.aura.link.PhoneBrowser;
 import com.atlascompany.aura.link.PhoneSide;
 
 /** The connection to the computer. It outlives its screen, so the phone can still be used while linked. */
@@ -21,6 +22,38 @@ final class LinkSession {
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static PhoneSide side;
+    private static LinkCode last;
+    private static PhoneBrowser browser;
+
+    /** A second line to the same computer, for looking at its files. Not for the main thread. */
+    static PhoneBrowser browser() throws Exception {
+        LinkCode code;
+        PhoneSide of;
+        synchronized (LinkSession.class) {
+            if (state != CONNECTED || side == null) throw new java.io.IOException("The computer is not connected");
+            if (browser != null && browser.connected()) return browser;
+            code = last;
+            of = side;
+        }
+        PhoneBrowser made = new PhoneBrowser(code, of.host(), Build.MODEL);
+        synchronized (LinkSession.class) {
+            if (side != of) {
+                made.close();
+                throw new java.io.IOException("The computer is not connected");
+            }
+            if (browser != null && browser.connected()) {
+                made.close();
+                return browser;
+            }
+            browser = made;
+            return made;
+        }
+    }
+
+    private static synchronized void closeBrowser() {
+        if (browser != null) browser.close();
+        browser = null;
+    }
 
     static synchronized void connect(Context context, LinkCode code) {
         disconnect();
@@ -36,6 +69,7 @@ final class LinkSession {
         }
         mine.allowChanges(allowChanges);
         side = mine;
+        last = code;
         state = CONNECTING;
         computer = code.name;
         error = "";
@@ -60,13 +94,17 @@ final class LinkSession {
         state = now;
         computer = name;
         error = problem;
-        if (now == OFF) side = null;
+        if (now == OFF) {
+            side = null;
+            closeBrowser();
+        }
         tell();
     }
 
     static synchronized void disconnect() {
         if (side != null) side.close();
         side = null;
+        closeBrowser();
         state = OFF;
         computer = "";
         error = "";

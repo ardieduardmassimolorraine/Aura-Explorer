@@ -2,7 +2,19 @@ package com.atlascompany.aura;
 
 import android.app.Activity;
 import android.net.Uri;
+import android.app.PictureInPictureParams;
+import android.content.pm.ActivityInfo;
+import android.content.pm.PackageManager;
+import android.content.res.Configuration;
+import android.os.Build;
 import android.os.Bundle;
+import android.view.Gravity;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import androidx.media3.ui.AspectRatioFrameLayout;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.Toast;
@@ -23,6 +35,13 @@ import java.util.List;
 public class VideoActivity extends Activity {
     private ExoPlayer player;
     private List<File> files;
+    private PlayerView view;
+    private VideoGestures gestures;
+    private LinearLayout top;
+    private TextView name, speedButton, shapeButton, unlock;
+    private float speed = 1f;
+    private int shape;
+    private boolean locked;
 
     @Override protected void onCreate(Bundle state) {
         Ui.apply(this);
@@ -36,18 +55,27 @@ public class VideoActivity extends Activity {
                 .setAudioAttributes(new AudioAttributes.Builder().setUsage(C.USAGE_MEDIA)
                         .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
                 .setHandleAudioBecomingNoisy(true).build();
-        PlayerView view = new PlayerView(this);
+        view = new PlayerView(this);
         view.setBackgroundColor(0xFF000000);
         view.setPlayer(player);
         view.setShowSubtitleButton(true);
-        view.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener) visibility -> fullscreen(visibility != View.VISIBLE));
-        setContentView(new VideoGestures(this, view, player));
+        view.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener) visibility -> {
+            fullscreen(visibility != View.VISIBLE);
+            if (top != null) top.setVisibility(visibility);
+        });
+        gestures = new VideoGestures(this, view, player);
+        FrameLayout root = new FrameLayout(this);
+        root.addView(gestures, new FrameLayout.LayoutParams(-1, -1));
+        buildControls(root);
+        setContentView(root);
         setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
 
         List<MediaItem> items = new ArrayList<>();
         for (File f : files) items.add(MediaItem.fromUri(Uri.fromFile(f)));
         player.setMediaItems(items, index, Ui.prefs(this).getLong("pos_" + start.getPath(), 0));
         player.addListener(new Player.Listener() {
+            @Override public void onMediaItemTransition(MediaItem item, int reason) { title(); }
+
             @Override public void onPlayerError(PlaybackException error) {
                 Toast.makeText(VideoActivity.this, L.t("Cannot play this file"), Toast.LENGTH_LONG).show();
                 Opener.external(VideoActivity.this, files.get(player.getCurrentMediaItemIndex()));
@@ -55,6 +83,104 @@ public class VideoActivity extends Activity {
         });
         player.prepare();
         player.play();
+        title();
+    }
+
+    private void title() {
+        name.setText(files.get(player.getCurrentMediaItemIndex()).getName());
+    }
+
+    /** Back, name, speed, picture shape, rotation, lock and a floating window. */
+    private void buildControls(FrameLayout root) {
+        top = Ui.row(this);
+        top.setBackgroundColor(0x99000000);
+        top.setPadding(Ui.dp(this, 4), Ui.dp(this, 6), Ui.dp(this, 4), Ui.dp(this, 6));
+        top.addView(white(Ui.iconButton(this, R.drawable.ic_back, "Back", v -> finish())));
+        name = Ui.label(this, "", 13.5f, 0xFFFFFFFF);
+        name.setSingleLine();
+        name.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+        top.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
+        speedButton = word("1x", v -> {
+            float[] speeds = {0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f};
+            Sheet s = new Sheet(this, L.t("Speed"));
+            for (float option : speeds) s.choice(speedName(option), option == speed, () -> {
+                speed = option;
+                player.setPlaybackSpeed(option);
+                speedButton.setText(speedName(option));
+            });
+            s.show();
+        });
+        top.addView(speedButton);
+        shapeButton = word(L.t("Fit"), v -> {
+            int[] modes = {AspectRatioFrameLayout.RESIZE_MODE_FIT, AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
+                    AspectRatioFrameLayout.RESIZE_MODE_FILL};
+            String[] names = {"Fit", "Crop", "Stretch"};
+            shape = (shape + 1) % 3;
+            view.setResizeMode(modes[shape]);
+            shapeButton.setText(L.t(names[shape]));
+        });
+        top.addView(shapeButton);
+        top.addView(word("⟳", v -> {
+            boolean lying = getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+            setRequestedOrientation(lying ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+        }));
+        top.addView(word("🔒\uFE0E", v -> lock(true)));
+        if (Build.VERSION.SDK_INT >= 26 && getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE))
+            top.addView(word("⧉", v -> {
+                view.hideController();
+                enterPictureInPictureMode(new PictureInPictureParams.Builder().build());
+            }));
+        root.addView(top, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
+        unlock = Ui.medium(this, L.t("Unlock"), 14, 0xFFFFFFFF);
+        unlock.setBackground(Ui.round(this, 0x99000000, 0x55FFFFFF, 24));
+        unlock.setPadding(Ui.dp(this, 22), Ui.dp(this, 11), Ui.dp(this, 22), Ui.dp(this, 11));
+        unlock.setOnClickListener(v -> lock(false));
+        unlock.setVisibility(View.GONE);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        lp.bottomMargin = Ui.dp(this, 36);
+        root.addView(unlock, lp);
+    }
+
+    private static String speedName(float s) {
+        return (s == Math.round(s) ? String.valueOf(Math.round(s)) : String.valueOf(s)) + "x";
+    }
+
+    private ImageView white(ImageView v) {
+        v.setColorFilter(0xFFFFFFFF);
+        return v;
+    }
+
+    private TextView word(String text, View.OnClickListener action) {
+        TextView t = Ui.medium(this, text, 14, 0xFFFFFFFF);
+        t.setGravity(Gravity.CENTER);
+        t.setMinWidth(Ui.dp(this, 40));
+        t.setPadding(Ui.dp(this, 7), Ui.dp(this, 10), Ui.dp(this, 7), Ui.dp(this, 10));
+        Ui.ripple(t, true);
+        t.setOnClickListener(action);
+        return t;
+    }
+
+    /** While locked, touches do nothing but the unlock button. */
+    private void lock(boolean on) {
+        locked = on;
+        gestures.locked = on;
+        view.setUseController(!on);
+        unlock.setVisibility(on ? View.VISIBLE : View.GONE);
+        if (on) {
+            top.setVisibility(View.GONE);
+            fullscreen(true);
+        } else view.showController();
+    }
+
+    @Override public void onPictureInPictureModeChanged(boolean small, Configuration config) {
+        super.onPictureInPictureModeChanged(small, config);
+        view.setUseController(!small && !locked);
+        if (small) top.setVisibility(View.GONE);
+    }
+
+    @Override public void onBackPressed() {
+        if (locked) lock(false);
+        else super.onBackPressed();
     }
 
     private void fullscreen(boolean on) {

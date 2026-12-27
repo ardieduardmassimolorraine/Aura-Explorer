@@ -39,12 +39,13 @@ final class Ui {
             new Theme("Automatic", false, R.style.Midnight, 0xFF0B1022, 0xFF141B36, 0xFF171F3F, 0xFFF4F6FF, 0xFFA9B2D0, 0xFF2B3560, 0xFF4FD2FF),
             new Theme("Emerald", false, R.style.Emerald, 0xFF101513, 0xFF171E1B, 0xFF212A26, 0xFFE4EAE7, 0xFF8B9A93, 0xFF242E2A, 0xFF3FAE86),
             new Theme("Graphite", false, R.style.Graphite, 0xFF121314, 0xFF191B1D, 0xFF232629, 0xFFE6E8EA, 0xFF92979D, 0xFF272A2E, 0xFF8AA2BC),
-            new Theme("Ocean", false, R.style.Ocean, 0xFF10141A, 0xFF161C25, 0xFF202834, 0xFFE4E9F0, 0xFF8C97A8, 0xFF242C39, 0xFF5A8BD6),
+            new Theme("Sapphire", false, R.style.Ocean, 0xFF10141A, 0xFF161C25, 0xFF202834, 0xFFE4E9F0, 0xFF8C97A8, 0xFF242C39, 0xFF5A8BD6),
             new Theme("Ruby", false, R.style.Ruby, 0xFF141112, 0xFF1C1719, 0xFF272023, 0xFFEDE6E8, 0xFFA09296, 0xFF2D2528, 0xFFC4515F),
             new Theme("Gold", false, R.style.Gold, 0xFF131210, 0xFF1B1916, 0xFF26231E, 0xFFECE8DF, 0xFF9E978A, 0xFF2B2822, 0xFFBE9A55),
-            new Theme("Black", false, R.style.Black, 0xFF000000, 0xFF0C0D0E, 0xFF17191B, 0xFFE6E8EA, 0xFF888E94, 0xFF1D2023, 0xFF4C93C9),
+            new Theme("Obsidian", false, R.style.Black, 0xFF000000, 0xFF0C0D0E, 0xFF17191B, 0xFFE6E8EA, 0xFF888E94, 0xFF1D2023, 0xFF4C93C9),
             new Theme("Daylight", true, R.style.Daylight, 0xFFF7F8F9, 0xFFFFFFFF, 0xFFECEFF2, 0xFF1C2024, 0xFF66707A, 0xFFE2E6EA, 0xFF2D6AAD),
             new Theme("Mint", true, R.style.Mint, 0xFFF5F8F6, 0xFFFFFFFF, 0xFFE9F0EC, 0xFF17211D, 0xFF617069, 0xFFDFE8E3, 0xFF1F7F5F),
+            new Theme("Nebula", false, R.style.Nebula, 0xFF0D0A1B, 0xFF17122E, 0xFF201A3E, 0xFFF2EFFF, 0xFFABA3CC, 0xFF2F2756, 0xFFB79CFF),
     };
 
     // Each panel has its own color: blue, pink or coral, green, amber or violet.
@@ -56,8 +57,11 @@ final class Ui {
 
     /** The first panel wears the theme's own color; the others are always told apart. */
     static int panel(int i) {
-        return i == 0 ? accent : (light ? LIGHT_PANELS : DARK_PANELS)[i % 4];
+        return i == 0 ? accent : panelOf(light, i);
     }
+
+    /** The color a panel after the first one has in a light or a dark theme. */
+    static int panelOf(boolean lightTheme, int i) { return (lightTheme ? LIGHT_PANELS : DARK_PANELS)[i % 4]; }
 
     static int panelTint(int i) {
         return light || (i == 0 && accent != DARK_PANELS[0]) ? alpha(panel(i), 0x26) : DARK_TINTS[i % 4];
@@ -225,7 +229,7 @@ final class Ui {
         d.setBounds(0, 0, dp(c, 22), dp(c, 22));
         t.setCompoundDrawables(null, d, null, null);
         t.setCompoundDrawablePadding(dp(c, 2));
-        t.setPadding(0, dp(c, 7), 0, dp(c, 5));
+        t.setPadding(0, dp(c, 5), 0, dp(c, 3));
         ripple(t, true);
         t.setOnClickListener(l);
         t.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
@@ -265,8 +269,12 @@ final class Ui {
         bar.setPadding(dp(a, 6), dp(a, 8), dp(a, 6), dp(a, 8));
         ImageView back = iconButton(a, R.drawable.ic_back, "Back", v -> a.onBackPressed());
         bar.addView(back);
-        TextView t = title(a, title);
-        t.setPadding(dp(a, 6), 0, 0, 0);
+        TextView t = new FitText(a, 18);
+        t.setText(title);
+        t.setTextColor(text);
+        t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        t.setLetterSpacing(0.08f);
+        t.setPadding(dp(a, 6), dp(a, 2), 0, dp(a, 2));
         bar.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
         return bar;
     }

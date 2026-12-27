@@ -27,11 +27,14 @@ abstract class Side {
 
     abstract List<Entry> list(String path) throws IOException;
     abstract String parent(String path);
+    abstract String join(String folder, String name);
     abstract String show(String path);
     abstract boolean writable(String path);
     abstract String mkdir(String folder, String name) throws IOException;
     abstract void rename(Entry e, String name) throws IOException;
     abstract void delete(Entry e) throws IOException;
+    /** Into another folder of the same side, never over something else. */
+    abstract void move(Entry e, String folder) throws IOException;
 
     static final class Computer extends Side {
         @Override List<Entry> list(String path) throws IOException {
@@ -50,6 +53,8 @@ abstract class Side {
                     out.add(new Entry(f.getName(), f.getPath(), f.isDirectory(), f.isDirectory() ? 0 : f.length(), f.lastModified()));
             return out;
         }
+
+        @Override String join(String folder, String name) { return new File(folder, name).getPath(); }
 
         @Override String parent(String path) {
             String up = new File(path).getParent();
@@ -79,6 +84,14 @@ abstract class Side {
                 throw new IOException(Ux.t("Could not move to the Recycle Bin", "No se pudo enviar a la Papelera"));
         }
 
+        @Override void move(Entry e, String folder) throws IOException {
+            File from = new File(e.path), into = new File(folder);
+            if ((into.getCanonicalPath() + File.separator).startsWith(from.getCanonicalPath() + File.separator))
+                throw new IOException(Ux.t("Cannot put a folder inside itself", "No se puede meter una carpeta dentro de sí misma"));
+            if (into.getCanonicalFile().equals(from.getCanonicalFile().getParentFile())) return;
+            Files.move(from.toPath(), unused(into, from.getName()).toPath());
+        }
+
         /** A name this computer accepts, whatever the phone called the file. */
         static String safe(String name) {
             String s = name.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "_").replaceAll("[. ]+$", "");
@@ -103,7 +116,7 @@ abstract class Side {
 
         Phone(ComputerSide link) { this.link = link; }
 
-        static String join(String folder, String name) { return folder.isEmpty() ? name : folder + "/" + name; }
+        @Override String join(String folder, String name) { return folder.isEmpty() ? name : folder + "/" + name; }
 
         @Override List<Entry> list(String path) throws IOException {
             ComputerSide.Listing listing = link.list(path);
@@ -130,5 +143,7 @@ abstract class Side {
         @Override void rename(Entry e, String name) throws IOException { link.rename(e.path, name); }
 
         @Override void delete(Entry e) throws IOException { link.delete(e.path); }
+
+        @Override void move(Entry e, String folder) throws IOException { link.move(e.path, folder); }
     }
 }

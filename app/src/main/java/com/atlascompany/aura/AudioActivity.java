@@ -45,6 +45,8 @@ public class AudioActivity extends Activity {
     private final Adapter adapter = new Adapter();
     private boolean dragging;
     private String pending;
+    private TextView count;
+    private int shown = -1;
 
     @Override protected void onCreate(Bundle state) {
         Ui.apply(this);
@@ -123,9 +125,18 @@ public class AudioActivity extends Activity {
         controls.addView(repeat);
         root.addView(controls);
 
+        LinearLayout head = Ui.row(this);
         TextView heading = Ui.medium(this, L.t("Queue"), 13, Ui.accent);
-        heading.setPadding(Ui.dp(this, 18), Ui.dp(this, 10), Ui.dp(this, 18), Ui.dp(this, 6));
-        root.addView(heading);
+        heading.setPadding(Ui.dp(this, 18), Ui.dp(this, 10), Ui.dp(this, 8), Ui.dp(this, 6));
+        head.addView(heading);
+        count = Ui.label(this, "", 12, Ui.subtext);
+        count.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 6));
+        head.addView(count, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView find = Ui.medium(this, L.t("Show playing"), 12.5f, Ui.accent);
+        find.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 18), Ui.dp(this, 6));
+        find.setOnClickListener(v -> showPlaying());
+        head.addView(find);
+        root.addView(head);
         root.addView(Ui.divider(this));
         queue = new RecyclerView(this);
         queue.setLayoutManager(new LinearLayoutManager(this));
@@ -198,6 +209,19 @@ public class AudioActivity extends Activity {
         repeat.setColorFilter(player.getRepeatMode() == Player.REPEAT_MODE_OFF ? Ui.subtext : Ui.accent);
         repeat.setImageResource(player.getRepeatMode() == Player.REPEAT_MODE_ONE ? R.drawable.ic_repeat_one : R.drawable.ic_repeat);
         adapter.notifyDataSetChanged();
+        int at = player.getCurrentMediaItemIndex();
+        count.setText(player.getMediaItemCount() == 0 ? "" : (at + 1) + " / " + player.getMediaItemCount());
+        // The list follows the music: song 100 of a thousand opens at song 100.
+        if (at != shown && player.getMediaItemCount() > 0) {
+            shown = at;
+            showPlaying();
+        }
+    }
+
+    private void showPlaying() {
+        if (player == null || player.getMediaItemCount() == 0) return;
+        ((LinearLayoutManager) queue.getLayoutManager()).scrollToPositionWithOffset(player.getCurrentMediaItemIndex(),
+                Ui.dp(this, 44));
     }
 
     private void tick() {
@@ -236,6 +260,7 @@ public class AudioActivity extends Activity {
             boolean on = position == player.getCurrentMediaItemIndex();
             t.setText((position + 1) + ".  " + new File(item.mediaId).getName());
             t.setTextColor(on ? Ui.accent : Ui.text);
+            t.setBackgroundColor(on ? Ui.alpha(Ui.accent, 0x22) : 0);
             t.setOnClickListener(v -> {
                 int p = h.getBindingAdapterPosition();
                 if (p < 0) return;

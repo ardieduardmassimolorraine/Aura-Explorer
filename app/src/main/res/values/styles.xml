@@ -12,6 +12,7 @@
     <style name="Gold"><item name="android:colorAccent">#BE9A55</item></style>
     <style name="Black"><item name="android:colorAccent">#4C93C9</item></style>
     <style name="Daylight"><item name="android:colorAccent">#2D6AAD</item></style>
+    <style name="Nebula"><item name="android:colorAccent">#B79CFF</item></style>
     <style name="Mint"><item name="android:colorAccent">#1F7F5F</item></style>
 
     <style name="DialogAnimation">

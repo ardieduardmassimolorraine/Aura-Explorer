@@ -5,7 +5,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.Canvas;
 import android.graphics.Paint;
-import android.graphics.Path;
 import android.graphics.RectF;
 import android.os.Bundle;
 import android.os.Handler;
@@ -41,7 +40,8 @@ public class HomeActivity extends Activity {
     private final TextView[] counts = new TextView[KINDS.length];
     private LinearLayout folders, latest;
     private TextView latestHeading;
-    private Bar bar;
+    private Ring ring;
+    private final TextView[] legend = new TextView[BAR_KINDS + 1];
     private long total, free;
 
     @Override protected void onCreate(Bundle state) {
@@ -101,27 +101,56 @@ public class HomeActivity extends Activity {
         return row;
     }
 
-    /** How much room is left, and a bar showing what takes it up. */
+    /** How full the storage is: a ring with a color for each kind of file, and the same colors named below. */
     private View hero() {
         LinearLayout card = Ui.column(this);
-        card.setBackground(Ui.round(this, Ui.surface, Ui.line, 10));
+        card.setBackground(Ui.round(this, Ui.surface, Ui.line, 22));
         int p = Ui.dp(this, 16);
         card.setPadding(p, p, p, p);
-        card.addView(Ui.medium(this, L.t("Internal storage"), 12, Ui.subtext));
-        TextView big = Ui.medium(this, L.f("%s free", Ui.size(free)), 24, Ui.text);
-        card.addView(big);
+        LinearLayout top = Ui.row(this);
+        ring = new Ring(this);
+        top.addView(ring, new LinearLayout.LayoutParams(Ui.dp(this, 112), Ui.dp(this, 112)));
+        LinearLayout words = Ui.column(this);
+        words.setPadding(Ui.dp(this, 16), 0, 0, 0);
+        words.addView(Ui.medium(this, L.t("Internal storage"), 12.5f, Ui.subtext));
+        FitText big = new FitText(this, 26);
+        big.setText(L.f("%s free", Ui.size(free)));
+        big.setTextColor(Ui.text);
+        big.setTypeface(android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD));
+        words.addView(big, new LinearLayout.LayoutParams(-1, -2));
         long used = total - free;
-        card.addView(Ui.label(this, L.f("%s used", Ui.size(used)) + "  ·  " + (total == 0 ? 0 : used * 100 / total) + "%  ·  " + Ui.size(total),
-                12, Ui.subtext));
-        bar = new Bar(this);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 8));
-        lp.setMargins(0, Ui.dp(this, 12), 0, 0);
-        card.addView(bar, lp);
+        words.addView(Ui.label(this, L.f("%s used", Ui.size(used)) + "  ·  " + Ui.size(total), 12, Ui.subtext));
+        TextView more = Ui.medium(this, L.t("Analyze") + "  ›", 13, Ui.accent);
+        more.setPadding(0, Ui.dp(this, 8), 0, 0);
+        words.addView(more);
+        top.addView(words, new LinearLayout.LayoutParams(0, -2, 1));
+        card.addView(top);
+        LinearLayout line = null;
+        for (int i = 0; i <= BAR_KINDS; i++) {
+            if (i % 2 == 0) {
+                line = Ui.row(this);
+                line.setPadding(0, i == 0 ? Ui.dp(this, 12) : Ui.dp(this, 5), 0, 0);
+                card.addView(line);
+            }
+            LinearLayout entry = Ui.row(this);
+            View dot = new View(this);
+            dot.setBackground(Ui.round(this, shade(i), 0, 3));
+            entry.addView(dot, new LinearLayout.LayoutParams(Ui.dp(this, 9), Ui.dp(this, 9)));
+            legend[i] = Ui.label(this, L.t(i == BAR_KINDS ? "Other" : NAMES[i]), 11.5f, Ui.subtext);
+            legend[i].setSingleLine();
+            legend[i].setPadding(Ui.dp(this, 7), 0, Ui.dp(this, 6), 0);
+            entry.addView(legend[i], new LinearLayout.LayoutParams(0, -2, 1));
+            line.addView(entry, new LinearLayout.LayoutParams(0, -2, 1));
+        }
+        if (line != null && BAR_KINDS % 2 == 0) line.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
         card.setContentDescription(L.t("Storage"));
+        Ui.ripple(card, false);
         card.setOnClickListener(v -> Opener.screen(this,
                 new Intent(this, AnalyzerActivity.class).putExtra("path", Places.home().getPath())));
         return card;
     }
+
+    private static int shade(int i) { return i == BAR_KINDS ? Ui.alpha(Ui.subtext, 0x99) : Ui.kindColor(KINDS[i]); }
 
     /** The way to the computer link, where it is easy to find. */
     private View computer() {
@@ -222,7 +251,13 @@ public class HomeActivity extends Activity {
             if (e.file.isFile()) top.add(e);
         }
         main.post(() -> {
-            bar.set(sizes, total - free, total);
+            ring.set(sizes, total - free, total);
+            long known = 0;
+            for (int i = 0; i < BAR_KINDS; i++) {
+                legend[i].setText(L.t(NAMES[i]) + "  " + Ui.size(sizes[i]));
+                known += sizes[i];
+            }
+            legend[BAR_KINDS].setText(L.t("Other") + "  " + Ui.size(Math.max(0, total - free - known)));
             latest.removeAllViews();
             latestHeading.setVisibility(top.isEmpty() ? View.GONE : View.VISIBLE);
             for (Index.Entry e : top)
@@ -238,15 +273,15 @@ public class HomeActivity extends Activity {
         super.onDestroy();
     }
 
-    /** Storage as one rounded bar: a color for each category, then everything else in use. */
-    private static final class Bar extends View {
+    /** Storage as a ring: a color for each category, then everything else in use. */
+    private static final class Ring extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Path clip = new Path();
+        private final RectF box = new RectF();
         private final float[] parts = new float[BAR_KINDS + 1];
-        private float shown;
+        private float shown, full;
         private boolean animated;
 
-        Bar(Context c) { super(c); }
+        Ring(Context c) { super(c); }
 
         void set(long[] sizes, long used, long total) {
             if (total <= 0) return;
@@ -256,9 +291,10 @@ public class HomeActivity extends Activity {
                 known += sizes[i];
             }
             parts[BAR_KINDS] = Math.max(0, used - known) / (float) total;
+            full = used / (float) total;
             if (!animated && Ui.animations(getContext())) {
                 android.animation.ValueAnimator a = android.animation.ValueAnimator.ofFloat(0f, 1f);
-                a.setDuration(400);
+                a.setDuration(600);
                 a.setInterpolator(new DecelerateInterpolator(2f));
                 a.addUpdateListener(v -> { shown = (float) v.getAnimatedValue(); invalidate(); });
                 a.start();
@@ -268,18 +304,26 @@ public class HomeActivity extends Activity {
         }
 
         @Override protected void onDraw(Canvas canvas) {
-            float w = getWidth(), h = getHeight();
-            clip.reset();
-            clip.addRoundRect(new RectF(0, 0, w, h), h / 2, h / 2, Path.Direction.CW);
-            canvas.clipPath(clip);
-            canvas.drawColor(Ui.raised);
-            float x = 0;
+            float thick = Ui.dp(getContext(), 13);
+            box.set(thick / 2, thick / 2, getWidth() - thick / 2, getHeight() - thick / 2);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(thick);
+            paint.setColor(Ui.raised);
+            canvas.drawArc(box, 0, 360, false, paint);
+            float from = -90;
             for (int i = 0; i < parts.length; i++) {
-                float width = parts[i] * w * shown;
-                paint.setColor(i == BAR_KINDS ? Ui.alpha(Ui.subtext, 0x99) : Ui.kindColor(KINDS[i]));
-                if (width > 0) canvas.drawRect(x, 0, x + width, h, paint);
-                x += width;
+                float sweep = parts[i] * 360 * shown;
+                paint.setColor(shade(i));
+                if (sweep > 0) canvas.drawArc(box, from, Math.max(0.6f, sweep - 1f), false, paint);
+                from += sweep;
             }
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(Ui.text);
+            paint.setTextAlign(Paint.Align.CENTER);
+            paint.setFakeBoldText(true);
+            paint.setTextSize(Ui.dp(getContext(), 21));
+            canvas.drawText(Math.round(full * 100) + "%", getWidth() / 2f, getHeight() / 2f + Ui.dp(getContext(), 7), paint);
+            paint.setFakeBoldText(false);
         }
     }
 }
