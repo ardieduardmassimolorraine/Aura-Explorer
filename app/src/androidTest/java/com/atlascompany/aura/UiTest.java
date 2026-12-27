@@ -50,7 +50,7 @@ public class UiTest {
         write(new File(root, "report.txt"), "copied by drag");
         for (String name : new String[]{"photo.jpg", "photo2.jpg", "clip.mp4", "song.mp3", "doc.pdf", "pass.rar", "tree.zip"})
             Fixtures.copy(name, root);
-        Ui.prefs(app).edit().clear().putInt("lang", 1)
+        Ui.prefs(app).edit().clear().putInt("lang", 1).putInt("zoom", 1)
                 .putString("last_0", root.getPath()).putString("last_1", target.getPath()).commit();
     }
 
@@ -110,6 +110,10 @@ public class UiTest {
     }
 
     private void drag(BySelector from, BySelector to) {
+        drag(from, to, 1100);
+    }
+
+    private void drag(BySelector from, BySelector to, int hold) {
         UiObject2 a = find(from), b = find(to);
         assertNotNull("drag source " + from, a);
         assertNotNull("drag target " + to, b);
@@ -117,7 +121,7 @@ public class UiTest {
         // Hold until the long press starts the drag, move, then let go.
         long down = SystemClock.uptimeMillis();
         touch(down, MotionEvent.ACTION_DOWN, p.x, p.y);
-        SystemClock.sleep(1100);
+        SystemClock.sleep(hold);
         for (int i = 1; i <= 30; i++) {
             touch(down, MotionEvent.ACTION_MOVE, p.x + (q.x - p.x) * i / 30f, p.y + (q.y - p.y) * i / 30f);
             SystemClock.sleep(16);
@@ -247,7 +251,7 @@ public class UiTest {
         tap(By.text("Places"));
         shot("23-places");
         device.pressBack();
-        tap(By.text("New"));
+        tap(By.desc("New"));
         shot("24-new");
         device.pressBack();
         tap(By.text("Analyze"));
@@ -295,7 +299,7 @@ public class UiTest {
         SystemClock.sleep(700);
         shot("41-four-panels-selection");
         tap(By.text("Copy to…"));
-        tap(By.textStartsWith("Panel 2"));
+        tap(By.textStartsWith("Panel 2   ·"));
         assertTrue(waitFor(new File(target, "report.txt")));
     }
 
@@ -430,9 +434,45 @@ public class UiTest {
         }
     }
 
+    @Test public void gridOfThreeInBothThemes() {
+        Ui.prefs(app).edit().remove("zoom").commit();
+        launch();
+        assertTrue("starts as a grid of three", Ui.zoom(app) == 3);
+        shot("70-midnight");
+        tap(By.desc("Panel 2"));
+        shot("71-midnight-panel2");
+        tap(By.desc("Panel 1"));
+        tap(By.desc("Add panel"));
+        assertNotNull("third panel", find(By.desc("Panel 3")));
+        shot("72-midnight-three");
+        tap(By.desc("Panel 1"));
+        row("notes.txt").longClick();
+        SystemClock.sleep(700);
+        shot("73-midnight-selection");
+        Ui.prefs(app).edit().putInt("theme", 1).putInt("panels", 0).commit();
+        launch();
+        shot("74-prisma");
+        tap(By.desc("Panel 2"));
+        shot("75-prisma-panel2");
+        tap(By.desc("Panel 1"));
+        row("notes.txt").longClick();
+        SystemClock.sleep(700);
+        shot("76-prisma-selection");
+    }
+
+    @Test public void holdingLongerCarriesToTheOtherPanel() {
+        Ui.prefs(app).edit().remove("zoom").putInt("drop", 1).commit();
+        launch();
+        row("report.txt");
+        // One single touch: hold, keep holding, then carry it to the other tab.
+        drag(By.text("report.txt"), By.desc("Panel 2"), 2600);
+        assertTrue("carried in one go", waitFor(new File(target, "report.txt")));
+    }
+
     @Test public void themesAndSpanish() {
         for (int theme = 1; theme < Ui.THEMES.length; theme++) {
             Ui.prefs(app).edit().putInt("theme", theme).commit();
+            Ui.prefs(app).edit().remove("zoom").commit();
             launch();
             shot("30-theme-" + Ui.THEMES[theme].name);
         }

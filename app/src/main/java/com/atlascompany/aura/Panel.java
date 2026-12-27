@@ -83,7 +83,7 @@ final class Panel {
     boolean searching;
     /** Selecting by tapping, switched on from the toolbar. */
     boolean picking;
-    final int color = Ui.accent;
+    final int color;
     private final SwipeRefreshLayout swipe;
 
     private final Context ctx;
@@ -110,6 +110,7 @@ final class Panel {
 
     Panel(Context c, Host host, File start, int number) {
         this.ctx = c;
+        this.color = Ui.panel(number);
         this.host = host;
         this.dir = start;
         view = Ui.column(c);
@@ -134,7 +135,7 @@ final class Panel {
         applyLayout();
         gestures();
         swipe = new SwipeRefreshLayout(c);
-        swipe.setColorSchemeColors(Ui.accent);
+        swipe.setColorSchemeColors(color);
         swipe.setProgressBackgroundColorSchemeColor(Ui.raised);
         swipe.addView(list, new ViewGroup.LayoutParams(-1, -1));
         swipe.setOnRefreshListener(this::reload);
@@ -153,7 +154,16 @@ final class Panel {
         grid = zoom >= 2;
         float width = ctx.getResources().getConfiguration().screenWidthDp;
         float cell = zoom == 2 ? 92 : zoom == 3 ? 118 : 170;
-        int columns = Math.max(zoom == 2 ? 4 : zoom == 3 ? 3 : 2, (int) (width / cell));
+        int least = zoom == 2 ? 4 : zoom == 3 ? 3 : 2;
+        // Side by side, each panel only has its share of the screen.
+        android.content.res.Configuration conf = ctx.getResources().getConfiguration();
+        if (conf.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE || conf.smallestScreenWidthDp >= 600) {
+            width = (width - 68) / Ui.panelCount(ctx);
+            least = zoom == 4 ? 1 : 2;
+        }
+        int columns = Math.max(least, (int) (width / cell));
+        int side = Ui.dp(ctx, grid ? 10 : 6);
+        list.setPadding(side, Ui.dp(ctx, 2), side, Ui.dp(ctx, 8));
         layout = grid ? new GridLayoutManager(ctx, columns) : new LinearLayoutManager(ctx);
         list.setLayoutManager(layout);
         list.setAdapter(adapter);
@@ -202,6 +212,7 @@ final class Panel {
                     sweeping = false;
                     pressX = e.getX();
                     pressY = e.getY();
+                    rv.removeCallbacks(carry);
                     // The pager behind only gets the finger once the movement is clearly sideways.
                     rv.getParent().requestDisallowInterceptTouchEvent(true);
                 } else if (action == MotionEvent.ACTION_MOVE && !sweeping && !pinching) {
@@ -216,7 +227,10 @@ final class Panel {
                 pinch.onTouchEvent(e);
                 if (pinching) return true;
                 if (sweeping && action == MotionEvent.ACTION_MOVE) return true;
-                if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) sweeping = false;
+                if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                    sweeping = false;
+                    rv.removeCallbacks(carry);
+                }
                 return false;
             }
 
@@ -227,13 +241,18 @@ final class Panel {
                 }
                 if (!sweeping) return;
                 if (e.getActionMasked() == MotionEvent.ACTION_MOVE) sweep(e.getX(), e.getY());
-                else if (e.getActionMasked() == MotionEvent.ACTION_UP || e.getActionMasked() == MotionEvent.ACTION_CANCEL) sweeping = false;
+                else if (e.getActionMasked() == MotionEvent.ACTION_UP || e.getActionMasked() == MotionEvent.ACTION_CANCEL) {
+                    sweeping = false;
+                    rv.removeCallbacks(carry);
+                }
             }
         });
     }
 
     private void sweep(float x, float y) {
         float dx = Math.abs(x - pressX), dy = Math.abs(y - pressY);
+        // Once the finger travels, this is a selection, not a pick-up.
+        if (Math.max(dx, dy) > 2 * ViewConfiguration.get(ctx).getScaledTouchSlop()) list.removeCallbacks(carry);
         int p = positionAt(x, y);
         // Pulled sideways in a list, or up over the folder tabs: the files are being carried somewhere.
         boolean aside = !grid && dx > Ui.dp(ctx, 40) && dx > dy;
@@ -252,6 +271,17 @@ final class Panel {
         list.post(edgeScroll);
         select(p);
     }
+
+    /** Still holding after the long press: the files come loose and can be carried to another panel. */
+    private final Runnable carry = new Runnable() {
+        @Override public void run() {
+            if (!sweeping || layout == null) return;
+            sweeping = false;
+            list.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+            View row = layout.findViewByPosition(anchor);
+            startDrag(row != null ? row : list);
+        }
+    };
 
     private final Runnable edgeScroll = new Runnable() {
         @Override public void run() {
@@ -349,7 +379,7 @@ final class Panel {
             File f = chain.get(i);
             boolean last = i == chain.size() - 1;
             String name = f.equals(Places.home()) ? L.t("Internal") : f.getName().isEmpty() ? "/" : f.getName();
-            if (i > 0) crumbs.addView(Ui.label(ctx, "/", 12, Ui.alpha(Ui.subtext, 0x80)));
+            if (i > 0) crumbs.addView(Ui.label(ctx, "›", 14, Ui.alpha(Ui.subtext, 0xA0)));
             TextView part = last ? Ui.medium(ctx, name, 13, Ui.text) : Ui.label(ctx, name, 13, Ui.subtext);
             part.setSingleLine();
             part.setGravity(Gravity.CENTER_VERTICAL);
@@ -646,14 +676,19 @@ final class Panel {
             LinearLayout row = cell ? Ui.column(ctx) : Ui.row(ctx);
             RecyclerView.LayoutParams lp = new RecyclerView.LayoutParams(-1, -2);
             row.setLayoutParams(lp);
+            if (cell) {
+                int gap = Ui.dp(ctx, 4);
+                lp.setMargins(gap, gap, gap, gap);
+                row.setMinimumHeight(Ui.dp(ctx, type == 4 ? 176 : type == 3 ? 134 : 110));
+            }
             int v = Ui.dp(ctx, compact ? 3 : cell ? 6 : 6);
             row.setPadding(Ui.dp(ctx, cell ? 4 : 10), v, Ui.dp(ctx, cell ? 4 : 10), v);
             Ui.ripple(row, false);
             ImageView icon = new ImageView(ctx);
-            int size = Ui.dp(ctx, type == 4 ? 112 : type == 3 ? 74 : type == 2 ? 52 : compact ? 30 : 42);
+            int size = Ui.dp(ctx, type == 4 ? 112 : type == 3 ? 68 : type == 2 ? 50 : compact ? 30 : 42);
             row.addView(icon, new LinearLayout.LayoutParams(size, size));
             LinearLayout texts = Ui.column(ctx);
-            TextView name = Ui.label(ctx, "", cell ? 11.5f : compact ? 13.5f : 15, Ui.text);
+            TextView name = cell ? Ui.medium(ctx, "", 12, Ui.text) : Ui.label(ctx, "", compact ? 13.5f : 15, Ui.text);
             name.setEllipsize(TextUtils.TruncateAt.MIDDLE);
             if (cell) name.setMaxLines(2);
             else name.setSingleLine();
@@ -662,7 +697,7 @@ final class Panel {
             texts.addView(name);
             texts.addView(info);
             if (cell) {
-                row.setGravity(Gravity.CENTER_HORIZONTAL);
+                row.setGravity(Gravity.CENTER);
                 name.setGravity(Gravity.CENTER);
                 info.setGravity(Gravity.CENTER);
                 texts.setPadding(0, Ui.dp(ctx, 4), 0, 0);
@@ -686,8 +721,15 @@ final class Panel {
             if (grid) h.info.setText(i.dir && FOLDER_SIZES.containsKey(i.file.getPath()) ? Ui.size(FOLDER_SIZES.get(i.file.getPath())) : i.dir ? Ui.items(i.count) : weight);
             else if (searching) h.info.setText(weight + "  ·  " + String.valueOf(i.file.getParent()).replace(Places.home().getPath(), L.t("Internal")));
             else h.info.setText(weight + "  ·  " + Ui.date(ctx, i.modified));
-            if (sel || i.file.equals(hover)) h.itemView.setBackground(Ui.round(ctx, Ui.alpha(color, 0x2E), 0, 6));
-            else h.itemView.setBackground(null);
+            boolean marked = sel || i.file.equals(hover);
+            if (grid) {
+                android.graphics.drawable.GradientDrawable card = Ui.round(ctx, Ui.surface, 0, 20);
+                if (marked) {
+                    card.setColor(androidx.core.graphics.ColorUtils.compositeColors(Ui.alpha(color, 0x2E), Ui.surface));
+                    card.setStroke(Ui.dp(ctx, 2), color);
+                }
+                h.itemView.setBackground(card);
+            } else h.itemView.setBackground(marked ? Ui.round(ctx, Ui.alpha(color, 0x2E), 0, 6) : null);
             Thumbs.bind(h.icon, i.file, i.dir, i.modified, sel, color);
             h.itemView.setOnClickListener(v -> {
                 int p = h.getBindingAdapterPosition();
@@ -710,6 +752,8 @@ final class Panel {
                 v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
                 list.getParent().requestDisallowInterceptTouchEvent(true);
                 toggle(i.file, p);
+                list.removeCallbacks(carry);
+                list.postDelayed(carry, 1200);
                 return true;
             });
         }

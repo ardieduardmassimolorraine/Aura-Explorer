@@ -78,7 +78,7 @@ final class L {
             "Open in panel", "Abrir en el panel", "Show in folder", "Mostrar en su carpeta", "Tap to enter. Hold for options.", "Toca para entrar. Mantén presionado para opciones.",
             "Delete forever?", "¿Borrar para siempre?", "This cannot be undone.", "No se puede deshacer.",
             "Appearance", "Apariencia", "Theme", "Tema", "Accent color", "Color principal", "Language", "Idioma", "Automatic", "Automático",
-            "Dark", "Oscuro", "Pure black", "Negro puro", "Graphite", "Grafito", "Light", "Claro",
+            "Dark", "Oscuro", "Pure black", "Negro puro", "Midnight", "Medianoche", "Prisma", "Prisma", "Add panel", "Añadir panel", "Graphite", "Grafito", "Light", "Claro",
             "Neon red", "Rojo neón", "Violet", "Violeta", "Cyan", "Cian", "Emerald", "Esmeralda", "Gold", "Dorado", "Blue", "Azul", "Pink", "Rosa", "Orange", "Naranja",
             "Animations", "Animaciones", "Compact list", "Lista compacta", "Panels", "Paneles", "Start panels in", "Los paneles inician en",
             "Last folder used", "La última carpeta usada", "Ask before copy or move", "Preguntar antes de copiar o mover",

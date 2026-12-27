@@ -35,13 +35,13 @@ public class SettingsActivity extends Activity {
         section("Appearance");
         LinearLayout theme = Ui.row(this);
         theme.addView(Ui.label(this, L.t("Theme"), 15, Ui.text), new LinearLayout.LayoutParams(0, -2, 1));
-        theme.addView(Ui.medium(this, L.t(Ui.theme.name), 13, Ui.accent));
+        theme.addView(Ui.medium(this, L.t(Ui.THEMES[Ui.themeIndex(this)].name), 13, Ui.accent));
         Ui.ripple(theme, false);
         theme.setOnClickListener(v -> Themes.pick(this));
         add(theme);
         choice("Language", "lang", new String[]{"Automatic", "English", "Español"});
         toggle("Animations", "anim", true);
-        choice("View", "zoom", new String[]{"Compact list", "List", "Small grid", "Medium grid", "Large grid"}, 1);
+        choice("View", "zoom", new String[]{"Compact list", "List", "Small grid", "Medium grid", "Large grid"}, 3);
 
         section("Panels");
         choice("Panels", "panels", new String[]{"2", "3", "4"}, 0);

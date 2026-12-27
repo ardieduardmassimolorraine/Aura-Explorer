@@ -3,6 +3,8 @@
     <style name="AppDark" parent="android:Theme.Material.NoActionBar" />
     <style name="AppLight" parent="android:Theme.Material.Light.NoActionBar" />
 
+    <style name="Midnight"><item name="android:colorAccent">#4FD2FF</item></style>
+    <style name="Prisma"><item name="android:colorAccent">#0B5FD1</item></style>
     <style name="Emerald"><item name="android:colorAccent">#3FAE86</item></style>
     <style name="Graphite"><item name="android:colorAccent">#8AA2BC</item></style>
     <style name="Ocean"><item name="android:colorAccent">#5A8BD6</item></style>

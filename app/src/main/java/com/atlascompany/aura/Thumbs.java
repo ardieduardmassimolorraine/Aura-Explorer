@@ -78,7 +78,7 @@ final class Thumbs {
 
     private static void picture(ImageView v, Bitmap b) {
         // The background gives the rounded outline the picture is clipped to.
-        v.setBackground(Ui.round(v.getContext(), 0x00000000, 0, 4));
+        v.setBackground(Ui.round(v.getContext(), 0x00000000, 0, 10));
         v.setClipToOutline(true);
         v.setScaleType(ImageView.ScaleType.CENTER_CROP);
         v.setImageBitmap(b);

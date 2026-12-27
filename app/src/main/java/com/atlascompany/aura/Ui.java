@@ -32,8 +32,11 @@ final class Ui {
         }
     }
 
-    /** Quiet, neutral backgrounds and one accent each: made to be looked at for a long time. */
+    /** Midnight for the dark, Prisma for the light; "Automatic" follows the phone. The quieter ones remain. */
     static final Theme[] THEMES = {
+            new Theme("Midnight", false, R.style.Midnight, 0xFF0B1022, 0xFF141B36, 0xFF171F3F, 0xFFF4F6FF, 0xFFA9B2D0, 0xFF2B3560, 0xFF4FD2FF),
+            new Theme("Prisma", true, R.style.Prisma, 0xFFF5F7FB, 0xFFFFFFFF, 0xFFEEF1F7, 0xFF111A2B, 0xFF5A6478, 0xFFE1E6F0, 0xFF0B5FD1),
+            new Theme("Automatic", false, R.style.Midnight, 0xFF0B1022, 0xFF141B36, 0xFF171F3F, 0xFFF4F6FF, 0xFFA9B2D0, 0xFF2B3560, 0xFF4FD2FF),
             new Theme("Emerald", false, R.style.Emerald, 0xFF101513, 0xFF171E1B, 0xFF212A26, 0xFFE4EAE7, 0xFF8B9A93, 0xFF242E2A, 0xFF3FAE86),
             new Theme("Graphite", false, R.style.Graphite, 0xFF121314, 0xFF191B1D, 0xFF232629, 0xFFE6E8EA, 0xFF92979D, 0xFF272A2E, 0xFF8AA2BC),
             new Theme("Ocean", false, R.style.Ocean, 0xFF10141A, 0xFF161C25, 0xFF202834, 0xFFE4E9F0, 0xFF8C97A8, 0xFF242C39, 0xFF5A8BD6),
@@ -43,6 +46,35 @@ final class Ui {
             new Theme("Daylight", true, R.style.Daylight, 0xFFF7F8F9, 0xFFFFFFFF, 0xFFECEFF2, 0xFF1C2024, 0xFF66707A, 0xFFE2E6EA, 0xFF2D6AAD),
             new Theme("Mint", true, R.style.Mint, 0xFFF5F8F6, 0xFFFFFFFF, 0xFFE9F0EC, 0xFF17211D, 0xFF617069, 0xFFDFE8E3, 0xFF1F7F5F),
     };
+
+    // Each panel has its own color: blue, pink or coral, green, amber or violet.
+    private static final int[] DARK_PANELS = {0xFF4FD2FF, 0xFFFF8AC2, 0xFF63E6B0, 0xFFFFD166};
+    private static final int[] DARK_BACKS = {0xFF2A7FB8, 0xFFB8487E, 0xFF2C9A73, 0xFFB58A1F};
+    private static final int[] DARK_TINTS = {0xFF122A48, 0xFF2E1C38, 0xFF11302F, 0xFF2E2920};
+    private static final int[] LIGHT_PANELS = {0xFF0B5FD1, 0xFFC2371A, 0xFF0B7A55, 0xFF6B3FD4};
+    private static final int[] LIGHT_FRONTS = {0xFF3F93FF, 0xFFFF6E4A, 0xFF22B47F, 0xFF9A74F0};
+
+    /** The first panel wears the theme's own color; the others are always told apart. */
+    static int panel(int i) {
+        return i == 0 ? accent : (light ? LIGHT_PANELS : DARK_PANELS)[i % 4];
+    }
+
+    static int panelTint(int i) {
+        return light || (i == 0 && accent != DARK_PANELS[0]) ? alpha(panel(i), 0x26) : DARK_TINTS[i % 4];
+    }
+
+    static int folderFront(int color) {
+        if (light) for (int i = 0; i < 4; i++) if (color == LIGHT_PANELS[i]) return LIGHT_FRONTS[i];
+        return color;
+    }
+
+    static int folderBack(int color) {
+        for (int i = 0; i < 4; i++) {
+            if (light && color == LIGHT_PANELS[i]) return color;
+            if (!light && color == DARK_PANELS[i]) return DARK_BACKS[i];
+        }
+        return shade(color, -0.35f);
+    }
 
     static Theme theme = THEMES[0];
     static int bg, surface, raised, text, subtext, accent, line;
@@ -64,6 +96,10 @@ final class Ui {
     static void apply(Activity a) {
         L.load(a);
         theme = THEMES[themeIndex(a)];
+        if (theme.name.equals("Automatic")) {
+            int night = a.getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
+            theme = THEMES[night == android.content.res.Configuration.UI_MODE_NIGHT_NO ? 1 : 0];
+        }
         light = theme.light;
         bg = theme.bg; surface = theme.surface; raised = theme.raised; text = theme.text; subtext = theme.subtext; line = theme.line;
         accent = theme.accent;
@@ -80,8 +116,8 @@ final class Ui {
 
     static int panelCount(Context c) { return 2 + Math.max(0, Math.min(2, prefs(c).getInt("panels", 0))); }
 
-    /** 0 compact list, 1 list, 2 to 4 grids with bigger and bigger icons. */
-    static int zoom(Context c) { return Math.max(0, Math.min(4, prefs(c).getInt("zoom", 1))); }
+    /** 0 compact list, 1 list, 2 to 4 grids with bigger and bigger icons. A grid of three is the start. */
+    static int zoom(Context c) { return Math.max(0, Math.min(4, prefs(c).getInt("zoom", 3))); }
 
     static boolean animations(Context c) { return prefs(c).getBoolean("anim", true); }
 
@@ -308,22 +344,22 @@ final class Ui {
 
     static int kindColor(int kind) {
         switch (kind) {
-            case IMAGE: return 0xFF4F9378;
-            case VIDEO: return 0xFF7A6EA8;
-            case AUDIO: return 0xFFB47D50;
-            case DOC: return 0xFF5479AD;
-            case ARCHIVE: return 0xFFA48C48;
-            case APK: return 0xFF4A8F88;
-            default: return 0xFF737C85;
+            case IMAGE: return light ? 0xFF0B7A55 : 0xFF63E6B0;
+            case VIDEO: return light ? 0xFF6B3FD4 : 0xFFB79CFF;
+            case AUDIO: return light ? 0xFFB4530F : 0xFFFFAE70;
+            case DOC: return light ? 0xFF1457D9 : 0xFF8FB8FF;
+            case ARCHIVE: return light ? 0xFF8A5A00 : 0xFFFFD166;
+            case APK: return light ? 0xFF08707F : 0xFF5EE0D2;
+            default: return light ? 0xFF5A6478 : 0xFFB8C0DA;
         }
     }
 
     static int colorFor(File f, boolean dir) {
         if (dir) return accent;
         String e = ext(f);
-        if (e.equals("pdf")) return 0xFFB25557;
-        if (e.startsWith("xls") || e.equals("csv") || e.equals("ods")) return 0xFF478760;
-        if (e.startsWith("ppt") || e.equals("odp")) return 0xFFB66A49;
+        if (e.equals("pdf")) return light ? 0xFFC02B3C : 0xFFFF8A96;
+        if (e.startsWith("xls") || e.equals("csv") || e.equals("ods")) return kindColor(IMAGE);
+        if (e.startsWith("ppt") || e.equals("odp")) return kindColor(AUDIO);
         return kindColor(kind(f));
     }
 }
