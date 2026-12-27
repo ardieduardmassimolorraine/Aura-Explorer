@@ -374,17 +374,20 @@ public class MainActivity extends Activity implements Panel.Host {
     private View tab(int index) {
         LinearLayout tab = Ui.column(this);
         tab.setContentDescription(L.f("Panel %d", index + 1));
-        tab.setGravity(Gravity.CENTER);
-        tab.setPadding(Ui.dp(this, 6), 0, Ui.dp(this, 6), 0);
+        // Midnight reads from the left, Prisma from the middle; both lines always line up.
+        int side = Ui.light ? Gravity.CENTER_HORIZONTAL : Gravity.START;
+        tab.setGravity(Gravity.CENTER_VERTICAL | side);
+        tab.setPadding(Ui.dp(this, 9), 0, Ui.dp(this, 9), 0);
         tabNumbers[index] = Ui.medium(this, L.f("Panel %d", index + 1), 13, Ui.text);
         tabNumbers[index].setSingleLine();
         tabNumbers[index].setTypeface(android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD));
         tabNames[index] = Ui.label(this, "", 11, Ui.subtext);
         tabNames[index].setSingleLine();
-        tabNames[index].setGravity(Gravity.CENTER);
+        tabNames[index].setGravity(side);
+        tabNumbers[index].setGravity(side);
         tabNames[index].setEllipsize(android.text.TextUtils.TruncateAt.END);
-        tab.addView(tabNumbers[index]);
-        tab.addView(tabNames[index]);
+        tab.addView(tabNumbers[index], new LinearLayout.LayoutParams(-1, -2));
+        tab.addView(tabNames[index], new LinearLayout.LayoutParams(-1, -2));
         tab.setOnClickListener(v -> show(index));
         tab.setOnDragListener((v, e) -> onTabDrag(index, e));
         tabs[index] = tab;
