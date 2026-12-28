@@ -14,7 +14,7 @@ concurrency:
 
 env:
   # Fingerprint of the signing key. Once set, a build signed with anything else is never released.
-  SIGNER: ''
+  SIGNER: '3ba9477edb1d7db6f84f4c6f9a8383a1dde899c1013bd9d1a296213a2e78a14a'
 
 jobs:
   windows:
