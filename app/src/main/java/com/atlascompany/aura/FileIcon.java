@@ -82,10 +82,8 @@ final class FileIcon extends Drawable {
         paint.setColor(c);
     }
 
-    /** A plain folder with some depth: a soft shadow, a darker back and a front lit from above. */
+    /** A plain folder: a darker back and an almost flat front. */
     private void drawFolder(Canvas c) {
-        fill(0x30000000);
-        c.drawRoundRect(3, 17, 45, 45.6f, 7, 7, paint);
         path.reset();
         path.moveTo(2, 10);
         path.quadTo(2, 4.4f, 7.6f, 4.4f);
@@ -99,12 +97,10 @@ final class FileIcon extends Drawable {
         fill(Ui.folderBack(color));
         c.drawPath(path, paint);
         int front = Ui.folderFront(color);
-        if (face == null) face = new LinearGradient(0, 15, 0, 44, Ui.shade(front, 0.22f), Ui.shade(front, -0.08f), Shader.TileMode.CLAMP);
+        if (face == null) face = new LinearGradient(0, 15, 0, 44, Ui.shade(front, 0.08f), Ui.shade(front, -0.04f), Shader.TileMode.CLAMP);
         fill(front);
         paint.setShader(face);
-        c.drawRoundRect(2, 15, 46, 44, 6.5f, 6.5f, paint);
-        fill(0x66FFFFFF);
-        c.drawRoundRect(6.5f, 15.9f, 41.5f, 17, 0.6f, 0.6f, paint);
+        c.drawRoundRect(2, 15, 46, 44, 4.5f, 4.5f, paint);
     }
 
     /** A sheet with a turned corner, or a box for packages, with its type on a solid label. */
@@ -112,7 +108,7 @@ final class FileIcon extends Drawable {
         int body = androidx.core.graphics.ColorUtils.compositeColors(Ui.alpha(color, Ui.light ? 0x1C : 0x30), Ui.surface);
         path.reset();
         if (square) {
-            path.addRoundRect(7, 7, 41, 41, 9, 9, Path.Direction.CW);
+            path.addRoundRect(7, 7, 41, 41, 6, 6, Path.Direction.CW);
         } else {
             path.moveTo(10, 8);
             path.quadTo(10, 4, 14, 4);

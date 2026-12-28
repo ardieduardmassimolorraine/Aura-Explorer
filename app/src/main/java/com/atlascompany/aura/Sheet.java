@@ -165,12 +165,35 @@ final class Sheet {
         return b;
     }
 
+    /** Three answers, or long ones, go one under another so that none leaves the box. */
+    private void fitButtons(int width) {
+        int free = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
+        int needed = buttons.getPaddingLeft() + buttons.getPaddingRight();
+        for (int i = 0; i < buttons.getChildCount(); i++) {
+            buttons.getChildAt(i).measure(free, free);
+            needed += buttons.getChildAt(i).getMeasuredWidth() + Ui.dp(c, 8);
+        }
+        if (buttons.getChildCount() < 3 && needed <= width) return;
+        java.util.List<View> all = new java.util.ArrayList<>();
+        for (int i = buttons.getChildCount() - 1; i >= 0; i--) all.add(buttons.getChildAt(i));
+        buttons.removeAllViews();
+        buttons.setOrientation(LinearLayout.VERTICAL);
+        buttons.setPadding(Ui.dp(c, 18), Ui.dp(c, 10), Ui.dp(c, 18), Ui.dp(c, 4));
+        for (View b : all) {
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+            lp.setMargins(0, Ui.dp(c, 4), 0, Ui.dp(c, 4));
+            buttons.addView(b, lp);
+        }
+    }
+
     Sheet show() {
+        int width = Math.min(c.getResources().getDisplayMetrics().widthPixels - Ui.dp(c, 40), Ui.dp(c, 440));
+        fitButtons(width);
         dialog.show();
         Window w = dialog.getWindow();
         w.setBackgroundDrawable(new ColorDrawable(0));
         w.setGravity(Gravity.CENTER);
-        w.setLayout(Math.min(c.getResources().getDisplayMetrics().widthPixels - Ui.dp(c, 40), Ui.dp(c, 440)), -2);
+        w.setLayout(width, -2);
         w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
         w.setDimAmount(0.55f);
         w.setWindowAnimations(Ui.animations(c) ? R.style.DialogAnimation : 0);

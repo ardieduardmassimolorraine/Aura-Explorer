@@ -57,6 +57,7 @@ public class AnalyzerActivity extends Activity {
     private TextView header;
     private final TextView[] chips = new TextView[3];
     private ProgressBar spinner;
+    private SpaceMap map;
 
     private final BaseAdapter adapter = new BaseAdapter() {
         public int getCount() { return rows.size(); }
@@ -127,6 +128,16 @@ public class AnalyzerActivity extends Activity {
         header = Ui.label(this, "", 12, Ui.subtext);
         header.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 14), Ui.dp(this, 8));
         top.addView(header);
+        map = new SpaceMap(this);
+        map.setVisibility(View.GONE);
+        map.onOpen(f -> {
+            if (!ready) return;
+            if (f.isDirectory()) { dir = f; show(); }
+            else Opener.goTo(this, "reveal", f);
+        });
+        LinearLayout.LayoutParams mapped = new LinearLayout.LayoutParams(-1, Ui.dp(this, 210));
+        mapped.setMargins(Ui.dp(this, 13), 0, Ui.dp(this, 13), Ui.dp(this, 8));
+        top.addView(map, mapped);
         spinner = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         spinner.setIndeterminate(true);
         top.addView(spinner, new LinearLayout.LayoutParams(-1, -2));
@@ -168,6 +179,7 @@ public class AnalyzerActivity extends Activity {
     /** Compares contents, but only among files that have exactly the same size. */
     private void findCopies() {
         ready = false;
+        map.setVisibility(View.GONE);
         rows.clear();
         adapter.notifyDataSetChanged();
         spinner.setVisibility(View.VISIBLE);
@@ -336,6 +348,12 @@ public class AnalyzerActivity extends Activity {
             header.setText(shorten(shown) + "  ·  " + L.f("%s used", Ui.size(total))
                     + "  ·  " + L.f("%s free", Ui.size(root.getFreeSpace())) + "\n" + L.t("Tap to enter. Hold for options."));
         }
+        if (mode == FOLDERS) {
+            List<File> files = new ArrayList<>();
+            List<Long> heavy = new ArrayList<>();
+            for (Entry e : rows) { files.add(e.file); heavy.add(e.size); }
+            map.set(files, heavy);
+        } else map.setVisibility(View.GONE);
         adapter.notifyDataSetChanged();
     }
 

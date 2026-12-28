@@ -584,4 +584,29 @@ public class UiTest {
         assertTrue(waitFor(new File(target, "photo.jpg")));
     }
 
+
+    @Test public void trashButtonsStayInsideTheBox() {
+        launch();
+        row("report.txt").longClick();
+        SystemClock.sleep(700);
+        tap(By.text("Delete"));
+        SystemClock.sleep(700);
+        shot("87-delete");
+        android.graphics.Rect trash = find(By.text("To Trash")).getVisibleBounds();
+        android.graphics.Rect cancel = find(By.text("Cancel")).getVisibleBounds();
+        assertTrue("stacked", trash.bottom <= cancel.top);
+        assertTrue("inside", trash.left > 0 && trash.right < device.getDisplayWidth());
+        tap(By.text("To Trash"));
+        SystemClock.sleep(1500);
+        assertTrue(!new File(root, "report.txt").exists());
+    }
+
+    @Test public void theStorageMapShows() {
+        launch();
+        tap(By.text("Analyze"));
+        find(By.desc("Storage map"));
+        SystemClock.sleep(700);
+        shot("88-storage-map");
+    }
+
 }

@@ -131,7 +131,10 @@ final class Panel {
         crumbs = Ui.row(c);
         crumbs.setPadding(Ui.dp(c, 12), 0, Ui.dp(c, 16), 0);
         crumbScroll.addView(crumbs);
-        view.addView(crumbScroll, new LinearLayout.LayoutParams(-1, Ui.dp(c, 36)));
+        crumbScroll.setBackgroundColor(Ui.panelTint(number));
+        LinearLayout.LayoutParams path = new LinearLayout.LayoutParams(-1, Ui.dp(c, 40));
+        path.bottomMargin = Ui.dp(c, 4);
+        view.addView(crumbScroll, path);
 
         // Each panel is its own workspace: its number and color, what it holds, and how it is shown.
         LinearLayout info = Ui.row(c);

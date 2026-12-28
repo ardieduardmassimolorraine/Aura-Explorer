@@ -292,12 +292,11 @@ public class MainActivity extends Activity implements Panel.Host {
         tabRow = Ui.row(this);
         for (int i = 0; i < panels.length; i++) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.dp(this, 54), 1);
-            lp.setMargins(Ui.dp(this, 3), 0, Ui.dp(this, 3), 0);
+            lp.setMargins(Ui.dp(this, 1), 0, Ui.dp(this, 1), 0);
             tabRow.addView(tab(i), lp);
         }
         if (panels.length < 4) {
             ImageView plus = Ui.iconButton(this, R.drawable.ic_add, "Add panel", v -> addPanel());
-            plus.setBackground(Ui.round(this, Ui.surface, Ui.line, 16));
             int p = Ui.dp(this, 11);
             plus.setPadding(p, p, p, p);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(this, 46), Ui.dp(this, 54));
@@ -305,7 +304,7 @@ public class MainActivity extends Activity implements Panel.Host {
             tabRow.addView(plus, lp);
         }
         LinearLayout.LayoutParams strip = new LinearLayout.LayoutParams(-1, -2);
-        strip.setMargins(Ui.dp(this, 11), Ui.dp(this, 4), Ui.dp(this, 11), Ui.dp(this, 6));
+        strip.setMargins(Ui.dp(this, 8), Ui.dp(this, 4), Ui.dp(this, 8), 0);
         root.addView(tabRow, strip);
 
         container = new FrameLayout(this);
@@ -325,7 +324,7 @@ public class MainActivity extends Activity implements Panel.Host {
     /** A floating bar at the bottom. */
     private LinearLayout dock() {
         LinearLayout bar = Ui.row(this);
-        bar.setBackground(Ui.round(this, Ui.light ? Ui.surface : Ui.raised, Ui.light ? Ui.line : Ui.line, 26));
+        bar.setBackground(Ui.round(this, Ui.light ? Ui.surface : Ui.raised, Ui.line, 18));
         if (Ui.light) bar.setElevation(Ui.dp(this, 6));
         bar.setMinimumHeight(Ui.dp(this, 58));
         bar.setPadding(Ui.dp(this, 6), Ui.dp(this, 2), Ui.dp(this, 6), Ui.dp(this, 2));
@@ -413,7 +412,7 @@ public class MainActivity extends Activity implements Panel.Host {
         tab.setContentDescription(L.f("Panel %d", index + 1));
         int side = Gravity.START;
         tab.setGravity(Gravity.CENTER_VERTICAL | side);
-        tab.setPadding(Ui.dp(this, 9), 0, Ui.dp(this, 9), 0);
+        tab.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 8), 0);
         tabNumbers[index] = Ui.medium(this, L.f("Panel %d", index + 1), 13, Ui.text);
         tabNumbers[index].setSingleLine();
         tabNumbers[index].setTypeface(android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD));
@@ -434,10 +433,12 @@ public class MainActivity extends Activity implements Panel.Host {
     private void paintTab(int i) {
         boolean on = i == active;
         int color = panels[i].color;
-        android.graphics.drawable.GradientDrawable d = Ui.round(this, on ? Ui.panelTint(i) : Ui.surface, 0, 18);
-        d.setStroke(Ui.dp(this, on ? 2 : 1), on ? color : Ui.line);
+        // The tab in front is one piece with the path below it: that is the space being worked in.
+        android.graphics.drawable.GradientDrawable d = Ui.round(this, on ? Ui.panelTint(i) : 0, 0, 0);
+        float r = Ui.dp(this, 12);
+        d.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
         tabs[i].setBackground(d);
-        tabNumbers[i].setTextColor(color);
+        tabNumbers[i].setTextColor(on ? color : Ui.alpha(color, 0xA8));
         tabNames[i].setTextColor(Ui.alpha(Ui.text, 0xC8));
         tabs[i].setSelected(on);
         int picked = panels[i].selected.size();
@@ -737,7 +738,10 @@ public class MainActivity extends Activity implements Panel.Host {
         for (int i = 0; i < panels.length; i++) {
             paintTab(i);
             // Side by side, a thin line shows which panel the buttons act on.
-            if (wide()) panels[i].view.setBackground(Ui.round(this, Ui.bg, i == active ? Ui.alpha(panels[i].color, 0xB0) : Ui.line, 14));
+            if (wide()) {
+                panels[i].view.setBackground(Ui.round(this, Ui.bg, i == active ? Ui.alpha(panels[i].color, 0xB0) : Ui.line, 14));
+                panels[i].view.setClipToOutline(true);
+            }
         }
         title.setText(selecting ? L.f("%d selected", n) : "AURA EXPLORER");
         subtitle.setVisibility(selecting ? View.GONE : View.VISIBLE);
@@ -1270,9 +1274,14 @@ public class MainActivity extends Activity implements Panel.Host {
         Sheet s = new Sheet(this, L.f("Delete %d item(s)?", files.size()));
         s.message(L.t("Trash keeps them recoverable. Deleting forever cannot be undone."));
         s.button(L.t("Cancel"), false, null);
-        s.button(L.t("Delete forever"), !canTrash, () -> job(L.f("Deleting %s", summary(files)), "", (cancel, p) -> {
-            for (File f : files) FileOps.delete(f, cancel, p);
-        }));
+        TextView forever = s.addButton(L.t("Delete forever"), !canTrash);
+        if (canTrash) forever.setTextColor(0xFFE5707B);
+        forever.setOnClickListener(v -> {
+            s.dialog.dismiss();
+            job(L.f("Deleting %s", summary(files)), "", (cancel, p) -> {
+                for (File f : files) FileOps.delete(f, cancel, p);
+            });
+        });
         if (canTrash) s.button(L.t("To Trash"), true, () -> {
             List<File[]> back = new ArrayList<>();
             Tasks.Task t = job(L.f("Moving %s to Trash", summary(files)), "", (cancel, p) -> {
@@ -1532,7 +1541,7 @@ public class MainActivity extends Activity implements Panel.Host {
 
     private void buildMini(LinearLayout root) {
         mini = Ui.row(this);
-        mini.setBackground(Ui.round(this, Ui.raised, Ui.alpha(Ui.accent, 0x55), 18));
+        mini.setBackground(Ui.round(this, Ui.raised, Ui.alpha(Ui.accent, 0x55), 14));
         mini.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4));
         ImageView note = new ImageView(this);
         note.setImageResource(R.drawable.ic_audio);
