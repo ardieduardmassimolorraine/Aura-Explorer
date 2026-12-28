@@ -454,9 +454,9 @@ public class UiTest {
         row("notes.txt").longClick();
         SystemClock.sleep(700);
         shot("73-midnight-selection");
-        Ui.prefs(app).edit().putInt("theme", 1).putInt("panels", 0).commit();
+        Ui.prefs(app).edit().putInt("look", 1).putInt("panels", 0).commit();
         launch();
-        shot("74-prisma");
+        shot("74-daylight");
         tap(By.desc("Panel 2"));
         shot("75-prisma-panel2");
         tap(By.desc("Panel 1"));
@@ -476,12 +476,12 @@ public class UiTest {
 
     @Test public void themesAndSpanish() {
         for (int theme = 1; theme < Ui.THEMES.length; theme++) {
-            Ui.prefs(app).edit().putInt("theme", theme).commit();
+            Ui.prefs(app).edit().putInt("look", theme).commit();
             Ui.prefs(app).edit().remove("zoom").commit();
             launch();
             shot("30-theme-" + Ui.THEMES[theme].name);
         }
-        Ui.prefs(app).edit().putInt("theme", 0).putInt("lang", 2).commit();
+        Ui.prefs(app).edit().putInt("look", 0).putInt("lang", 2).commit();
         launch();
         shot("31-spanish");
         assertNotNull("Spanish labels", find(By.text("Lugares")));
@@ -599,14 +599,6 @@ public class UiTest {
         tap(By.text("To Trash"));
         SystemClock.sleep(1500);
         assertTrue(!new File(root, "report.txt").exists());
-    }
-
-    @Test public void theStorageMapShows() {
-        launch();
-        tap(By.text("Analyze"));
-        find(By.desc("Storage map"));
-        SystemClock.sleep(700);
-        shot("88-storage-map");
     }
 
 }

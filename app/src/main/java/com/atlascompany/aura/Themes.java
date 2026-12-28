@@ -52,7 +52,7 @@ final class Themes {
         card.setPadding(Ui.dp(a, 5), Ui.dp(a, 5), Ui.dp(a, 5), Ui.dp(a, 5));
         card.setContentDescription(Ui.THEMES[i].name);
         ImageView picture = new ImageView(a);
-        picture.setImageDrawable(new Preview(Ui.THEMES[i], Ui.THEMES[i].name.equals("Automatic") ? Ui.THEMES[1] : null));
+        picture.setImageDrawable(new Preview(Ui.THEMES[i], null));
         int ring = Ui.dp(a, 3);
         picture.setPadding(ring, ring, ring, ring);
         picture.setBackground(Ui.round(a, 0, on ? Ui.accent : Ui.line, 14));
@@ -67,7 +67,7 @@ final class Themes {
     }
 
     static void apply(Activity a, int index) {
-        Ui.prefs(a).edit().putInt("theme", index).apply();
+        Ui.prefs(a).edit().putInt("look", index).apply();
         fadeFrom(a);
         a.recreate();
     }

@@ -131,10 +131,7 @@ final class Panel {
         crumbs = Ui.row(c);
         crumbs.setPadding(Ui.dp(c, 12), 0, Ui.dp(c, 16), 0);
         crumbScroll.addView(crumbs);
-        crumbScroll.setBackgroundColor(Ui.panelTint(number));
-        LinearLayout.LayoutParams path = new LinearLayout.LayoutParams(-1, Ui.dp(c, 40));
-        path.bottomMargin = Ui.dp(c, 4);
-        view.addView(crumbScroll, path);
+        view.addView(crumbScroll, new LinearLayout.LayoutParams(-1, Ui.dp(c, 36)));
 
         // Each panel is its own workspace: its number and color, what it holds, and how it is shown.
         LinearLayout info = Ui.row(c);
@@ -819,8 +816,7 @@ final class Panel {
             LinearLayout texts = Ui.column(ctx);
             TextView name = cell ? Ui.medium(ctx, "", 12, Ui.text) : Ui.label(ctx, "", compact ? 13.5f : 15, Ui.text);
             name.setEllipsize(TextUtils.TruncateAt.MIDDLE);
-            if (cell) name.setMaxLines(2);
-            else name.setSingleLine();
+            name.setSingleLine();
             TextView info = Ui.label(ctx, "", cell ? 10 : 11.5f, Ui.subtext);
             info.setSingleLine();
             texts.addView(name);

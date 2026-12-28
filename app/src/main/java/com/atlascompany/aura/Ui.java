@@ -36,20 +36,10 @@ final class Ui {
         }
     }
 
-    /** Midnight for the dark, Prisma for the light; "Automatic" follows the phone. The quieter ones remain. */
+    /** One dark look and one light look. */
     static final Theme[] THEMES = {
-            new Theme("Midnight", false, R.style.Midnight, 0xFF0B1022, 0xFF141B36, 0xFF171F3F, 0xFFF4F6FF, 0xFFA9B2D0, 0xFF2B3560, 0xFF4FD2FF, 0xFFD9B46A, 0xFF62C6A2, 0xFF9D93E6),
-            new Theme("Prisma", true, R.style.Prisma, 0xFFF5F7FB, 0xFFFFFFFF, 0xFFEEF1F7, 0xFF111A2B, 0xFF5A6478, 0xFFE1E6F0, 0xFF0B5FD1, 0xFF8C6410, 0xFF0B7A55, 0xFF5B4BB7),
-            new Theme("Automatic", false, R.style.Midnight, 0xFF0B1022, 0xFF141B36, 0xFF171F3F, 0xFFF4F6FF, 0xFFA9B2D0, 0xFF2B3560, 0xFF4FD2FF, 0xFFD9B46A, 0xFF62C6A2, 0xFF9D93E6),
-            new Theme("Emerald", false, R.style.Emerald, 0xFF101513, 0xFF171E1B, 0xFF212A26, 0xFFE4EAE7, 0xFF8B9A93, 0xFF242E2A, 0xFF3FAE86, 0xFFC2A05A, 0xFF6A96D6, 0xFF9D93E6),
-            new Theme("Graphite", false, R.style.Graphite, 0xFF121314, 0xFF191B1D, 0xFF232629, 0xFFE6E8EA, 0xFF92979D, 0xFF272A2E, 0xFF8AA2BC, 0xFFC2A05A, 0xFF72A890, 0xFF9D93E6),
-            new Theme("Sapphire", false, R.style.Ocean, 0xFF10141A, 0xFF161C25, 0xFF202834, 0xFFE4E9F0, 0xFF8C97A8, 0xFF242C39, 0xFF5A8BD6, 0xFFC2A05A, 0xFF55AAA0, 0xFF9D93E6),
-            new Theme("Ruby", false, R.style.Ruby, 0xFF141112, 0xFF1C1719, 0xFF272023, 0xFFEDE6E8, 0xFFA09296, 0xFF2D2528, 0xFFC4515F, 0xFFC2A05A, 0xFF9D93E6, 0xFF68A58E),
-            new Theme("Gold", false, R.style.Gold, 0xFF131210, 0xFF1B1916, 0xFF26231E, 0xFFECE8DF, 0xFF9E978A, 0xFF2B2822, 0xFFBE9A55, 0xFF9D93E6, 0xFF68A58E, 0xFFC07A52),
-            new Theme("Obsidian", false, R.style.Black, 0xFF000000, 0xFF0C0D0E, 0xFF17191B, 0xFFE6E8EA, 0xFF888E94, 0xFF1D2023, 0xFF4C93C9, 0xFFC2A05A, 0xFF68A58E, 0xFF9D93E6),
-            new Theme("Daylight", true, R.style.Daylight, 0xFFF7F8F9, 0xFFFFFFFF, 0xFFECEFF2, 0xFF1C2024, 0xFF66707A, 0xFFE2E6EA, 0xFF2D6AAD, 0xFF8A6512, 0xFF1F7F5F, 0xFF5B4BB7),
-            new Theme("Mint", true, R.style.Mint, 0xFFF5F8F6, 0xFFFFFFFF, 0xFFE9F0EC, 0xFF17211D, 0xFF617069, 0xFFDFE8E3, 0xFF1F7F5F, 0xFF8A6512, 0xFF2D6AAD, 0xFF5B4BB7),
-            new Theme("Nebula", false, R.style.Nebula, 0xFF0D0A1B, 0xFF17122E, 0xFF201A3E, 0xFFF2EFFF, 0xFFABA3CC, 0xFF2F2756, 0xFFB79CFF, 0xFF78B4E0, 0xFFD9B46A, 0xFF6FC7B0),
+            new Theme("Midnight", false, R.style.Midnight, 0xFF0B1022, 0xFF141B36, 0xFF171F3F, 0xFFF4F6FF, 0xFFA9B2D0, 0xFF2B3560, 0xFF4FD2FF, 0xFFD9B46A, 0xFF62C6A2, 0xFFC98A5B),
+            new Theme("Daylight", true, R.style.Daylight, 0xFFF7F8F9, 0xFFFFFFFF, 0xFFECEFF2, 0xFF1C2024, 0xFF66707A, 0xFFE2E6EA, 0xFF2D6AAD, 0xFF8A6512, 0xFF1F7F5F, 0xFFA85A2A),
     };
 
     /** The colors of the panels follow the theme. */
@@ -71,22 +61,21 @@ final class Ui {
         return c.getSharedPreferences("aura", Context.MODE_PRIVATE);
     }
 
-    static int themeIndex(Context c) { return Math.max(0, Math.min(THEMES.length - 1, prefs(c).getInt("theme", 0))); }
+    static int themeIndex(Context c) {
+        // Versions before 3.6 had more themes; their light ones become Daylight.
+        int was = prefs(c).getInt("theme", 0);
+        int fallback = was == 1 || was == 9 || was == 10 ? 1 : 0;
+        return Math.max(0, Math.min(THEMES.length - 1, prefs(c).getInt("look", fallback)));
+    }
 
     static String themeKey(Context c) {
-        int night = c.getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
-        boolean follows = THEMES[themeIndex(c)].name.equals("Automatic");
-        return themeIndex(c) + ":" + prefs(c).getInt("lang", 0) + ":" + panelCount(c) + ":" + (follows ? night : 0);
+        return themeIndex(c) + ":" + prefs(c).getInt("lang", 0) + ":" + panelCount(c);
     }
 
     /** Call before super.onCreate. */
     static void apply(Activity a) {
         L.load(a);
         theme = THEMES[themeIndex(a)];
-        if (theme.name.equals("Automatic")) {
-            int night = a.getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
-            theme = THEMES[night == android.content.res.Configuration.UI_MODE_NIGHT_NO ? 1 : 0];
-        }
         light = theme.light;
         bg = theme.bg; surface = theme.surface; raised = theme.raised; text = theme.text; subtext = theme.subtext; line = theme.line;
         accent = theme.accent;
@@ -348,6 +337,7 @@ final class Ui {
     static int colorFor(File f, boolean dir) {
         if (dir) return accent;
         String e = ext(f);
+        if (e.equals("txt") || e.equals("md") || e.equals("log")) return light ? 0xFF6E747E : 0xFF9298A6;
         if (e.equals("pdf")) return light ? 0xFFC02B3C : 0xFFD39098;
         if (e.startsWith("xls") || e.equals("csv") || e.equals("ods")) return kindColor(IMAGE);
         if (e.startsWith("ppt") || e.equals("odp")) return kindColor(AUDIO);
