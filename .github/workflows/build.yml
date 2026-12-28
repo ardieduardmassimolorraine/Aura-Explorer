@@ -10,7 +10,11 @@ permissions:
 
 concurrency:
   group: build-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
+
+env:
+  # Fingerprint of the signing key. Once set, a build signed with anything else is never released.
+  SIGNER: ''
 
 jobs:
   windows:
@@ -83,11 +87,41 @@ jobs:
           name: windows
           path: windows
 
+      # The key lives in a draft release, which only people with write access to the repository can see.
+      - name: Get the signing key
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.aura
+          title="SIGNING KEY - never publish"
+          ids=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq ".[] | select(.draft and .name == \"$title\") | .assets[] | select(.name == \"aura.keystore\") | .id")
+          id=${ids%%$'\n'*}
+          if [ -n "$id" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/releases/assets/$id" -H 'Accept: application/octet-stream' > ~/.aura/aura.keystore
+          else
+            if [ -n "$SIGNER" ]; then echo "The signing key is missing; refusing to make a different one."; exit 1; fi
+            keytool -genkeypair -keystore ~/.aura/aura.keystore -storetype PKCS12 -storepass android -keypass android \
+              -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10950 -dname "CN=Aura Explorer,O=Atlas Company"
+            gh release create aura-signing-key ~/.aura/aura.keystore --draft --target "$GITHUB_SHA" --title "$title" \
+              --notes "Private key that lets new versions of Aura Explorer install over the old one. Keep this as a draft: publishing it exposes the key, deleting it breaks updates."
+          fi
+          echo "AURA_KEYSTORE=$HOME/.aura/aura.keystore" >> "$GITHUB_ENV"
+
       - name: Build for phones
         run: |
           set -o pipefail
           gradle :app:assembleDebug --stacktrace 2>&1 | tee -a build.log
           cp app/build/outputs/apk/debug/app-debug.apk AuraExplorer.apk
+
+      - name: Check the signature
+        run: |
+          signer=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
+          found=$("$signer" verify --print-certs AuraExplorer.apk | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)
+          echo "signed with $found" | tee -a build.log
+          test -n "$found"
+          test -z "$SIGNER" || test "$found" = "$SIGNER"
 
       - name: Make the test files
         run: |
@@ -100,6 +134,8 @@ jobs:
         run: |
           set -o pipefail
           gradle :app:assembleDebug :app:assembleDebugAndroidTest -PtestAbi=x86_64 --stacktrace 2>&1 | tee -a build.log
+          # Nothing after this needs the key, so it does not stay on the machine.
+          rm -f ~/.aura/aura.keystore
 
       - name: Allow hardware acceleration
         run: |
@@ -125,7 +161,7 @@ jobs:
         run: |
           TAG="v3.6.0-build${{ github.run_number }}"
           gh release create "$TAG" AuraExplorer.apk windows/AuraExplorer-PC-Windows.zip --target "$GITHUB_SHA" \
-            --title "Aura Explorer 3.6.0" --notes "Atlas Company. Uninstall any earlier Aura Explorer first (your files are not touched), then open AuraExplorer.apk on your phone. For your Windows computer download AuraExplorer-PC-Windows.zip, unzip it and open Aura Explorer.exe."
+            --title "Aura Explorer 3.6.0" --notes "Atlas Company. Open AuraExplorer.apk on your phone. Only if version 3.5 or earlier is installed, uninstall it this one time first (your files are not touched). For your Windows computer download AuraExplorer-PC-Windows.zip, unzip it and open Aura Explorer.exe."
 
       - name: Save test results
         if: always()
