@@ -2,7 +2,11 @@ package com.atlascompany.aura;
 
 import android.content.ClipData;
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapShader;
 import android.graphics.Canvas;
+import android.graphics.Matrix;
+import android.graphics.Shader;
 import android.graphics.Paint;
 import android.graphics.Point;
 import android.graphics.drawable.Drawable;
@@ -720,64 +724,62 @@ final class Panel {
         }
     }
 
-    /** What travels under the finger: a small card with the file, stacked when there are several. */
+    /** What travels under the finger: the thing itself, its picture or its icon, nothing around it. */
     private void startDrag(View v) {
         List<File> files = new ArrayList<>(selected);
         if (files.isEmpty()) return;
-        File first = files.get(0);
-        int count = files.size();
-        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        android.text.TextPaint words = new android.text.TextPaint(Paint.ANTI_ALIAS_FLAG);
-        int w = Ui.dp(ctx, 232), h = Ui.dp(ctx, 74), step = Ui.dp(ctx, 6);
-        int cardW = w - 2 * step, cardH = h - 2 * step;
-        words.setTextSize(Ui.dp(ctx, 14));
-        words.setFakeBoldText(true);
-        words.setColor(Ui.text);
-        String name = TextUtils.ellipsize(first.getName(), words, cardW - Ui.dp(ctx, 76), TextUtils.TruncateAt.MIDDLE).toString();
-        String below = count > 1 ? L.f("and %d more", count - 1) : first.isDirectory() ? L.t("Folder") : Ui.size(first.length());
-        Drawable icon = FileIcon.of(first, first.isDirectory(), color, false);
-        icon.setBounds(Ui.dp(ctx, 10), step * 2 + (cardH - Ui.dp(ctx, 42)) / 2,
-                Ui.dp(ctx, 52), step * 2 + (cardH - Ui.dp(ctx, 42)) / 2 + Ui.dp(ctx, 42));
+        int count = files.size(), shown = Math.min(3, count);
+        int art = Ui.dp(ctx, 92), step = Ui.dp(ctx, 9);
+        int size = art + step * (shown - 1) + (count > 1 ? Ui.dp(ctx, 12) : 0);
+        List<Bitmap> pictures = new ArrayList<>();
+        List<Drawable> icons = new ArrayList<>();
+        for (int i = 0; i < shown; i++) {
+            File f = files.get(i);
+            pictures.add(Thumbs.cached(f));
+            Drawable icon = FileIcon.of(f, f.isDirectory(), color, false);
+            icon.setBounds(0, 0, art, art);
+            icons.add(icon);
+        }
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         View.DragShadowBuilder shadow = new View.DragShadowBuilder(v) {
-            @Override public void onProvideShadowMetrics(Point size, Point touch) {
-                size.set(w, h);
-                touch.set(w / 2, h);
+            @Override public void onProvideShadowMetrics(Point out, Point touch) {
+                out.set(size, size);
+                touch.set(size / 2, size - Ui.dp(ctx, 6));
             }
 
             @Override public void onDrawShadow(Canvas canvas) {
-                float r = Ui.dp(ctx, 16);
-                for (int back = Math.min(2, count - 1); back >= 0; back--) {
-                    float left = (2 - back) * step, top = (2 - back) * step;
-                    if (count == 1) { left = 0; top = 2 * step; }
-                    paint.setStyle(Paint.Style.FILL);
-                    paint.setColor(Ui.raised);
-                    canvas.drawRoundRect(left, top, left + cardW, top + cardH, r, r, paint);
-                    paint.setStyle(Paint.Style.STROKE);
-                    paint.setStrokeWidth(Ui.dp(ctx, 1.5f));
-                    paint.setColor(back == 0 ? color : Ui.alpha(color, 0x77));
-                    canvas.drawRoundRect(left, top, left + cardW, top + cardH, r, r, paint);
+                // The first one lies on top of the others.
+                for (int i = shown - 1; i >= 0; i--) {
+                    canvas.save();
+                    canvas.translate(step * i, step * (shown - 1 - i) + (count > 1 ? Ui.dp(ctx, 12) : 0));
+                    Bitmap b = pictures.get(i);
+                    if (b == null) icons.get(i).draw(canvas);
+                    else {
+                        // A square cut from the middle of the picture, with soft corners.
+                        BitmapShader shader = new BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+                        float scale = art / (float) Math.min(b.getWidth(), b.getHeight());
+                        Matrix m = new Matrix();
+                        m.setScale(scale, scale);
+                        m.postTranslate((art - b.getWidth() * scale) / 2, (art - b.getHeight() * scale) / 2);
+                        shader.setLocalMatrix(m);
+                        paint.setShader(shader);
+                        canvas.drawRoundRect(0, 0, art, art, Ui.dp(ctx, 10), Ui.dp(ctx, 10), paint);
+                        paint.setShader(null);
+                    }
+                    canvas.restore();
                 }
-                float left = count == 1 ? 0 : 2 * step;
-                canvas.save();
-                canvas.translate(left, 0);
-                icon.draw(canvas);
-                canvas.drawText(name, Ui.dp(ctx, 62), 2 * step + cardH / 2f - Ui.dp(ctx, 3), words);
-                paint.setStyle(Paint.Style.FILL);
-                paint.setTextSize(Ui.dp(ctx, 12));
-                paint.setColor(Ui.subtext);
-                canvas.drawText(below, Ui.dp(ctx, 62), 2 * step + cardH / 2f + Ui.dp(ctx, 15), paint);
-                canvas.restore();
                 if (count > 1) {
+                    float r = Ui.dp(ctx, 12);
                     paint.setColor(color);
-                    canvas.drawCircle(w - Ui.dp(ctx, 14), Ui.dp(ctx, 14), Ui.dp(ctx, 12), paint);
+                    canvas.drawCircle(size - r, r, r, paint);
                     paint.setColor(Ui.on(color));
                     paint.setTextAlign(Paint.Align.CENTER);
-                    canvas.drawText(count > 99 ? "99+" : String.valueOf(count), w - Ui.dp(ctx, 14), Ui.dp(ctx, 18), paint);
-                    paint.setTextAlign(Paint.Align.LEFT);
+                    paint.setTextSize(Ui.dp(ctx, 12));
+                    canvas.drawText(count > 99 ? "99+" : String.valueOf(count), size - r, r + Ui.dp(ctx, 4), paint);
                 }
             }
         };
-        v.startDragAndDrop((ClipData) null, shadow, new Drag(this, files), 0);
+        v.startDragAndDrop((ClipData) null, shadow, new Drag(this, files), View.DRAG_FLAG_OPAQUE);
     }
 
     // ---------- rows ----------

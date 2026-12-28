@@ -130,12 +130,11 @@ final class Themes {
         private void paint(Canvas c, Ui.Theme t, float w, float h) {
             float u = w / 70f;
             round(c, t.bg, 0, 0, w, h, 11 * u);
-            if (t.light) round(c, t.accent, 0, 0, w, 20 * u, 9 * u);
-            round(c, t.light ? 0xFFFFFFFF : t.text, 7 * u, 8 * u, 38 * u, 11.5f * u, 2 * u);
+            round(c, t.text, 7 * u, 8 * u, 38 * u, 11.5f * u, 2 * u);
             round(c, t.surface, 5 * u, 17 * u, 34 * u, 28 * u, 4 * u);
             round(c, t.surface, 36 * u, 17 * u, 65 * u, 28 * u, 4 * u);
             round(c, t.accent, 9 * u, 21 * u, 24 * u, 23.5f * u, u);
-            round(c, Ui.panelOf(t.light, 1), 40 * u, 21 * u, 55 * u, 23.5f * u, u);
+            round(c, t.panels[1], 40 * u, 21 * u, 55 * u, 23.5f * u, u);
             for (int row = 0; row < 3; row++) for (int col = 0; col < 3; col++) {
                 float x = (6 + col * 20.5f) * u, y = (33 + row * 19) * u;
                 round(c, t.surface, x, y, x + 17 * u, y + 16 * u, 3.5f * u);

@@ -50,7 +50,7 @@ import javax.swing.WindowConstants;
 
 /** Aura Explorer for the computer: show the code, the phone scans it, and both sit side by side. */
 public final class AuraPc implements FilePane.Host, ComputerSide.Listener {
-    static final String VERSION = "3.3";
+    static final String VERSION = "3.4";
     static AuraPc running;
 
     final ComputerSide link;

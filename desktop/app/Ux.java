@@ -30,8 +30,8 @@ final class Ux {
             HOVER = new Color(0x222C55), TEXT = new Color(0xF4F6FF), SUB = new Color(0xA9B2D0),
             LINE = new Color(0x2B3560), ACCENT = new Color(0x4FD2FF), DANGER = new Color(0xE5707B);
     /** The first two panel colors of the phone, with the darker backs of their folders. */
-    static final Color[] PANEL = {new Color(0x4FD2FF), new Color(0xFF8AC2)};
-    private static final Color[] BACK = {new Color(0x2A7FB8), new Color(0xB8487E)};
+    static final Color[] PANEL = {new Color(0x4FD2FF), new Color(0xD9B46A)};
+    private static final Color[] BACK = {new Color(0x2A7FB8), new Color(0x8F7238)};
 
     private static final String FAMILY = Arrays.asList(GraphicsEnvironment.getLocalGraphicsEnvironment()
             .getAvailableFontFamilyNames()).contains("Segoe UI") ? "Segoe UI" : Font.SANS_SERIF;

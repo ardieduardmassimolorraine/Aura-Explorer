@@ -76,6 +76,9 @@ final class Thumbs {
         });
     }
 
+    /** The picture already made for a file, if there is one. */
+    static Bitmap cached(File file) { return CACHE.get(file.getPath() + ':' + file.lastModified()); }
+
     private static void picture(ImageView v, Bitmap b) {
         // The background gives the rounded outline the picture is clipped to.
         v.setBackground(Ui.round(v.getContext(), 0x00000000, 0, 10));

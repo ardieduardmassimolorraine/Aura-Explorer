@@ -109,6 +109,9 @@ public class UiTest {
         device.takeScreenshot(new File(shots, name + ".png"));
     }
 
+    /** When set, a picture is taken while the finger is still carrying. */
+    private String carrying;
+
     private void drag(BySelector from, BySelector to) {
         drag(from, to, 1100);
     }
@@ -127,6 +130,7 @@ public class UiTest {
             SystemClock.sleep(16);
         }
         SystemClock.sleep(200);
+        if (carrying != null) device.takeScreenshot(new File(shots, carrying + ".png"));
         touch(down, MotionEvent.ACTION_UP, q.x, q.y);
         SystemClock.sleep(900);
     }
@@ -298,7 +302,7 @@ public class UiTest {
         row("report.txt").longClick();
         SystemClock.sleep(700);
         shot("41-four-panels-selection");
-        tap(By.text("Copy to…"));
+        tap(By.text("Copy"));
         tap(By.textStartsWith("Panel 2   ·"));
         assertTrue(waitFor(new File(target, "report.txt")));
     }
@@ -544,6 +548,40 @@ public class UiTest {
             computer.close();
             LinkSession.disconnect();
         }
+    }
+
+
+    @Test public void tappingCopySendsToTheOtherPanel() {
+        launch();
+        row("report.txt").longClick();
+        SystemClock.sleep(700);
+        shot("85-one-bar");
+        tap(By.text("Copy"));
+        tap(By.text("Copy"));
+        assertTrue(waitFor(new File(target, "report.txt")));
+    }
+
+    @Test public void holdingCutStaysToPasteInAnotherFolder() {
+        launch();
+        row("report.txt").longClick();
+        SystemClock.sleep(700);
+        find(By.text("Cut")).longClick();
+        SystemClock.sleep(700);
+        open("Projects");
+        shot("86-ready-to-paste");
+        tap(By.textStartsWith("Paste 1"));
+        assertTrue(waitFor(new File(root, "Projects/report.txt")));
+        assertTrue("moved", !new File(root, "report.txt").exists());
+    }
+
+    @Test public void thePictureItselfIsCarried() {
+        Ui.prefs(app).edit().remove("zoom").putInt("drop", 1).commit();
+        launch();
+        row("photo.jpg");
+        SystemClock.sleep(1500);
+        carrying = "84-carrying";
+        drag(By.text("photo.jpg"), By.desc("Panel 2"), 2600);
+        assertTrue(waitFor(new File(target, "photo.jpg")));
     }
 
 }

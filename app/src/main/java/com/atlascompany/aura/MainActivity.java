@@ -260,7 +260,7 @@ public class MainActivity extends Activity implements Panel.Host {
         shell.addView(root, new LinearLayout.LayoutParams(0, -1, 1));
 
         topBar = Ui.row(this);
-        topBar.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 14), Ui.dp(this, Ui.light ? 26 : 8));
+        topBar.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 14), Ui.dp(this, 8));
         closeSelection = chrome(R.drawable.ic_close, "Close", v -> current().clearSelection());
         topBar.addView(closeSelection);
         LinearLayout names = Ui.column(this);
@@ -290,29 +290,22 @@ public class MainActivity extends Activity implements Panel.Host {
         buildSearch(root);
 
         tabRow = Ui.row(this);
-        if (Ui.light) {
-            // Prisma: the tabs sit on a white card that overlaps the colored header.
-            tabRow.setBackground(Ui.round(this, Ui.surface, 0, 20));
-            tabRow.setElevation(Ui.dp(this, 6));
-            int inset = Ui.dp(this, 3);
-            tabRow.setPadding(inset, inset, inset, inset);
-        }
         for (int i = 0; i < panels.length; i++) {
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.dp(this, Ui.light ? 46 : 54), 1);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.dp(this, 54), 1);
             lp.setMargins(Ui.dp(this, 3), 0, Ui.dp(this, 3), 0);
             tabRow.addView(tab(i), lp);
         }
         if (panels.length < 4) {
             ImageView plus = Ui.iconButton(this, R.drawable.ic_add, "Add panel", v -> addPanel());
-            plus.setBackground(Ui.round(this, Ui.light ? Ui.raised : Ui.surface, Ui.light ? 0 : Ui.line, 16));
+            plus.setBackground(Ui.round(this, Ui.surface, Ui.line, 16));
             int p = Ui.dp(this, 11);
             plus.setPadding(p, p, p, p);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(this, 46), Ui.dp(this, Ui.light ? 46 : 54));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(this, 46), Ui.dp(this, 54));
             lp.setMargins(Ui.dp(this, 3), 0, Ui.dp(this, 3), 0);
             tabRow.addView(plus, lp);
         }
         LinearLayout.LayoutParams strip = new LinearLayout.LayoutParams(-1, -2);
-        strip.setMargins(Ui.dp(this, 11), Ui.dp(this, Ui.light ? -16 : 4), Ui.dp(this, 11), Ui.dp(this, 6));
+        strip.setMargins(Ui.dp(this, 11), Ui.dp(this, 4), Ui.dp(this, 11), Ui.dp(this, 6));
         root.addView(tabRow, strip);
 
         container = new FrameLayout(this);
@@ -345,8 +338,7 @@ public class MainActivity extends Activity implements Panel.Host {
     /** A rounded square button of the title bar. */
     private ImageView chrome(int icon, String description, View.OnClickListener l) {
         ImageView v = Ui.iconButton(this, icon, description, l);
-        v.setBackground(Ui.round(this, Ui.light ? 0x2EFFFFFF : Ui.surface, Ui.light ? 0 : Ui.line, 14));
-        if (Ui.light) v.setColorFilter(0xFFFFFFFF);
+        v.setBackground(Ui.round(this, Ui.surface, Ui.line, 14));
         int p = Ui.dp(this, 10);
         v.setPadding(p, p, p, p);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(this, 42), Ui.dp(this, 42));
@@ -403,7 +395,6 @@ public class MainActivity extends Activity implements Panel.Host {
     private void buildRail() {
         rail.removeAllViews();
         if (!current().selected.isEmpty()) {
-            for (View v : sendButtons()) side(v);
             for (View v : selectionButtons()) side(v);
             return;
         }
@@ -420,8 +411,7 @@ public class MainActivity extends Activity implements Panel.Host {
     private View tab(int index) {
         LinearLayout tab = Ui.column(this);
         tab.setContentDescription(L.f("Panel %d", index + 1));
-        // Midnight reads from the left, Prisma from the middle; both lines always line up.
-        int side = Ui.light ? Gravity.CENTER_HORIZONTAL : Gravity.START;
+        int side = Gravity.START;
         tab.setGravity(Gravity.CENTER_VERTICAL | side);
         tab.setPadding(Ui.dp(this, 9), 0, Ui.dp(this, 9), 0);
         tabNumbers[index] = Ui.medium(this, L.f("Panel %d", index + 1), 13, Ui.text);
@@ -444,40 +434,26 @@ public class MainActivity extends Activity implements Panel.Host {
     private void paintTab(int i) {
         boolean on = i == active;
         int color = panels[i].color;
-        if (Ui.light) {
-            tabs[i].setBackground(on ? Ui.round(this, color, 0, 16) : null);
-            tabNumbers[i].setTextColor(on ? 0xFFFFFFFF : color);
-            tabNames[i].setTextColor(on ? 0xFFFFFFFF : Ui.subtext);
-        } else {
-            android.graphics.drawable.GradientDrawable d = Ui.round(this, on ? Ui.panelTint(i) : Ui.surface, 0, 18);
-            d.setStroke(Ui.dp(this, on ? 2 : 1), on ? color : Ui.line);
-            tabs[i].setBackground(d);
-            tabNumbers[i].setTextColor(color);
-            tabNames[i].setTextColor(Ui.alpha(Ui.text, 0xC8));
-        }
+        android.graphics.drawable.GradientDrawable d = Ui.round(this, on ? Ui.panelTint(i) : Ui.surface, 0, 18);
+        d.setStroke(Ui.dp(this, on ? 2 : 1), on ? color : Ui.line);
+        tabs[i].setBackground(d);
+        tabNumbers[i].setTextColor(color);
+        tabNames[i].setTextColor(Ui.alpha(Ui.text, 0xC8));
         tabs[i].setSelected(on);
         int picked = panels[i].selected.size();
         tabNames[i].setText((picked > 0 ? "✓ " + picked + "  ·  " : "") + Places.name(panels[i].dir));
     }
 
-    /** The light theme carries the panel's color up into the header and the status bar. */
+    /** The status and navigation bars match the page. */
     @SuppressWarnings("deprecation")
     private void paintChrome() {
-        boolean band = Ui.light && topBar.getVisibility() == View.VISIBLE;
-        if (Ui.light) {
-            android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
-            d.setColor(current().color);
-            float r = Ui.dp(this, 28);
-            d.setCornerRadii(new float[]{0, 0, 0, 0, r, r, r, r});
-            topBar.setBackground(d);
-        }
-        title.setTextColor(Ui.light ? 0xFFFFFFFF : Ui.text);
-        subtitle.setTextColor(Ui.light ? 0xE6FFFFFF : Ui.subtext);
-        getWindow().setStatusBarColor(band ? current().color : Ui.bg);
+        title.setTextColor(Ui.text);
+        subtitle.setTextColor(Ui.subtext);
+        getWindow().setStatusBarColor(Ui.bg);
         int flags = 0;
         if (lying()) flags = View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
         else if (Ui.light) {
-            if (!band) flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
             if (Build.VERSION.SDK_INT >= 27) flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
         }
         getWindow().getDecorView().setSystemUiVisibility(flags);
@@ -705,49 +681,22 @@ public class MainActivity extends Activity implements Panel.Host {
         show(target);
     }
 
-    /** The everyday actions on what is selected. */
+    /** The everyday actions on what is selected, all in one bar. */
     private List<View> selectionButtons() {
         List<View> out = new ArrayList<>();
-        out.add(Ui.action(this, R.drawable.ic_cut, L.t("Cut"), current().color, v -> clip(chosen(), true)));
-        out.add(Ui.action(this, R.drawable.ic_copy, L.t("Copy"), current().color, v -> clip(chosen(), false)));
+        out.add(carryButton(R.drawable.ic_cut, L.t("Cut"), true));
+        out.add(carryButton(R.drawable.ic_copy, L.t("Copy"), false));
         out.add(Ui.action(this, R.drawable.ic_edit, L.t("Rename"), Ui.text, v -> renameChosen()));
         out.add(Ui.action(this, R.drawable.ic_delete, L.t("Delete"), 0xFFE5707B, v -> delete()));
         out.add(Ui.action(this, R.drawable.ic_more, L.t("More"), Ui.text, v -> selectionMenu()));
         return out;
     }
 
-    /** One tap sends to another panel; holding only picks the files up, to paste them wherever you go. */
-    private List<View> sendButtons() {
-        boolean two = panels.length == 2;
-        int color = two ? panels[next()].color : current().color;
-        List<View> out = new ArrayList<>();
-        out.add(sendButton(R.drawable.ic_copy, two ? L.f("Copy to %d", next() + 1) : L.t("Copy to…"), color, false));
-        out.add(sendButton(R.drawable.ic_move, two ? L.f("Move to %d", next() + 1) : L.t("Move to…"), color, true));
-        return out;
-    }
-
-    private View sendButton(int icon, String name, int color, boolean move) {
-        TextView t;
-        if (lying()) t = Ui.action(this, icon, name, color, v -> send(move));
-        else {
-            t = Ui.medium(this, name, 13, color);
-            t.setGravity(Gravity.CENTER);
-            t.setSingleLine();
-            android.graphics.drawable.Drawable d = getDrawable(icon).mutate();
-            d.setTint(color);
-            d.setBounds(0, 0, Ui.dp(this, 18), Ui.dp(this, 18));
-            t.setCompoundDrawables(d, null, null, null);
-            t.setCompoundDrawablePadding(Ui.dp(this, 7));
-            t.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 14), 0);
-            android.graphics.drawable.GradientDrawable bg = Ui.round(this, Ui.alpha(color, 0x1F), Ui.alpha(color, 0x66), 14);
-            t.setBackground(bg);
-            Ui.ripple(t, false);
-            t.setOnClickListener(v -> send(move));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.dp(this, 38), 1);
-            lp.setMargins(Ui.dp(this, 3), Ui.dp(this, 5), Ui.dp(this, 3), Ui.dp(this, 1));
-            t.setLayoutParams(lp);
-        }
+    /** A tap sends to another panel; holding only picks the files up, to paste them in any folder. */
+    private View carryButton(int icon, String name, boolean move) {
+        TextView t = Ui.action(this, icon, name, current().color, v -> send(move));
         t.setOnLongClickListener(v -> {
+            v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
             clip(chosen(), move);
             toast("Now open the folder you want and press Paste");
             return true;
@@ -755,9 +704,8 @@ public class MainActivity extends Activity implements Panel.Host {
         return t;
     }
 
-    private void barRow(List<View> buttons, boolean centred) {
+    private void barRow(List<View> buttons) {
         LinearLayout row = Ui.row(this);
-        if (centred) row.setGravity(Gravity.CENTER);
         for (View v : buttons) row.addView(v);
         actions.addView(row, new LinearLayout.LayoutParams(-1, -2));
     }
@@ -807,9 +755,8 @@ public class MainActivity extends Activity implements Panel.Host {
         actions.removeAllViews();
         if (lying) buildRail();
         else if (n > 0) {
-            barRow(sendButtons(), true);
-            barRow(selectionButtons(), false);
-        } else if (!clipboard.isEmpty()) barRow(clipboardButtons(), false);
+            barRow(selectionButtons());
+        } else if (!clipboard.isEmpty()) barRow(clipboardButtons());
         actions.setVisibility(actions.getChildCount() == 0 ? View.GONE : View.VISIBLE);
         navigation.setVisibility(lying || n > 0 || searchOpen ? View.GONE : View.VISIBLE);
         if (navColor != current().color) {

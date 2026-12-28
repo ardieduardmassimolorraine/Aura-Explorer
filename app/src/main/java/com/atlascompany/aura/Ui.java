@@ -25,60 +25,41 @@ final class Ui {
         final String name;
         final boolean light;
         final int bg, surface, raised, text, subtext, line, style, accent;
+        /** One color for each panel; the first is the theme's own. */
+        final int[] panels;
 
-        Theme(String name, boolean light, int style, int bg, int surface, int raised, int text, int subtext, int line, int accent) {
+        Theme(String name, boolean light, int style, int bg, int surface, int raised, int text, int subtext, int line, int accent,
+              int second, int third, int fourth) {
             this.name = name; this.light = light; this.style = style; this.bg = bg; this.surface = surface; this.raised = raised;
             this.text = text; this.subtext = subtext; this.line = line; this.accent = accent;
+            panels = new int[]{accent, second, third, fourth};
         }
     }
 
     /** Midnight for the dark, Prisma for the light; "Automatic" follows the phone. The quieter ones remain. */
     static final Theme[] THEMES = {
-            new Theme("Midnight", false, R.style.Midnight, 0xFF0B1022, 0xFF141B36, 0xFF171F3F, 0xFFF4F6FF, 0xFFA9B2D0, 0xFF2B3560, 0xFF4FD2FF),
-            new Theme("Prisma", true, R.style.Prisma, 0xFFF5F7FB, 0xFFFFFFFF, 0xFFEEF1F7, 0xFF111A2B, 0xFF5A6478, 0xFFE1E6F0, 0xFF0B5FD1),
-            new Theme("Automatic", false, R.style.Midnight, 0xFF0B1022, 0xFF141B36, 0xFF171F3F, 0xFFF4F6FF, 0xFFA9B2D0, 0xFF2B3560, 0xFF4FD2FF),
-            new Theme("Emerald", false, R.style.Emerald, 0xFF101513, 0xFF171E1B, 0xFF212A26, 0xFFE4EAE7, 0xFF8B9A93, 0xFF242E2A, 0xFF3FAE86),
-            new Theme("Graphite", false, R.style.Graphite, 0xFF121314, 0xFF191B1D, 0xFF232629, 0xFFE6E8EA, 0xFF92979D, 0xFF272A2E, 0xFF8AA2BC),
-            new Theme("Sapphire", false, R.style.Ocean, 0xFF10141A, 0xFF161C25, 0xFF202834, 0xFFE4E9F0, 0xFF8C97A8, 0xFF242C39, 0xFF5A8BD6),
-            new Theme("Ruby", false, R.style.Ruby, 0xFF141112, 0xFF1C1719, 0xFF272023, 0xFFEDE6E8, 0xFFA09296, 0xFF2D2528, 0xFFC4515F),
-            new Theme("Gold", false, R.style.Gold, 0xFF131210, 0xFF1B1916, 0xFF26231E, 0xFFECE8DF, 0xFF9E978A, 0xFF2B2822, 0xFFBE9A55),
-            new Theme("Obsidian", false, R.style.Black, 0xFF000000, 0xFF0C0D0E, 0xFF17191B, 0xFFE6E8EA, 0xFF888E94, 0xFF1D2023, 0xFF4C93C9),
-            new Theme("Daylight", true, R.style.Daylight, 0xFFF7F8F9, 0xFFFFFFFF, 0xFFECEFF2, 0xFF1C2024, 0xFF66707A, 0xFFE2E6EA, 0xFF2D6AAD),
-            new Theme("Mint", true, R.style.Mint, 0xFFF5F8F6, 0xFFFFFFFF, 0xFFE9F0EC, 0xFF17211D, 0xFF617069, 0xFFDFE8E3, 0xFF1F7F5F),
-            new Theme("Nebula", false, R.style.Nebula, 0xFF0D0A1B, 0xFF17122E, 0xFF201A3E, 0xFFF2EFFF, 0xFFABA3CC, 0xFF2F2756, 0xFFB79CFF),
+            new Theme("Midnight", false, R.style.Midnight, 0xFF0B1022, 0xFF141B36, 0xFF171F3F, 0xFFF4F6FF, 0xFFA9B2D0, 0xFF2B3560, 0xFF4FD2FF, 0xFFD9B46A, 0xFF62C6A2, 0xFF9FACCB),
+            new Theme("Prisma", true, R.style.Prisma, 0xFFF5F7FB, 0xFFFFFFFF, 0xFFEEF1F7, 0xFF111A2B, 0xFF5A6478, 0xFFE1E6F0, 0xFF0B5FD1, 0xFF8C6410, 0xFF0B7A55, 0xFF4A5470),
+            new Theme("Automatic", false, R.style.Midnight, 0xFF0B1022, 0xFF141B36, 0xFF171F3F, 0xFFF4F6FF, 0xFFA9B2D0, 0xFF2B3560, 0xFF4FD2FF, 0xFFD9B46A, 0xFF62C6A2, 0xFF9FACCB),
+            new Theme("Emerald", false, R.style.Emerald, 0xFF101513, 0xFF171E1B, 0xFF212A26, 0xFFE4EAE7, 0xFF8B9A93, 0xFF242E2A, 0xFF3FAE86, 0xFFC2A05A, 0xFF6A96D6, 0xFF9AA8A2),
+            new Theme("Graphite", false, R.style.Graphite, 0xFF121314, 0xFF191B1D, 0xFF232629, 0xFFE6E8EA, 0xFF92979D, 0xFF272A2E, 0xFF8AA2BC, 0xFFC2A05A, 0xFF72A890, 0xFFB4AFA4),
+            new Theme("Sapphire", false, R.style.Ocean, 0xFF10141A, 0xFF161C25, 0xFF202834, 0xFFE4E9F0, 0xFF8C97A8, 0xFF242C39, 0xFF5A8BD6, 0xFFC2A05A, 0xFF55AAA0, 0xFFA3ABBB),
+            new Theme("Ruby", false, R.style.Ruby, 0xFF141112, 0xFF1C1719, 0xFF272023, 0xFFEDE6E8, 0xFFA09296, 0xFF2D2528, 0xFFC4515F, 0xFFC2A05A, 0xFF9AA4B4, 0xFF68A58E),
+            new Theme("Gold", false, R.style.Gold, 0xFF131210, 0xFF1B1916, 0xFF26231E, 0xFFECE8DF, 0xFF9E978A, 0xFF2B2822, 0xFFBE9A55, 0xFF9AA4B4, 0xFF68A58E, 0xFFC07A52),
+            new Theme("Obsidian", false, R.style.Black, 0xFF000000, 0xFF0C0D0E, 0xFF17191B, 0xFFE6E8EA, 0xFF888E94, 0xFF1D2023, 0xFF4C93C9, 0xFFC2A05A, 0xFF68A58E, 0xFFA0A6AC),
+            new Theme("Daylight", true, R.style.Daylight, 0xFFF7F8F9, 0xFFFFFFFF, 0xFFECEFF2, 0xFF1C2024, 0xFF66707A, 0xFFE2E6EA, 0xFF2D6AAD, 0xFF8A6512, 0xFF1F7F5F, 0xFF55606E),
+            new Theme("Mint", true, R.style.Mint, 0xFFF5F8F6, 0xFFFFFFFF, 0xFFE9F0EC, 0xFF17211D, 0xFF617069, 0xFFDFE8E3, 0xFF1F7F5F, 0xFF8A6512, 0xFF2D6AAD, 0xFF55606E),
+            new Theme("Nebula", false, R.style.Nebula, 0xFF0D0A1B, 0xFF17122E, 0xFF201A3E, 0xFFF2EFFF, 0xFFABA3CC, 0xFF2F2756, 0xFFB79CFF, 0xFF78B4E0, 0xFFD9B46A, 0xFF6FC7B0),
     };
 
-    // Each panel has its own color: blue, pink or coral, green, amber or violet.
-    private static final int[] DARK_PANELS = {0xFF4FD2FF, 0xFFFF8AC2, 0xFF63E6B0, 0xFFFFD166};
-    private static final int[] DARK_BACKS = {0xFF2A7FB8, 0xFFB8487E, 0xFF2C9A73, 0xFFB58A1F};
-    private static final int[] DARK_TINTS = {0xFF122A48, 0xFF2E1C38, 0xFF11302F, 0xFF2E2920};
-    private static final int[] LIGHT_PANELS = {0xFF0B5FD1, 0xFFC2371A, 0xFF0B7A55, 0xFF6B3FD4};
-    private static final int[] LIGHT_FRONTS = {0xFF3F93FF, 0xFFFF6E4A, 0xFF22B47F, 0xFF9A74F0};
+    /** The colors of the panels follow the theme. */
+    static int panel(int i) { return theme.panels[i % 4]; }
 
-    /** The first panel wears the theme's own color; the others are always told apart. */
-    static int panel(int i) {
-        return i == 0 ? accent : panelOf(light, i);
-    }
+    static int panelTint(int i) { return alpha(panel(i), light ? 0x1C : 0x24); }
 
-    /** The color a panel after the first one has in a light or a dark theme. */
-    static int panelOf(boolean lightTheme, int i) { return (lightTheme ? LIGHT_PANELS : DARK_PANELS)[i % 4]; }
+    static int folderFront(int color) { return light ? shade(color, 0.24f) : color; }
 
-    static int panelTint(int i) {
-        return light || (i == 0 && accent != DARK_PANELS[0]) ? alpha(panel(i), 0x26) : DARK_TINTS[i % 4];
-    }
-
-    static int folderFront(int color) {
-        if (light) for (int i = 0; i < 4; i++) if (color == LIGHT_PANELS[i]) return LIGHT_FRONTS[i];
-        return color;
-    }
-
-    static int folderBack(int color) {
-        for (int i = 0; i < 4; i++) {
-            if (light && color == LIGHT_PANELS[i]) return color;
-            if (!light && color == DARK_PANELS[i]) return DARK_BACKS[i];
-        }
-        return shade(color, -0.35f);
-    }
+    static int folderBack(int color) { return light ? color : shade(color, -0.34f); }
 
     static Theme theme = THEMES[0];
     static int bg, surface, raised, text, subtext, accent, line;
