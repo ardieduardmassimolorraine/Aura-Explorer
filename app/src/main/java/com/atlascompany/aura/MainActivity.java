@@ -47,6 +47,7 @@ import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -104,12 +105,25 @@ public class MainActivity extends Activity implements Panel.Host {
         Ui.apply(this);
         themeKey = Ui.themeKey(this);
         super.onCreate(state);
+        make(state, null);
+        if (!hasAccess()) requestAccess();
+        else handle(getIntent());
+    }
+
+    /**
+     * Builds the panels and everything around them. "state" says where each panel was and what was selected;
+     * "seen" how far down each folder had been scrolled, when the screen is being made again.
+     */
+    private void make(Bundle state, List<Map<String, Integer>> seen) {
         int count = Ui.panelCount(this);
         panels = new Panel[count];
         tabs = new LinearLayout[count];
         tabNames = new TextView[count];
         tabNumbers = new TextView[count];
-        for (int i = 0; i < count; i++) panels[i] = new Panel(this, this, start(state, i), i);
+        for (int i = 0; i < count; i++) {
+            panels[i] = new Panel(this, this, start(state, i), i);
+            if (seen != null && handover == null && i < seen.size()) panels[i].places(seen.get(i));
+        }
         if (state != null && handover == null) for (int i = 0; i < count; i++) {
             List<String> kept = state.getStringArrayList("sel_" + i);
             if (kept != null) for (String path : kept) if (new File(path).exists()) panels[i].selected.add(new File(path));
@@ -128,8 +142,30 @@ public class MainActivity extends Activity implements Panel.Host {
         handover = null;
         build();
         Themes.fadeIn(this);
-        if (!hasAccess()) requestAccess();
-        else handle(getIntent());
+    }
+
+    /**
+     * A new look, or another number of panels, made in place. Restarting the whole screen instead
+     * showed a black blink every time.
+     */
+    void rebuild(boolean fade) {
+        if (fade) Themes.fadeFrom(this);
+        Bundle state = new Bundle();
+        keep(state);
+        List<Map<String, Integer>> seen = new ArrayList<>();
+        for (Panel p : panels) seen.add(p.places());
+        closeSearch();
+        cancelFlip();
+        main.removeCallbacks(tick);
+        for (Panel p : panels) p.close();
+        Ui.apply(this);
+        themeKey = Ui.themeKey(this);
+        make(state, seen);
+        if (!resumed) return;
+        if (hasAccess()) for (Panel p : panels) p.refresh();
+        showDock();
+        paintMini();
+        update();
     }
 
     /** Panels begin in internal storage, or where they were left if that option is on. */
@@ -147,6 +183,10 @@ public class MainActivity extends Activity implements Panel.Host {
 
     @Override protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
+        keep(out);
+    }
+
+    private void keep(Bundle out) {
         for (int i = 0; i < panels.length; i++) {
             out.putString("last_" + i, panels[i].dir.getPath());
             ArrayList<String> kept = new ArrayList<>();
@@ -168,7 +208,8 @@ public class MainActivity extends Activity implements Panel.Host {
 
     @Override protected void onResume() {
         super.onResume();
-        if (!themeKey.equals(Ui.themeKey(this))) { Themes.fadeFrom(this); recreate(); return; }
+        // Changed in Settings: remade before it comes into view, so the old look never shows again.
+        if (!themeKey.equals(Ui.themeKey(this))) rebuild(false);
         resumed = true;
         if (hasAccess()) {
             applyView();
@@ -196,7 +237,7 @@ public class MainActivity extends Activity implements Panel.Host {
         closeSearch();
         if (go != null) current().open(new File(go));
         if (reveal != null) current().reveal(new File(reveal));
-        if (extract != null) main.post(() -> extract(new File(extract)));
+        if (extract != null) main.post(() -> openFile(new File(extract)));
     }
 
     @Override protected void onDestroy() {
@@ -348,10 +389,9 @@ public class MainActivity extends Activity implements Panel.Host {
     }
 
     private void addPanel() {
-        onPause(); // remember where each panel is before rebuilding
         Ui.prefs(this).edit().putInt("panels", panels.length - 1).apply();
         active = panels.length;
-        recreate();
+        rebuild(true);
     }
 
     private List<View> navigationButtons(boolean bar) {
@@ -499,6 +539,8 @@ public class MainActivity extends Activity implements Panel.Host {
         root.addView(dateScroll);
     }
 
+    private File resultsRoot, resultsLeftFor;
+
     private void runSearch() {
         long now = System.currentTimeMillis();
         long from = since == 0 ? 0 : Query.midnight(now, -DATE_DAYS[since]);
@@ -530,18 +572,17 @@ public class MainActivity extends Activity implements Panel.Host {
         }
     }
 
+    /** The words and filters stay from last time, ready to run again or to be typed over. */
     private void openSearch() {
         current().clearSelection();
         searchOpen = true;
-        filter = 0;
-        since = 0;
         searchBar.setVisibility(View.VISIBLE);
         filterScroll.setVisibility(View.VISIBLE);
         dateScroll.setVisibility(wide() ? View.GONE : View.VISIBLE);
-        query.setText("");
         buildFilters();
         runSearch();
         query.requestFocus();
+        query.selectAll();
         InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
         imm.showSoftInput(query, InputMethodManager.SHOW_IMPLICIT);
         update();
@@ -617,7 +658,7 @@ public class MainActivity extends Activity implements Panel.Host {
     @Override public void onConfigurationChanged(Configuration c) {
         super.onConfigurationChanged(c);
         // With the automatic theme, night falling changes the whole look.
-        if (!themeKey.equals(Ui.themeKey(this))) { recreate(); return; }
+        if (!themeKey.equals(Ui.themeKey(this))) { rebuild(false); return; }
         arrange();
         if (searchOpen) {
             dateScroll.setVisibility(wide() ? View.GONE : View.VISIBLE);
@@ -674,6 +715,19 @@ public class MainActivity extends Activity implements Panel.Host {
     }
 
     @Override public void panelChanged(Panel p) { update(); }
+
+    /** From a search result to the folder it lives in; Back from there returns to the results. */
+    @Override public void showInFolder(File f) {
+        File from = current().dir, folder = f.getParentFile();
+        if (folder == null) return;
+        current().clearSelection();
+        closeSearch();
+        current().reveal(f);
+        if (!folder.equals(from)) {
+            resultsRoot = from;
+            resultsLeftFor = folder;
+        }
+    }
 
     @Override public void openInOther(File folder) {
         int target = next();
@@ -829,7 +883,11 @@ public class MainActivity extends Activity implements Panel.Host {
     @Override public void onBackPressed() {
         if (current().selecting()) current().clearSelection();
         else if (searchOpen) closeSearch();
-        else if (!current().canUp() || !current().up()) super.onBackPressed();
+        else if (resultsRoot != null && current().dir.equals(resultsLeftFor) && resultsRoot.isDirectory()) {
+            current().open(resultsRoot);
+            resultsRoot = null;
+            openSearch();
+        } else if (!current().canUp() || !current().up()) super.onBackPressed();
     }
 
     // ---------- drag and drop ----------
@@ -963,10 +1021,8 @@ public class MainActivity extends Activity implements Panel.Host {
         for (int i = 2; i <= 4; i++) {
             final int count = i;
             s.choice(L.f("%d panels", i), panels.length == i, () -> {
-                onPause(); // remember where each panel is before rebuilding
                 Ui.prefs(this).edit().putInt("panels", count - 2).apply();
-                Themes.fadeFrom(this);
-                recreate();
+                rebuild(true);
             });
         }
         s.show();
@@ -996,8 +1052,7 @@ public class MainActivity extends Activity implements Panel.Host {
         if (active > index || active >= stay.size()) active = Math.max(0, active - 1);
         handover = stay.toArray(new String[0]);
         Ui.prefs(this).edit().putInt("panels", panels.length - 3).apply();
-        Themes.fadeFrom(this);
-        recreate();
+        rebuild(true);
     }
 
     @Override public void sortFor(Panel p) {
@@ -1027,6 +1082,7 @@ public class MainActivity extends Activity implements Panel.Host {
             current().clearSelection();
             for (Panel p : panels) p.refresh();
         });
+        if (one && current().searching) s.item(R.drawable.ic_folder, L.t("Show in folder"), () -> showInFolder(first));
         if (one && first.isFile()) {
             if (Ui.isArchive(first)) s.item(R.drawable.ic_archive, L.t("Extract"), () -> extract(first));
             s.item(R.drawable.ic_file, L.t("Open with…"), () -> Opener.external(this, first));
@@ -1386,17 +1442,23 @@ public class MainActivity extends Activity implements Panel.Host {
                 }));
     }
 
-    private static String folderName(File archive) {
-        String n = archive.getName().replaceFirst("(?i)\\.part0*1\\.rar$", "").replaceFirst("(?i)\\.tar\\.(gz|bz2|xz)$", "");
-        if (n.equals(archive.getName())) {
-            int dot = n.lastIndexOf('.');
-            n = dot > 0 ? n.substring(0, dot) : n + " files";
+    /** Shows what is inside, the way an archive manager does; nothing is extracted yet. */
+    private void browse(File archive) {
+        ArrayList<String> others = new ArrayList<>();
+        ArrayList<Integer> numbers = new ArrayList<>();
+        for (int i = 0; i < panels.length; i++) {
+            if (i == active) continue;
+            others.add(panels[i].dir.getPath());
+            numbers.add(i + 1);
         }
-        return n;
+        current().clearSelection();
+        Opener.screen(this, new Intent(this, ArchiveActivity.class).putExtra("path", archive.getPath())
+                .putExtra("fromPanels", true)
+                .putStringArrayListExtra("panelDirs", others).putIntegerArrayListExtra("panelNumbers", numbers));
     }
 
     private void extract(File archive) {
-        String folder = folderName(archive);
+        String folder = Archives.folderName(archive);
         Sheet s = new Sheet(this, archive.getName())
                 .item(R.drawable.ic_archive, L.f("Extract here, into \"%s\"", folder), () -> extractInto(archive, archive.getParentFile(), folder));
         for (int i = 0; i < panels.length; i++) {
@@ -1531,7 +1593,10 @@ public class MainActivity extends Activity implements Panel.Host {
         if (!ended.isEmpty()) {
             Panel.FOLDER_SIZES.clear();
             for (Panel p : panels) {
-                if (p.searching) continue;
+                if (p.searching) {
+                    p.dropGone();
+                    continue;
+                }
                 List<String> arrived = new ArrayList<>();
                 for (Tasks.Task t : ended) if (t.names != null && p.dir.equals(t.where)) arrived.addAll(t.names);
                 p.selected.removeIf(f -> !f.exists());
@@ -1625,8 +1690,10 @@ public class MainActivity extends Activity implements Panel.Host {
     // ---------- opening ----------
 
     @Override public void openFile(File f) {
-        if (Ui.isArchive(f)) extract(f);
-        else Opener.open(this, f);
+        if (Ui.isArchive(f)) {
+            if (Archives.browsable(f)) browse(f);
+            else extract(f);
+        } else Opener.open(this, f);
     }
 
     private void toast(String s) { Toast.makeText(this, L.t(s), Toast.LENGTH_SHORT).show(); }

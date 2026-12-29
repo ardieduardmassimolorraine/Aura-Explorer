@@ -14,7 +14,7 @@ import android.widget.Toast;
 import java.io.File;
 import java.util.function.IntConsumer;
 
-/** Settings in cards: every choice is visible and one tap away. */
+/** Settings on one page: every choice is visible and one tap away. */
 public class SettingsActivity extends Activity {
     private LinearLayout page, card;
     private ScrollView scroll;
@@ -22,13 +22,25 @@ public class SettingsActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         Ui.apply(this);
         super.onCreate(state);
+        make(state == null ? 0 : state.getInt("scroll"));
+    }
+
+    /** A new look or language, made in place so the screen never goes black in between. */
+    void rebuild() {
+        Themes.fadeFrom(this);
+        int y = scroll.getScrollY();
+        Ui.apply(this);
+        make(y);
+    }
+
+    private void make(int y) {
         LinearLayout root = Ui.column(this);
         root.setBackgroundColor(Ui.bg);
         root.addView(Ui.header(this, L.t("SETTINGS")));
         scroll = new ScrollView(this);
         scroll.setVerticalScrollBarEnabled(false);
         page = Ui.column(this);
-        page.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 14), Ui.dp(this, 20));
+        page.setPadding(Ui.dp(this, 22), 0, Ui.dp(this, 22), Ui.dp(this, 24));
         scroll.addView(page);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
@@ -66,7 +78,6 @@ public class SettingsActivity extends Activity {
         card.addView(about);
 
         Themes.fadeIn(this);
-        int y = state == null ? 0 : state.getInt("scroll");
         scroll.post(() -> scroll.scrollTo(0, y));
     }
 
@@ -76,12 +87,16 @@ public class SettingsActivity extends Activity {
     }
 
     private void section(String name) {
+        if (page.getChildCount() > 0) {
+            View rule = Ui.divider(this);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Math.max(1, Ui.dp(this, 1)));
+            lp.setMargins(0, Ui.dp(this, 8), 0, 0);
+            page.addView(rule, lp);
+        }
         TextView t = Ui.medium(this, L.t(name), 12.5f, Ui.accent);
-        t.setPadding(Ui.dp(this, 8), Ui.dp(this, 16), 0, Ui.dp(this, 7));
+        t.setPadding(0, Ui.dp(this, 18), 0, Ui.dp(this, 4));
         page.addView(t);
         card = Ui.column(this);
-        card.setBackground(Ui.round(this, Ui.surface, Ui.line, 18));
-        card.setPadding(Ui.dp(this, 14), Ui.dp(this, 2), Ui.dp(this, 14), Ui.dp(this, 2));
         page.addView(card);
     }
 
@@ -105,9 +120,7 @@ public class SettingsActivity extends Activity {
         });
     }
 
-    /** A hairline between the rows of a card. */
     private void add(View v) {
-        if (card.getChildCount() > 0) card.addView(Ui.divider(this));
         v.setPadding(0, Ui.dp(this, 11), 0, Ui.dp(this, 11));
         card.addView(v, new LinearLayout.LayoutParams(-1, -2));
     }
@@ -130,10 +143,8 @@ public class SettingsActivity extends Activity {
                 TextView chip = Ui.chip(this, L.t(options[i]), i == chosen);
                 chip.setOnClickListener(v -> {
                     Ui.prefs(this).edit().putInt(key, index).apply();
-                    if (rebuild) {
-                        Themes.fadeFrom(this);
-                        recreate();
-                    } else draw[0].accept(index);
+                    if (rebuild) rebuild();
+                    else draw[0].accept(index);
                 });
                 chips.addView(chip);
             }

@@ -67,11 +67,15 @@ final class Themes {
 
     static void apply(Activity a, int index) {
         Ui.prefs(a).edit().putInt("look", index).apply();
-        fadeFrom(a);
-        a.recreate();
+        if (a instanceof MainActivity) ((MainActivity) a).rebuild(true);
+        else if (a instanceof SettingsActivity) ((SettingsActivity) a).rebuild();
+        else {
+            fadeFrom(a);
+            a.recreate();
+        }
     }
 
-    /** Call just before recreate() to change the look without a blink. */
+    /** Call just before making the views again, to change the look without a blink. */
     static void fadeFrom(Activity a) {
         before = null;
         View screen = a.getWindow().getDecorView();

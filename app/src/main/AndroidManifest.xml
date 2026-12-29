@@ -73,6 +73,7 @@
 
         <activity android:name=".EditorActivity" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".AnalyzerActivity" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" />
+        <activity android:name=".ArchiveActivity" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" />
         <activity android:name=".SettingsActivity" />
         <activity android:name=".HomeActivity" />
         <activity android:name=".CategoryActivity" />

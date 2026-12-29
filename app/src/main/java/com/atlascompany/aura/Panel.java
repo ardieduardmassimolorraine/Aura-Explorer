@@ -63,6 +63,7 @@ final class Panel {
         void sortFor(Panel p);
         void toggleView();
         void closePanel(Panel p);
+        void showInFolder(File f);
     }
 
     /** What travels with a drag and drop gesture. */
@@ -110,6 +111,9 @@ final class Panel {
     private final AtomicInteger generation = new AtomicInteger();
     private LinearLayoutManager layout;
     private boolean grid;
+    /** The view size the list is laid out for; search results are always a list, which shows where each file is. */
+    private int shapedZoom = -1;
+    private boolean shapedForSearch;
     private int zoom = 1;
 
     // Long press, then slide: sweeping selects a range, pulling sideways drags the files away.
@@ -228,9 +232,30 @@ final class Panel {
     }
 
     void applyLayout() {
+        // Coming back to search results must leave them where they were.
+        if (searching) {
+            dropGone();
+            return;
+        }
         int keep = layout == null ? 0 : layout.findFirstVisibleItemPosition();
+        shape();
+        if (keep > 0) layout.scrollToPosition(keep);
+        if (viewChip != null) describe();
+    }
+
+    /** Takes out of the results what has since been moved or deleted. */
+    void dropGone() {
+        if (!searching || !items.removeIf(i -> !i.file.exists())) return;
+        selected.removeIf(f -> !f.exists());
+        adapter.notifyDataSetChanged();
+        describe();
+    }
+
+    private void shape() {
         zoom = Ui.zoom(ctx);
-        grid = zoom >= 2;
+        grid = !searching && zoom >= 2;
+        shapedZoom = zoom;
+        shapedForSearch = searching;
         float width = ctx.getResources().getConfiguration().screenWidthDp;
         float cell = zoom == 2 ? 92 : zoom == 3 ? 118 : 170;
         int least = zoom == 2 ? 4 : zoom == 3 ? 3 : 2;
@@ -246,8 +271,6 @@ final class Panel {
         layout = grid ? new GridLayoutManager(ctx, columns) : new LinearLayoutManager(ctx);
         list.setLayoutManager(layout);
         list.setAdapter(adapter);
-        if (keep > 0) layout.scrollToPosition(keep);
-        if (viewChip != null) describe();
     }
 
     /** Grows the whole list into place after its size changed. */
@@ -395,6 +418,15 @@ final class Panel {
 
     // ---------- navigation ----------
 
+    /** How far down each folder was, so a screen made again shows the same files. */
+    Map<String, Integer> places() {
+        int first = searching || layout == null ? -1 : layout.findFirstVisibleItemPosition();
+        if (first >= 0) scroll.put(dir.getPath(), first);
+        return scroll;
+    }
+
+    void places(Map<String, Integer> seen) { scroll.putAll(seen); }
+
     void open(File target) {
         scroll.put(dir.getPath(), layout.findFirstVisibleItemPosition());
         boolean deeper = target.getPath().startsWith(dir.getPath() + "/");
@@ -475,6 +507,7 @@ final class Panel {
 
     private void load(int direction, boolean keepPosition) {
         searching = false;
+        if (layout != null && (shapedForSearch || shapedZoom != Ui.zoom(ctx))) shape();
         final File target = dir;
         final int gen = generation.incrementAndGet();
         final boolean hidden = Ui.prefs(ctx).getBoolean("hidden", false);
@@ -555,6 +588,7 @@ final class Panel {
     /** kind 0 means everything, otherwise one of the Ui kinds; since 0 means any date. Results appear as they are found. */
     void search(String typed, int kind, long since) {
         searching = true;
+        if (!shapedForSearch) shape();
         selected.clear();
         picking = false;
         swipe.setRefreshing(false);
@@ -785,20 +819,22 @@ final class Panel {
     // ---------- rows ----------
 
     private static final class Holder extends RecyclerView.ViewHolder {
-        final ImageView icon;
+        final ImageView icon, go;
         final TextView name, info;
 
-        Holder(View row, ImageView icon, TextView name, TextView info) {
+        Holder(View row, ImageView icon, TextView name, TextView info, ImageView go) {
             super(row);
-            this.icon = icon; this.name = name; this.info = info;
+            this.icon = icon; this.name = name; this.info = info; this.go = go;
         }
     }
 
     private final class Adapter extends RecyclerView.Adapter<Holder> {
-        @Override public int getItemViewType(int position) { return zoom; }
+        private static final int FOUND = 5;
+
+        @Override public int getItemViewType(int position) { return searching ? FOUND : zoom; }
 
         @Override public Holder onCreateViewHolder(ViewGroup parent, int type) {
-            boolean cell = type >= 2, compact = type == 0;
+            boolean found = type == FOUND, cell = !found && type >= 2, compact = type == 0;
             LinearLayout row = cell ? Ui.column(ctx) : Ui.row(ctx);
             RecyclerView.LayoutParams lp = new RecyclerView.LayoutParams(-1, -2);
             row.setLayoutParams(lp);
@@ -831,7 +867,15 @@ final class Panel {
                 texts.setPadding(Ui.dp(ctx, 12), 0, 0, 0);
                 row.addView(texts, new LinearLayout.LayoutParams(0, -2, 1));
             }
-            return new Holder(row, icon, name, info);
+            ImageView go = null;
+            if (found) {
+                // Both ends of a long path matter: where it starts and the folder it is in.
+                info.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+                go = Ui.iconButton(ctx, R.drawable.ic_folder, "Show in folder", null);
+                go.setColorFilter(color);
+                row.addView(go, new LinearLayout.LayoutParams(Ui.dp(ctx, 44), Ui.dp(ctx, 44)));
+            }
+            return new Holder(row, icon, name, info, go);
         }
 
         @Override public void onBindViewHolder(Holder h, int position) {
@@ -856,6 +900,7 @@ final class Panel {
                 h.itemView.setBackground(card);
             } else h.itemView.setBackground(marked ? Ui.round(ctx, Ui.alpha(color, 0x2E), 0, 6) : null);
             Thumbs.bind(h.icon, i.file, i.dir, i.modified, sel, color);
+            if (h.go != null) h.go.setOnClickListener(v -> host.showInFolder(i.file));
             h.itemView.setOnClickListener(v -> {
                 int p = h.getBindingAdapterPosition();
                 if (p < 0) return;

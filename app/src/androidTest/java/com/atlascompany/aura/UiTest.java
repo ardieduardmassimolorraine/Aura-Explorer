@@ -1,6 +1,7 @@
 package com.atlascompany.aura;
 
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
@@ -181,6 +182,9 @@ public class UiTest {
 
     private void openRar(String password) {
         open("pass.rar");
+        assertNotNull("contents of the archive", find(By.text("hello.txt")));
+        shot("02-rar-contents");
+        tap(By.text("Extract all"));
         tap(By.textStartsWith("Extract here"));
         UiObject2 field = find(By.clazz(EditText.class));
         assertNotNull("password question", field);
@@ -207,10 +211,68 @@ public class UiTest {
         assertTrue("nothing left behind", !new File(root, "pass").exists());
     }
 
+    @Test public void browseArchiveAndOpenOneFile() {
+        launch();
+        open("tree.zip");
+        tap(By.text("sub"));
+        assertNotNull("inside the folder", find(By.text("big.bin")));
+        shot("07-archive-folder");
+        device.pressBack();
+        SystemClock.sleep(600);
+        tap(By.text("hello.txt"));
+        assertNotNull("the file opens in the editor", find(By.textContains("Hello from Aura")));
+        assertTrue("nothing was extracted beside the archive", !new File(root, "tree").exists());
+        shot("08-archive-file");
+    }
+
+    @Test public void extractOnlyTheChosen() {
+        launch();
+        open("tree.zip");
+        UiObject2 one = find(By.text("hello.txt"));
+        assertNotNull(one);
+        one.longClick();
+        SystemClock.sleep(600);
+        shot("09-archive-chosen");
+        tap(By.text("Extract selected (1)"));
+        tap(By.textStartsWith("Extract here"));
+        assertTrue("chosen file", waitFor(new File(root, "tree/hello.txt")));
+        assertTrue("and only that one", !new File(root, "tree/sub").exists());
+    }
+
+    @Test public void searchGoesToTheFolder() throws Exception {
+        write(new File(root, "deep/inner/needle-file.txt"), "found");
+        launch();
+        tap(By.desc("Search"));
+        UiObject2 box = find(By.clazz(EditText.class));
+        assertNotNull(box);
+        box.setText("needle");
+        assertNotNull("result", find(By.text("needle-file.txt")));
+        shot("31-search-results");
+        tap(By.desc("Show in folder"));
+        assertNotNull("in its folder", find(By.text("needle-file.txt")));
+        assertNotNull("the path is shown", find(By.text("inner")));
+        assertNull("search closed", device.findObject(By.clazz(EditText.class)));
+        shot("32-shown-in-folder");
+        device.pressBack();
+        assertNotNull("back to the results", find(By.desc("Show in folder")));
+    }
+
+    @Test public void changingThemeKeepsTheScreen() {
+        launch();
+        tap(By.desc("Theme"));
+        tap(By.desc("Daylight"));
+        assertNotNull("still on the files", find(By.text("notes.txt")));
+        shot("33-daylight-in-place");
+        tap(By.desc("Theme"));
+        tap(By.desc("Midnight"));
+        assertNotNull(find(By.text("AURA EXPLORER")));
+    }
+
     @Test public void openFromAnotherApp() throws Exception {
         device.executeShellCommand("am start -W -a android.intent.action.VIEW -t application/vnd.rar -d file://"
                 + new File(root, "pass.rar").getPath() + " -n " + app.getPackageName() + "/.OpenActivity");
-        assertNotNull("archive options", find(By.textStartsWith("Extract here")));
+        assertNotNull("archive contents", find(By.text("hello.txt")));
+        assertNotNull("archive options", find(By.text("Extract all")));
         shot("06-open-with");
     }
 

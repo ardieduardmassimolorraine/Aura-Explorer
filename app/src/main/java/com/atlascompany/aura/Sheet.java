@@ -16,7 +16,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-/** Aura's own dialog, centred on the screen, used for every menu, question and input. */
+/** Aura's own sheet, rising from the bottom edge, used for every menu, question and input. */
 final class Sheet {
     interface Text { void accept(String value); }
 
@@ -30,13 +30,23 @@ final class Sheet {
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
 
         LinearLayout root = Ui.column(c);
-        root.setBackground(Ui.round(c, Ui.surface, Ui.line, 14));
-        root.setPadding(0, Ui.dp(c, 6), 0, Ui.dp(c, 12));
+        android.graphics.drawable.GradientDrawable paper = Ui.round(c, Ui.surface, 0, 0);
+        float r = Ui.dp(c, 24);
+        paper.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
+        root.setBackground(paper);
+        root.setPadding(0, 0, 0, Ui.dp(c, 14));
         root.setClipToOutline(true);
+
+        View handle = new View(c);
+        handle.setBackground(Ui.round(c, Ui.alpha(Ui.subtext, 0x55), 0, 2));
+        LinearLayout.LayoutParams grip = new LinearLayout.LayoutParams(Ui.dp(c, 36), Ui.dp(c, 4));
+        grip.gravity = Gravity.CENTER_HORIZONTAL;
+        grip.setMargins(0, Ui.dp(c, 10), 0, Ui.dp(c, 4));
+        root.addView(handle, grip);
 
         if (title != null) {
             TextView t = Ui.medium(c, title, 18, Ui.text);
-            t.setPadding(Ui.dp(c, 22), Ui.dp(c, 14), Ui.dp(c, 22), Ui.dp(c, 10));
+            t.setPadding(Ui.dp(c, 24), Ui.dp(c, 10), Ui.dp(c, 24), Ui.dp(c, 10));
             t.setMaxLines(2);
             root.addView(t);
         }
@@ -187,16 +197,18 @@ final class Sheet {
     }
 
     Sheet show() {
-        int width = Math.min(c.getResources().getDisplayMetrics().widthPixels - Ui.dp(c, 40), Ui.dp(c, 440));
+        int width = Math.min(c.getResources().getDisplayMetrics().widthPixels, Ui.dp(c, 520));
         fitButtons(width);
         dialog.show();
         Window w = dialog.getWindow();
         w.setBackgroundDrawable(new ColorDrawable(0));
-        w.setGravity(Gravity.CENTER);
+        w.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        w.getDecorView().setPadding(0, 0, 0, 0);
         w.setLayout(width, -2);
+        w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
         w.setDimAmount(0.55f);
-        w.setWindowAnimations(Ui.animations(c) ? R.style.DialogAnimation : 0);
+        w.setWindowAnimations(Ui.animations(c) ? R.style.SheetAnimation : 0);
         return this;
     }
 
@@ -223,7 +235,8 @@ final class Sheet {
         });
         s.button(L.t("Cancel"), false, null).button(L.t("OK"), true, ok);
         s.show();
-        s.dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
+        s.dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE
+                | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         e.requestFocus();
         // Select the name without its extension so it can be replaced quickly.
         int dot = initial.lastIndexOf('.');

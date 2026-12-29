@@ -83,11 +83,13 @@ final class Ui {
         a.getTheme().applyStyle(theme.style, true);
         a.getWindow().setStatusBarColor(bg);
         a.getWindow().setNavigationBarColor(bg);
+        a.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(bg));
+        int flags = 0;
         if (light) {
-            int flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
             if (android.os.Build.VERSION.SDK_INT >= 27) flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
-            a.getWindow().getDecorView().setSystemUiVisibility(flags);
         }
+        a.getWindow().getDecorView().setSystemUiVisibility(flags);
     }
 
     static int panelCount(Context c) { return 2 + Math.max(0, Math.min(2, prefs(c).getInt("panels", 0))); }
