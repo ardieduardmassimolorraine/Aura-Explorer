@@ -414,11 +414,12 @@ public class UiTest {
         for (String panels : new String[]{"4", "2", "3"}) {
             tap(By.desc("Menu"));
             tap(By.text("Settings"));
-            tap(By.text(panels));
             tap(By.text("Español"));
             tap(By.text("English"));
             tap(By.desc("Daylight"));
             tap(By.desc("Midnight"));
+            row(panels).click();
+            SystemClock.sleep(600);
             device.setOrientationLeft();
             SystemClock.sleep(1200);
             device.setOrientationNatural();
