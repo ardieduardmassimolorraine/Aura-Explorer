@@ -603,10 +603,11 @@ public class UiTest {
 
     @Test public void theBarFitsWhatIsSelected() {
         launch();
-        row("tree.zip").longClick();
+        // An archive in the middle of the list, so no scrolling is still going on when it is held.
+        row("pass.rar").longClick();
         SystemClock.sleep(700);
-        assertNotNull("an archive can be opened from the bar", find(By.text("Extract")));
         shot("89-archive-bar");
+        assertNotNull("an archive can be opened from the bar", find(By.text("Extract")));
         tap(By.desc("Close"));
         row("notes.txt").longClick();
         SystemClock.sleep(700);
