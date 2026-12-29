@@ -59,6 +59,9 @@ public class ViewerActivity extends Activity {
         name = Ui.label(this, "", 14, 0xFFFFFFFF);
         name.setSingleLine();
         bar.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
+        android.widget.ImageView about = Ui.iconButton(this, R.drawable.ic_info, "Details", v -> Details.show(this, current()));
+        about.setColorFilter(0xFFFFFFFF);
+        bar.addView(about);
         android.widget.ImageView open = Ui.iconButton(this, R.drawable.ic_file, "Open with…", v -> Opener.external(this, current()));
         open.setColorFilter(0xFFFFFFFF);
         bar.addView(open);

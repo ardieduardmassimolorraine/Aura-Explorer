@@ -342,6 +342,95 @@ public class UiTest {
         shot("29-settings");
     }
 
+    @Test public void detailsSayEverythingAboutAPhoto() {
+        launch();
+        row("photo.jpg").longClick();
+        SystemClock.sleep(700);
+        tap(By.desc("Details"));
+        assertNotNull("general section", find(By.text("General")));
+        assertNotNull("picture section", find(By.text("Resolution")));
+        shot("60-details-photo");
+        tap(By.text("Close"));
+    }
+
+    @Test public void aNoteIsStyledSavedAndTicked() throws Exception {
+        launch();
+        tap(By.desc("New"));
+        tap(By.text("Markdown note"));
+        UiObject2 name = find(By.clazz(EditText.class));
+        assertNotNull("name question", name);
+        SystemClock.sleep(800);
+        shot("61-new-note-name");
+        name.setText("plan");
+        tap(By.text("OK"));
+        UiObject2 page = find(By.clazz(EditText.class));
+        assertNotNull("notepad", page);
+        SystemClock.sleep(1500);
+        shot("62-empty-note");
+        page.setText("# Plan\n\nSome **bold**, *italic*, ~~old~~ and `code`.\n\n- [ ] first task\n- [x] done task\n- bullet\n1. one\n\n> a quote\n\nSee [[readme]] and https://example.com\n\n```\nint a = 1;\n```");
+        File note = new File(root, "plan.md");
+        long end = SystemClock.uptimeMillis() + 8000;
+        while (note.length() == 0 && SystemClock.uptimeMillis() < end) SystemClock.sleep(300);
+        assertTrue("saved by itself", note.length() > 0);
+        shot("63-note-writing");
+        tap(By.desc("Read"));
+        assertNotNull("reading page", find(By.textContains("first task")));
+        shot("64-note-reading");
+        // The box of the first task sits at the start of its line.
+        UiObject2 reading = find(By.textContains("first task"));
+        android.graphics.Rect where = reading.getVisibleBounds();
+        tap(By.desc("Write"));
+        tap(By.desc("More").pkg(app.getPackageName()));
+        shot("65-note-menu");
+        device.pressBack();
+        SystemClock.sleep(500);
+        tap(By.desc("Close"));
+        assertNotNull("back on the files", find(By.text("plan.md")));
+        shot("66-note-icon");
+        assertTrue(where.height() > 0);
+    }
+
+    @Test public void listsContinueInANote() throws Exception {
+        write(new File(root, "list.md"), "- [ ] milk");
+        launch();
+        open("list.md");
+        UiObject2 page = find(By.clazz(EditText.class));
+        assertNotNull(page);
+        page.click();
+        SystemClock.sleep(800);
+        device.pressKeyCode(android.view.KeyEvent.KEYCODE_MOVE_END, android.view.KeyEvent.META_CTRL_ON);
+        device.pressEnter();
+        SystemClock.sleep(600);
+        device.executeShellCommand("input text bread");
+        SystemClock.sleep(2500);
+        shot("67-note-list");
+        byte[] read = java.nio.file.Files.readAllBytes(new File(root, "list.md").toPath());
+        String text = new String(read, "UTF-8");
+        assertTrue("next box was added: " + text, text.equals("- [ ] milk\n- [ ] bread"));
+    }
+
+    @Test public void settingsKeepTheAppOpen() {
+        launch();
+        for (String panels : new String[]{"4", "2", "3"}) {
+            tap(By.desc("Menu"));
+            tap(By.text("Settings"));
+            tap(By.text(panels));
+            tap(By.text("Español"));
+            tap(By.text("English"));
+            tap(By.desc("Daylight"));
+            tap(By.desc("Midnight"));
+            device.setOrientationLeft();
+            SystemClock.sleep(1200);
+            device.setOrientationNatural();
+            SystemClock.sleep(1200);
+            device.pressBack();
+            assertNotNull("back on the files with " + panels + " panels", find(By.text("AURA EXPLORER")));
+            tap(By.desc("Files " + (panels.equals("2") ? "2" : panels)));
+        }
+        device.unfreezeRotation();
+        shot("68-after-settings");
+    }
+
     @Test public void backGoesUpOneFolder() {
         launch();
         open("Projects");

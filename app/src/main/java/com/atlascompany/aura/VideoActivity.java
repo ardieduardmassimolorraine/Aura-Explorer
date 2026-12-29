@@ -24,7 +24,9 @@ import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
+import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.SeekParameters;
 import androidx.media3.ui.PlayerView;
 
 import java.io.File;
@@ -51,10 +53,12 @@ public class VideoActivity extends Activity {
         files = Opener.siblings(start);
         int index = Math.max(0, files.indexOf(start));
 
-        player = new ExoPlayer.Builder(this)
+        player = new ExoPlayer.Builder(this, new DefaultRenderersFactory(this).setEnableDecoderFallback(true))
                 .setAudioAttributes(new AudioAttributes.Builder().setUsage(C.USAGE_MEDIA)
                         .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
                 .setHandleAudioBecomingNoisy(true).build();
+        // Jumping goes to the nearest complete picture, which is immediate even in heavy files.
+        player.setSeekParameters(SeekParameters.CLOSEST_SYNC);
         view = new PlayerView(this);
         view.setBackgroundColor(0xFF000000);
         view.setPlayer(player);
@@ -68,6 +72,19 @@ public class VideoActivity extends Activity {
         root.addView(gestures, new FrameLayout.LayoutParams(-1, -1));
         buildControls(root);
         setContentView(root);
+        getWindow().setStatusBarColor(0x99000000);
+        getWindow().setNavigationBarColor(0x99000000);
+        fullscreen(false);
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            // The bars lie over the video, so only the controls move out of their way.
+            top.setPadding(Ui.dp(this, 4) + insets.getSystemWindowInsetLeft(), Ui.dp(this, 6) + insets.getSystemWindowInsetTop(),
+                    Ui.dp(this, 4) + insets.getSystemWindowInsetRight(), Ui.dp(this, 6));
+            int controls = getResources().getIdentifier("exo_controller", "id", getPackageName());
+            View c = controls == 0 ? null : view.findViewById(controls);
+            if (c != null) c.setPadding(insets.getSystemWindowInsetLeft(), 0,
+                    insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+            return insets;
+        });
         setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
 
         List<MediaItem> items = new ArrayList<>();
@@ -120,6 +137,7 @@ public class VideoActivity extends Activity {
             shapeButton.setText(L.t(names[shape]));
         });
         top.addView(shapeButton);
+        top.addView(word("ⓘ", v -> Details.show(this, files.get(player.getCurrentMediaItemIndex()))));
         top.addView(word("⟳", v -> {
             boolean lying = getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
             setRequestedOrientation(lying ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
@@ -184,8 +202,10 @@ public class VideoActivity extends Activity {
     }
 
     private void fullscreen(boolean on) {
-        getWindow().getDecorView().setSystemUiVisibility(on ? View.SYSTEM_UI_FLAG_FULLSCREEN
-                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY : 0);
+        int stable = View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
+        getWindow().getDecorView().setSystemUiVisibility(on ? stable | View.SYSTEM_UI_FLAG_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY : stable);
     }
 
     @Override protected void onStop() {

@@ -17,7 +17,10 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.File;
+import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -26,6 +29,8 @@ import java.util.PriorityQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ForkJoinPool;
+import java.util.concurrent.RecursiveTask;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
@@ -37,19 +42,18 @@ public class AnalyzerActivity extends Activity {
         Entry(File f, long s) { file = f; size = s; }
     }
 
-    private final Map<String, Long> sizes = new ConcurrentHashMap<>();
+    private Map<String, Long> sizes = new ConcurrentHashMap<>();
     /** Every file grouped by its exact size: only files of equal size can be copies. */
-    private final Map<Long, List<File>> bySize = new ConcurrentHashMap<>();
+    private Map<Long, List<File>> bySize = new ConcurrentHashMap<>();
     private List<List<File>> copies;
     private static final int FOLDERS = 0, LARGEST = 1, DUPLICATES = 2;
     private int mode;
-    private final PriorityQueue<Entry> biggest = new PriorityQueue<>((a, b) -> Long.compare(a.size, b.size));
+    private PriorityQueue<Entry> biggest = queue();
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
-    private final ExecutorService scanners = Executors.newFixedThreadPool(4);
+    /** Every folder is its own piece of work, so one huge folder is shared among all the hands. */
+    private final ForkJoinPool scanners = new ForkJoinPool(8);
     private final Handler main = new Handler(Looper.getMainLooper());
     private final AtomicBoolean stop = new AtomicBoolean();
-    private final AtomicInteger seen = new AtomicInteger();
-    private final AtomicLong found = new AtomicLong();
     private final List<Entry> rows = new ArrayList<>();
     private File root, dir;
     private boolean ready;
@@ -57,6 +61,29 @@ public class AnalyzerActivity extends Activity {
     private TextView header;
     private final TextView[] chips = new TextView[3];
     private ProgressBar spinner;
+
+    /** One reading of the storage. The last one is kept so that coming back shows it at once. */
+    private static final class Scan {
+        final File root;
+        final Map<String, Long> sizes = new ConcurrentHashMap<>();
+        final Map<Long, List<File>> bySize = new ConcurrentHashMap<>();
+        final PriorityQueue<Entry> biggest = queue();
+        /** Running totals of the first folders, to show them growing while the rest is read. */
+        final Map<File, AtomicLong> top = new ConcurrentHashMap<>();
+        final AtomicInteger seen = new AtomicInteger();
+        final AtomicLong found = new AtomicLong();
+        final AtomicBoolean cancel = new AtomicBoolean();
+        final String trash = Places.trash().getPath();
+
+        Scan(File root) { this.root = root; }
+    }
+
+    private static Scan last;
+    private Scan running;
+
+    private static PriorityQueue<Entry> queue() {
+        return new PriorityQueue<>((a, b) -> Long.compare(a.size, b.size));
+    }
 
     private final BaseAdapter adapter = new BaseAdapter() {
         public int getCount() { return rows.size(); }
@@ -211,6 +238,11 @@ public class AnalyzerActivity extends Activity {
 
     /** Deletes and then corrects the totals in place, without scanning everything again. */
     private void remove(Entry e, boolean forever) {
+        // A reading still under way would bring the deleted file back.
+        if (running != null) {
+            running.cancel.set(true);
+            running = null;
+        }
         ready = false;
         spinner.setVisibility(View.VISIBLE);
         worker.execute(() -> {
@@ -250,64 +282,123 @@ public class AnalyzerActivity extends Activity {
     }
 
     private void scan() {
-        ready = false;
-        copies = null;
-        spinner.setVisibility(View.VISIBLE);
-        rows.clear();
-        adapter.notifyDataSetChanged();
-        seen.set(0);
-        found.set(0);
+        if (running != null) running.cancel.set(true);
+        Scan scan = new Scan(root);
+        running = scan;
+        // What was found last time is on screen at once, and is brought up to date behind it.
+        boolean known = last != null && last.root.equals(root);
+        if (known) {
+            adopt(last);
+            ready = true;
+            spinner.setVisibility(View.VISIBLE);
+            show();
+        } else {
+            ready = false;
+            copies = null;
+            spinner.setVisibility(View.VISIBLE);
+            rows.clear();
+            adapter.notifyDataSetChanged();
+        }
         Runnable progress = new Runnable() {
             @Override public void run() {
-                if (ready || isDestroyed()) return;
-                header.setText(L.f("Scanning… %s files, %s", seen.get(), Ui.size(found.get())));
-                main.postDelayed(this, 150);
+                if (running != scan || isDestroyed()) return;
+                if (!known) {
+                    header.setText(L.f("Scanning… %s files, %s", scan.seen.get(), Ui.size(scan.found.get())));
+                    partial(scan);
+                }
+                main.postDelayed(this, 400);
             }
         };
         main.post(progress);
         worker.execute(() -> {
-            sizes.clear();
-            bySize.clear();
-            synchronized (biggest) { biggest.clear(); }
-            // Top level folders are measured side by side, which is much faster on phone storage.
-            File[] top = root.listFiles();
-            List<java.util.concurrent.Future<Long>> parts = new ArrayList<>();
-            if (top != null) for (File f : top) parts.add(scanners.submit(() -> walk(f)));
             long sum = 0;
-            for (java.util.concurrent.Future<Long> part : parts) {
-                try { sum += part.get(); } catch (Exception ignored) { }
-            }
-            sizes.put(root.getPath(), sum);
+            try { sum = scanners.invoke(new Walk(scan, root, null)); }
+            catch (Exception stopped) { return; }
+            if (scan.cancel.get() || stop.get()) return;
+            scan.sizes.put(root.getPath(), sum);
             main.post(() -> {
-                if (isDestroyed()) return;
+                if (isDestroyed() || running != scan) return;
+                running = null;
+                last = scan;
+                adopt(scan);
                 ready = true;
                 main.removeCallbacks(progress);
                 spinner.setVisibility(View.GONE);
-                if (mode == DUPLICATES) findCopies();
+                if (!dir.isDirectory()) dir = root;
+                if (mode == DUPLICATES && copies == null) findCopies();
                 else show();
             });
         });
     }
 
-    private long walk(File f) {
-        if (stop.get() || Files.isSymbolicLink(f.toPath())) return 0;
-        long sum = 0;
-        if (f.isDirectory()) {
-            File[] children = f.listFiles();
-            if (children != null) for (File c : children) sum += walk(c);
-            sizes.put(f.getPath(), sum);
-        } else {
-            sum = f.length();
-            seen.incrementAndGet();
-            if (sum > 0 && !f.getPath().startsWith(Places.trash().getPath()))
-                bySize.computeIfAbsent(sum, k -> Collections.synchronizedList(new ArrayList<>())).add(f);
-            found.addAndGet(sum);
-            synchronized (biggest) {
-                biggest.add(new Entry(f, sum));
-                if (biggest.size() > 100) biggest.poll();
+    private void adopt(Scan scan) {
+        sizes = scan.sizes;
+        bySize = scan.bySize;
+        biggest = scan.biggest;
+    }
+
+    /** The first folders with what has been counted so far, biggest on top. */
+    private void partial(Scan scan) {
+        if (mode != FOLDERS) return;
+        rows.clear();
+        total = scan.found.get();
+        for (Map.Entry<File, AtomicLong> e : scan.top.entrySet()) rows.add(new Entry(e.getKey(), e.getValue().get()));
+        Collections.sort(rows, (a, b) -> Long.compare(b.size, a.size));
+        adapter.notifyDataSetChanged();
+    }
+
+    /** Reads one folder, asking the system only once about each thing in it. */
+    private final class Walk extends RecursiveTask<Long> {
+        private final Scan scan;
+        private final File folder;
+        /** The running total of the first-level folder this one is inside; null at the very top. */
+        private final AtomicLong branch;
+
+        Walk(Scan scan, File folder, AtomicLong branch) { this.scan = scan; this.folder = folder; this.branch = branch; }
+
+        @Override protected Long compute() {
+            if (scan.cancel.get() || stop.get()) return 0L;
+            File[] children = folder.listFiles();
+            long sum = 0;
+            if (children == null) return sum;
+            List<Walk> inner = new ArrayList<>();
+            for (File child : children) {
+                BasicFileAttributes about;
+                try {
+                    about = Files.readAttributes(child.toPath(), BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+                } catch (IOException unreadable) {
+                    continue;
+                }
+                if (about.isSymbolicLink()) continue;
+                AtomicLong mine = branch;
+                if (mine == null) {
+                    mine = new AtomicLong();
+                    scan.top.put(child, mine);
+                }
+                if (about.isDirectory()) {
+                    Walk walk = new Walk(scan, child, mine);
+                    walk.fork();
+                    inner.add(walk);
+                    continue;
+                }
+                long size = about.size();
+                sum += size;
+                mine.addAndGet(size);
+                scan.seen.incrementAndGet();
+                scan.found.addAndGet(size);
+                if (size > 0 && !child.getPath().startsWith(scan.trash))
+                    scan.bySize.computeIfAbsent(size, k -> Collections.synchronizedList(new ArrayList<>())).add(child);
+                synchronized (scan.biggest) {
+                    if (scan.biggest.size() < 100 || size > scan.biggest.peek().size) {
+                        scan.biggest.add(new Entry(child, size));
+                        if (scan.biggest.size() > 100) scan.biggest.poll();
+                    }
+                }
             }
+            for (Walk walk : inner) sum += walk.join();
+            scan.sizes.put(folder.getPath(), sum);
+            return sum;
         }
-        return sum;
     }
 
     private void show() {
@@ -348,6 +439,7 @@ public class AnalyzerActivity extends Activity {
     @Override protected void onDestroy() {
         stop.set(true);
         worker.shutdown();
+        if (running != null) running.cancel.set(true);
         scanners.shutdown();
         super.onDestroy();
     }

@@ -22,17 +22,30 @@ import java.util.concurrent.TimeUnit;
 
 /** Icon tiles with real thumbnails for images, videos, music covers and APKs. */
 final class Thumbs {
-    /** Newest request first, so what is on screen now never waits behind what already scrolled away. */
-    private static final ExecutorService POOL = new ThreadPoolExecutor(2, 2, 0, TimeUnit.SECONDS,
-            new LinkedBlockingDeque<Runnable>() {
-                @Override public boolean offer(Runnable r) { return offerFirst(r); }
-            },
-            r -> new Thread(() -> {
-                android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
-                r.run();
-            }));
+    /**
+     * Pictures and videos are made in separate lines, so a slow video never holds back the photos.
+     * In each, the newest request goes first: what is on screen never waits behind what scrolled away.
+     */
+    private static final ExecutorService PICTURES = pool(Math.max(3, Math.min(6, Runtime.getRuntime().availableProcessors() - 1)));
+    private static final ExecutorService VIDEOS = pool(2);
+
+    private static ExecutorService pool(int threads) {
+        return new ThreadPoolExecutor(threads, threads, 0, TimeUnit.SECONDS,
+                new LinkedBlockingDeque<Runnable>() {
+                    @Override public boolean offer(Runnable r) { return offerFirst(r); }
+                },
+                r -> new Thread(() -> {
+                    // Just below the screen's own work; the "background" level made previews crawl.
+                    android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_LESS_FAVORABLE);
+                    r.run();
+                }));
+    }
+
+    /** How much room saved previews may take before the oldest are thrown away. */
+    private static final long SAVED_LIMIT = 200L * 1024 * 1024;
+    private static boolean trimmed;
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
-    private static final LruCache<String, Bitmap> CACHE = new LruCache<String, Bitmap>((int) (Runtime.getRuntime().maxMemory() / 10)) {
+    private static final LruCache<String, Bitmap> CACHE = new LruCache<String, Bitmap>((int) (Runtime.getRuntime().maxMemory() / 6)) {
         @Override protected int sizeOf(String k, Bitmap v) { return v.getByteCount(); }
     };
 
@@ -62,11 +75,11 @@ final class Thumbs {
         int kind = Ui.kind(file);
         boolean has = kind == Ui.IMAGE || kind == Ui.VIDEO || kind == Ui.APK || (kind == Ui.AUDIO && Build.VERSION.SDK_INT >= 29);
         if (selected || dir || !has || !Ui.prefs(c).getBoolean("thumbs", true)) return;
-        POOL.execute(() -> {
+        (kind == Ui.VIDEO ? VIDEOS : PICTURES).execute(() -> {
             if (!key.equals(v.getTag())) return;
             Bitmap b;
             try {
-                b = create(c.getApplicationContext(), file, kind);
+                b = savedOrMade(c.getApplicationContext(), file, kind, key);
             } catch (Exception | OutOfMemoryError e) {
                 return;
             }
@@ -74,6 +87,48 @@ final class Thumbs {
             CACHE.put(key, b);
             MAIN.post(() -> { if (key.equals(v.getTag())) picture(v, b); });
         });
+    }
+
+    /** A preview is made once and kept on disk, so the folder opens at once the next time. */
+    private static Bitmap savedOrMade(Context c, File file, int kind, String key) throws Exception {
+        File folder = new File(c.getCacheDir(), "previews");
+        trim(folder);
+        byte[] hash = java.security.MessageDigest.getInstance("MD5")
+                .digest((key + ':' + file.length()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        File saved = new File(folder, new java.math.BigInteger(1, hash).toString(16));
+        if (saved.exists()) {
+            Bitmap b = BitmapFactory.decodeFile(saved.getPath());
+            if (b != null) return b;
+        }
+        Bitmap b = create(c, file, kind);
+        if (b == null) return null;
+        folder.mkdirs();
+        File part = new File(folder, saved.getName() + ".part" + Thread.currentThread().getId());
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(part)) {
+            b.compress(Bitmap.CompressFormat.WEBP, 82, out);
+        } catch (java.io.IOException full) {
+            part.delete();
+            return b;
+        }
+        if (!part.renameTo(saved)) part.delete();
+        return b;
+    }
+
+    /** Once per run. */
+    private static synchronized void trim(File folder) {
+        if (trimmed) return;
+        trimmed = true;
+        File[] all = folder.listFiles();
+        if (all == null) return;
+        long total = 0;
+        for (File f : all) total += f.length();
+        if (total <= SAVED_LIMIT) return;
+        java.util.Arrays.sort(all, (x, y) -> Long.compare(x.lastModified(), y.lastModified()));
+        for (File f : all) {
+            if (total <= SAVED_LIMIT / 2) break;
+            total -= f.length();
+            f.delete();
+        }
     }
 
     /** The picture already made for a file, if there is one. */
@@ -100,7 +155,7 @@ final class Thumbs {
             return b;
         }
         if (Build.VERSION.SDK_INT >= 29) {
-            Size size = new Size(320, 320);
+            Size size = new Size(256, 256);
             if (kind == Ui.IMAGE) return ThumbnailUtils.createImageThumbnail(f, size, null);
             if (kind == Ui.VIDEO) return ThumbnailUtils.createVideoThumbnail(f, size, null);
             return ThumbnailUtils.createAudioThumbnail(f, size, null);

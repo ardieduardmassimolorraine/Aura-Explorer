@@ -61,6 +61,12 @@ final class Sheet {
         dialog.setContentView(root);
     }
 
+    /** Runs when the sheet goes away, however it goes. */
+    Sheet onClose(Runnable action) {
+        dialog.setOnDismissListener(d -> action.run());
+        return this;
+    }
+
     Sheet message(String s) {
         TextView t = Ui.label(c, s, 14, Ui.subtext);
         t.setPadding(Ui.dp(c, 22), Ui.dp(c, 4), Ui.dp(c, 22), Ui.dp(c, 8));
@@ -238,6 +244,11 @@ final class Sheet {
         s.dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE
                 | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         e.requestFocus();
+        e.postDelayed(() -> {
+            android.view.inputmethod.InputMethodManager keys = (android.view.inputmethod.InputMethodManager)
+                    c.getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (keys != null && s.dialog.isShowing()) keys.showSoftInput(e, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+        }, 180);
         // Select the name without its extension so it can be replaced quickly.
         int dot = initial.lastIndexOf('.');
         e.setSelection(0, dot > 0 ? dot : initial.length());

@@ -33,7 +33,7 @@ final class FileIcon extends Drawable {
         this.checked = checked; this.badge = badge;
     }
 
-    private boolean onlyCheck, square;
+    private boolean onlyCheck, square, notepad;
     private Shader face;
 
     /** Just the check mark, to lay over a thumbnail. */
@@ -54,6 +54,7 @@ final class FileIcon extends Drawable {
         FileIcon icon = new FileIcon(false, Ui.colorFor(f, false), e, checked, panelColor);
         int kind = Ui.kind(f);
         icon.square = kind == Ui.ARCHIVE || kind == Ui.APK;
+        icon.notepad = EditorActivity.isNote(f);
         return icon;
     }
 
@@ -64,6 +65,7 @@ final class FileIcon extends Drawable {
         canvas.scale(s, s);
         if (onlyCheck) { /* nothing under the mark */ }
         else if (folder) drawFolder(canvas);
+        else if (notepad) drawNotepad(canvas);
         else drawFile(canvas);
         if (checked) drawCheck(canvas);
         canvas.restore();
@@ -101,6 +103,30 @@ final class FileIcon extends Drawable {
         fill(front);
         paint.setShader(face);
         c.drawRoundRect(2, 15, 46, 44, 4.5f, 4.5f, paint);
+    }
+
+    /** A bound pad: rings across the top and ruled lines, so a note is known at a glance. */
+    private void drawNotepad(Canvas c) {
+        int body = androidx.core.graphics.ColorUtils.compositeColors(Ui.alpha(color, Ui.light ? 0x1C : 0x30), Ui.surface);
+        fill(body);
+        c.drawRoundRect(9, 7, 39, 44, 4.5f, 4.5f, paint);
+        outline(Ui.alpha(color, 0x99), 1.3f);
+        c.drawRoundRect(9, 7, 39, 44, 4.5f, 4.5f, paint);
+        fill(color);
+        path.reset();
+        path.addRoundRect(9, 7, 39, 15, new float[]{4.5f, 4.5f, 4.5f, 4.5f, 0, 0, 0, 0}, Path.Direction.CW);
+        c.drawPath(path, paint);
+        for (int x = 15; x <= 33; x += 6) c.drawRoundRect(x - 1.3f, 3, x + 1.3f, 11, 1.3f, 1.3f, paint);
+        fill(Ui.alpha(color, 0xB0));
+        for (int i = 0; i < 4; i++) c.drawRoundRect(14, 20.5f + i * 5.6f, i == 3 ? 26 : 34, 22.5f + i * 5.6f, 1, 1, paint);
+        if (!label.equals("MD")) return;
+        fill(color);
+        c.drawRoundRect(22, 33, 44, 45, 3.5f, 3.5f, paint);
+        fill(Ui.light ? 0xFFFFFFFF : 0xFF0B1022);
+        paint.setTextAlign(Paint.Align.CENTER);
+        paint.setTypeface(LABEL);
+        paint.setTextSize(8.6f);
+        c.drawText(label, 33, 42, paint);
     }
 
     /** A sheet with a turned corner, or a box for packages, with its type on a solid label. */

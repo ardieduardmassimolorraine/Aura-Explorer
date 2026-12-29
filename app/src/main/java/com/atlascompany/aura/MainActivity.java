@@ -85,7 +85,7 @@ public class MainActivity extends Activity implements Panel.Host {
     private int since;
     private EditText query;
     private TextView title;
-    private ImageView closeSelection, allSelection, invertSelection, searchButton, themeButton, menuButton;
+    private ImageView closeSelection, allSelection, invertSelection, infoSelection, searchButton, themeButton, menuButton;
     private LinearLayout dock, mini;
     private TextView dockTitle, dockState, dockAction, miniTitle, miniSub;
     private ProgressBar dockBar;
@@ -108,6 +108,7 @@ public class MainActivity extends Activity implements Panel.Host {
         make(state, null);
         if (!hasAccess()) requestAccess();
         else handle(getIntent());
+        if (state == null) App.tellIfItCrashed(this);
     }
 
     /**
@@ -318,6 +319,9 @@ public class MainActivity extends Activity implements Panel.Host {
         named.setMarginEnd(Ui.dp(this, 4));
         topBar.addView(names, named);
         invertSelection = chrome(R.drawable.ic_invert, "Invert selection", v -> current().invertSelection());
+        infoSelection = chrome(R.drawable.ic_info, "Details", v ->
+                Details.show(this, new ArrayList<>(current().selected)));
+        topBar.addView(infoSelection);
         topBar.addView(invertSelection);
         allSelection = chrome(R.drawable.ic_select_all, "Select all", v -> current().selectAll());
         topBar.addView(allSelection);
@@ -813,6 +817,7 @@ public class MainActivity extends Activity implements Panel.Host {
         }
         subtitle.setVisibility(selecting ? View.GONE : View.VISIBLE);
         closeSelection.setVisibility(selecting ? View.VISIBLE : View.GONE);
+        infoSelection.setVisibility(selecting ? View.VISIBLE : View.GONE);
         invertSelection.setVisibility(selecting ? View.VISIBLE : View.GONE);
         allSelection.setVisibility(selecting ? View.VISIBLE : View.GONE);
         searchButton.setVisibility(selecting ? View.GONE : View.VISIBLE);
@@ -1089,8 +1094,8 @@ public class MainActivity extends Activity implements Panel.Host {
             s.item(R.drawable.ic_text, L.t("Edit as text"), () ->
                     Opener.screen(this, new Intent(this, EditorActivity.class).putExtra("path", first.getPath())));
         }
+        s.item(R.drawable.ic_info, L.t("Details"), () -> Details.show(this, sel));
         if (one) {
-            s.item(R.drawable.ic_info, L.t("Details"), () -> details(first));
             if (first.isDirectory()) {
                 s.item(R.drawable.ic_move, L.t("Open in other panel"), () -> { current().clearSelection(); openInOther(first); });
                 if (!Places.has(this, first)) s.item(R.drawable.ic_star, L.t("Add to Places"), () -> {
@@ -1405,6 +1410,9 @@ public class MainActivity extends Activity implements Panel.Host {
     private void createNamed(boolean folder, String suggestion, String hint) {
         Sheet.input(this, hint, suggestion, false, value -> {
             String n = value.trim();
+            // A name typed without an ending keeps the kind that was chosen.
+            if (!folder && !n.isEmpty() && !n.contains("."))
+                n += suggestion.substring(suggestion.lastIndexOf('.'));
             File f = new File(current().dir, n);
             boolean ok = false;
             if (validName(n) && !f.exists()) {
@@ -1489,29 +1497,6 @@ public class MainActivity extends Activity implements Panel.Host {
                 (cancel, p) -> Archives.extract(archive, dest, password, cancel, p));
         t.where = parent;
         t.names = java.util.Collections.singletonList(dest.getName());
-    }
-
-    private void details(File f) {
-        run(L.t("Calculating"), (cancel, p) -> {
-            long[] t = new long[3];
-            measure(f, t, cancel);
-            String text = shorten(f) + "\n\n" + L.t("Size") + ": " + Ui.size(t[0])
-                    + (f.isDirectory() ? "\n" + L.t("Files") + ": " + t[1] + "\n" + L.t("Folders") + ": " + (t[2] - 1) : "")
-                    + "\n" + L.t("Modified") + ": " + Ui.date(this, f.lastModified());
-            main.post(() -> main.post(() -> new Sheet(this, f.getName()).message(text).button(L.t("OK"), true, null).show()));
-        });
-    }
-
-    private static void measure(File f, long[] t, AtomicBoolean cancel) throws IOException {
-        FileOps.check(cancel);
-        if (f.isDirectory()) {
-            t[2]++;
-            File[] c = f.listFiles();
-            if (c != null && !java.nio.file.Files.isSymbolicLink(f.toPath())) for (File x : c) measure(x, t, cancel);
-        } else {
-            t[0] += f.length();
-            t[1]++;
-        }
     }
 
     // ---------- the task list at the bottom ----------
