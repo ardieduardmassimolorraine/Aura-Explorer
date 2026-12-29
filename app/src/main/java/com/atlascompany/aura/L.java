@@ -48,7 +48,7 @@ final class L {
             "Sort by", "Ordenar por", "Name", "Nombre", "Newest", "Más recientes", "Largest", "Más grandes", "Type", "Tipo",
             "Refresh", "Actualizar", "Settings", "Ajustes", "Grid view", "Vista en cuadrícula", "List view", "Vista en lista",
             "Folder", "Carpeta", "Text file", "Archivo de texto", "Markdown note", "Nota Markdown", "Folder name", "Nombre de la carpeta", "File name", "Nombre del archivo",
-            "%d item", "%d elemento", "%d items", "%d elementos", "%d selected", "%d seleccionados", "Today", "Hoy", "Yesterday", "Ayer",
+            "%d item", "%d elemento", "%d items", "%d elementos", "%d selected", "%d seleccionados", "Tip: hold Cut or Copy to paste in another folder", "Consejo: mantén Cortar o Copiar para pegar en otra carpeta", "Today", "Hoy", "Yesterday", "Ayer",
             "Empty folder", "Carpeta vacía", "Android does not allow access to this folder", "Android no permite entrar a esta carpeta",
             "Searching…", "Buscando…", "Nothing found", "Sin resultados", "Search this folder and subfolders", "Buscar en esta carpeta y subcarpetas",
             "All", "Todo", "Images", "Imágenes", "Videos", "Videos", "Audio", "Audio", "Documents", "Documentos", "Archives", "Comprimidos", "Apps (APK)", "Apps (APK)",

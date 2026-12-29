@@ -601,4 +601,16 @@ public class UiTest {
         assertTrue(!new File(root, "report.txt").exists());
     }
 
+    @Test public void theBarFitsWhatIsSelected() {
+        launch();
+        row("tree.zip").longClick();
+        SystemClock.sleep(700);
+        assertNotNull("an archive can be opened from the bar", find(By.text("Extract")));
+        shot("89-archive-bar");
+        tap(By.desc("Close"));
+        row("notes.txt").longClick();
+        SystemClock.sleep(700);
+        assertNotNull("a file can be shared from the bar", find(By.text("Share")));
+        shot("90-file-bar");
+    }
 }

@@ -39,7 +39,6 @@ final class Themes {
             });
             line.addView(card, new LinearLayout.LayoutParams(0, -2, 1));
         }
-        for (int i = Ui.THEMES.length % 3; i > 0 && i < 3; i++) line.addView(new View(a), new LinearLayout.LayoutParams(0, 1, 1));
         sheet.view(box);
         sheet.show();
     }

@@ -441,7 +441,7 @@ public class MainActivity extends Activity implements Panel.Host {
         tabNames[i].setTextColor(Ui.alpha(Ui.text, 0xC8));
         tabs[i].setSelected(on);
         int picked = panels[i].selected.size();
-        tabNames[i].setText((picked > 0 ? "✓ " + picked + "  ·  " : "") + Places.name(panels[i].dir));
+        tabNames[i].setText((picked > 0 ? "✓ " + picked + "  ·  " : "") + (panels[i].dir.equals(Places.home()) ? L.t("Internal") : Places.name(panels[i].dir)));
     }
 
     /** The status and navigation bars match the page. */
@@ -688,6 +688,15 @@ public class MainActivity extends Activity implements Panel.Host {
         out.add(carryButton(R.drawable.ic_copy, L.t("Copy"), false));
         out.add(Ui.action(this, R.drawable.ic_edit, L.t("Rename"), Ui.text, v -> renameChosen()));
         out.add(Ui.action(this, R.drawable.ic_delete, L.t("Delete"), 0xFFE5707B, v -> delete()));
+        // One more button, fitted to what is selected: open an archive, or send files elsewhere.
+        List<File> sel = chosen();
+        if (sel.size() == 1 && sel.get(0).isFile() && Ui.isArchive(sel.get(0)))
+            out.add(Ui.action(this, R.drawable.ic_archive, L.t("Extract"), Ui.text, v -> extract(sel.get(0))));
+        else for (File f : sel)
+            if (f.isFile()) {
+                out.add(Ui.action(this, R.drawable.ic_share, L.t("Share"), Ui.text, v -> Opener.share(this, chosen())));
+                break;
+            }
         out.add(Ui.action(this, R.drawable.ic_more, L.t("More"), Ui.text, v -> selectionMenu()));
         return out;
     }
@@ -742,6 +751,12 @@ public class MainActivity extends Activity implements Panel.Host {
             }
         }
         title.setText(selecting ? L.f("%d selected", n) : "AURA EXPLORER");
+        title.setPadding(selecting ? Ui.dp(this, 12) : 0, 0, 0, 0);
+        // Said once: holding Cut or Copy is easy to miss otherwise.
+        if (selecting && !Ui.prefs(this).getBoolean("toldHold", false)) {
+            Ui.prefs(this).edit().putBoolean("toldHold", true).apply();
+            Toast.makeText(this, L.t("Tip: hold Cut or Copy to paste in another folder"), Toast.LENGTH_LONG).show();
+        }
         subtitle.setVisibility(selecting ? View.GONE : View.VISIBLE);
         closeSelection.setVisibility(selecting ? View.VISIBLE : View.GONE);
         invertSelection.setVisibility(selecting ? View.VISIBLE : View.GONE);
