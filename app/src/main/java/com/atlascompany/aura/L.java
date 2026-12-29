@@ -147,6 +147,7 @@ final class L {
         add("Could not extract. The archive may need a password, be damaged or incomplete.", "No se pudo extraer. Puede necesitar contraseña, estar dañado o incompleto.");
         add("Could not extract. Wrong password, or the archive is damaged or incomplete.", "No se pudo extraer. Contraseña incorrecta, o el archivo está dañado o incompleto.");
         add("Show in folder", "Ver en su carpeta");
+        add("%d result", "%d resultado");
         add("Extracting %s", "Extrayendo %s");
         add("Undo", "Deshacer");
         add("Now playing", "Sonando ahora");

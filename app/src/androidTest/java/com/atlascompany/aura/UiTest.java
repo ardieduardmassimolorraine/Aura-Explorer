@@ -188,6 +188,9 @@ public class UiTest {
         tap(By.textStartsWith("Extract here"));
         UiObject2 field = find(By.clazz(EditText.class));
         assertNotNull("password question", field);
+        // With the keyboard up, the question and its buttons must still be in view.
+        field.click();
+        SystemClock.sleep(1500);
         shot("03-rar-password");
         field.setText(password);
         tap(By.text("OK"));

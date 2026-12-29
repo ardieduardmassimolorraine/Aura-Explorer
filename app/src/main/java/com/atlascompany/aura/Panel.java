@@ -217,7 +217,7 @@ final class Panel {
         sortChip.setText(L.t(names[Math.max(0, Math.min(3, sortMode(ctx, dir)))]) + " ▾");
         viewChip.setImageResource(grid ? R.drawable.ic_list : R.drawable.ic_grid);
         if (searching) {
-            stats.setText(L.f("%d results", items.size()));
+            stats.setText(L.f(items.size() == 1 ? "%d result" : "%d results", items.size()));
             return;
         }
         int folders = 0;
