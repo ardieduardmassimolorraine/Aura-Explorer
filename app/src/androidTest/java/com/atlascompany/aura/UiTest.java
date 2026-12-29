@@ -409,7 +409,7 @@ public class UiTest {
         assertTrue("next box was added: " + text, text.equals("- [ ] milk\n- [ ] bread"));
     }
 
-    @Test public void settingsKeepTheAppOpen() {
+    @Test public void settingsKeepTheAppOpen() throws Exception {
         launch();
         for (String panels : new String[]{"4", "2", "3"}) {
             tap(By.desc("Menu"));
