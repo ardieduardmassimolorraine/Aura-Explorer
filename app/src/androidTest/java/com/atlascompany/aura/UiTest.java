@@ -463,6 +463,7 @@ public class UiTest {
             assertTrue("copied to the computer", waitFor(new File(pc, "report.txt")));
 
             tap(By.desc("Panel 2"));
+            SystemClock.sleep(2500); // the copy just made is still being highlighted
             row("Holidays").longClick();
             SystemClock.sleep(700);
             tap(By.desc("Panel 1"));

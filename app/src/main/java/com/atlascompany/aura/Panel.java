@@ -208,7 +208,7 @@ final class Panel {
         refresh();
         main.postDelayed(() -> {
             flashing.clear();
-            adapter.notifyDataSetChanged();
+            adapter.notifyItemRangeChanged(0, items.size());
         }, 2600);
     }
 
@@ -686,6 +686,9 @@ final class Panel {
     }
 
     private void show(List<Item> out, String emptyText) {
+        // Rows that are still the same ones are redrawn in place, so a finger already holding one keeps it.
+        boolean same = !out.isEmpty() && out.size() == items.size();
+        for (int i = 0; same && i < out.size(); i++) same = out.get(i).file.equals(items.get(i).file) && out.get(i).dir == items.get(i).dir;
         items.clear();
         items.addAll(out);
         empty.setText(out.isEmpty() ? emptyText : "");
@@ -696,7 +699,8 @@ final class Panel {
             picture.setAlpha(150);
         }
         empty.setCompoundDrawables(null, picture, null, null);
-        adapter.notifyDataSetChanged();
+        if (same) adapter.notifyItemRangeChanged(0, items.size());
+        else adapter.notifyDataSetChanged();
         describe();
         host.panelChanged(this);
     }
