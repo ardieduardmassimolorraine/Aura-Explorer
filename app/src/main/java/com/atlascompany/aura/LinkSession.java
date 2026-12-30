@@ -118,5 +118,6 @@ final class LinkSession {
 
     private static void tell() {
         MAIN.post(() -> { if (watcher != null) watcher.run(); });
+        Devices.changed();
     }
 }

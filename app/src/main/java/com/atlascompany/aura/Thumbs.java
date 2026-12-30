@@ -74,7 +74,7 @@ final class Thumbs {
         v.setImageDrawable(FileIcon.of(file, dir, panelColor, selected));
         int kind = Ui.kind(file);
         boolean has = kind == Ui.IMAGE || kind == Ui.VIDEO || kind == Ui.APK || (kind == Ui.AUDIO && Build.VERSION.SDK_INT >= 29);
-        if (selected || dir || !has || !Ui.prefs(c).getBoolean("thumbs", true)) return;
+        if (selected || dir || !has || Remote.is(file) || !Ui.prefs(c).getBoolean("thumbs", true)) return;
         (kind == Ui.VIDEO ? VIDEOS : PICTURES).execute(() -> {
             if (!key.equals(v.getTag())) return;
             Bitmap b;

@@ -433,6 +433,107 @@ public class UiTest {
         shot("68-after-settings");
     }
 
+    @Test public void aDevicePanelCopiesMakesOpensAndDeletes() throws Exception {
+        File pc = new File(app.getCacheDir(), "pc-panel");
+        Fixtures.wipe(pc);
+        new File(pc, "Holidays").mkdirs();
+        write(new File(pc, "Holidays/inside.txt"), "deeper");
+        write(new File(pc, "from the pc.txt"), "hello from the computer");
+        Ui.prefs(app).edit().putBoolean("ask_transfer", false).commit();
+        com.atlascompany.aura.link.ComputerSide computer = new com.atlascompany.aura.link.ComputerSide("Test PC", name -> { });
+        computer.share(new com.atlascompany.aura.link.FileServer(pc, f -> { }, File::delete, n -> n));
+        try {
+            String code = computer.code(java.util.Collections.singletonList("127.0.0.1")).toString();
+            app.startActivity(new Intent(app, LinkActivity.class).putExtra("code", code)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+            tap(By.text("Show Test PC in a panel"));
+            assertNotNull("the computer's files are in a panel", find(By.text("from the pc.txt")));
+            shot("90-pc-panel");
+
+            row("from the pc.txt").longClick();
+            SystemClock.sleep(700);
+            shot("91-pc-selected-in-panel");
+            tap(By.text("Copy"));
+            assertTrue("copied to the phone", waitFor(new File(root, "from the pc.txt")));
+
+            tap(By.desc("Panel 1"));
+            row("report.txt").longClick();
+            SystemClock.sleep(700);
+            tap(By.text("Copy"));
+            assertTrue("copied to the computer", waitFor(new File(pc, "report.txt")));
+
+            tap(By.desc("Panel 2"));
+            row("Holidays").longClick();
+            SystemClock.sleep(700);
+            tap(By.desc("Panel 1"));
+            SystemClock.sleep(300);
+            tap(By.desc("Panel 2"));
+            tap(By.text("Copy"));
+            assertTrue("a whole folder arrives", waitFor(new File(root, "Holidays/inside.txt")));
+
+            tap(By.desc("New"));
+            tap(By.text("Folder"));
+            find(By.clazz(EditText.class)).setText("made from phone");
+            tap(By.text("OK"));
+            assertTrue("folder made there", waitFor(new File(pc, "made from phone")));
+
+            open("from the pc.txt");
+            assertNotNull("opens a copy", find(By.textContains("hello from the computer")));
+            device.pressBack();
+            SystemClock.sleep(800);
+
+            row("report.txt").longClick();
+            SystemClock.sleep(700);
+            tap(By.text("Delete"));
+            tap(By.text("To Trash"));
+            long end = SystemClock.uptimeMillis() + 8000;
+            while (new File(pc, "report.txt").exists() && SystemClock.uptimeMillis() < end) SystemClock.sleep(300);
+            assertTrue("deleted there", !new File(pc, "report.txt").exists());
+            shot("92-pc-panel-after");
+        } finally {
+            computer.close();
+            LinkSession.disconnect();
+        }
+    }
+
+    @Test public void aSecondPhoneJoinsAndShowsInAPanel() throws Exception {
+        File other = new File(app.getCacheDir(), "other-phone");
+        Fixtures.wipe(other);
+        other.mkdirs();
+        write(new File(other, "on the other phone.txt"), "hi");
+        com.atlascompany.aura.link.PhoneSide second = new com.atlascompany.aura.link.PhoneSide(other, f -> { });
+        try {
+            launch();
+            tap(By.desc("Menu"));
+            tap(By.text("Connect a PC or phone"));
+            tap(By.text("Show my code"));
+            assertNotNull("a code to scan", find(By.desc("QR")));
+            shot("93-my-code");
+            com.atlascompany.aura.link.LinkCode mine = com.atlascompany.aura.link.LinkCode.parse(HostSession.code);
+            assertNotNull("readable code: " + HostSession.code, mine);
+            com.atlascompany.aura.link.LinkCode local = new com.atlascompany.aura.link.LinkCode(
+                    java.util.Collections.singletonList("127.0.0.1"), mine.port, mine.key, mine.name);
+            new Thread(() -> {
+                try {
+                    second.connect(local, "Second Phone");
+                    second.serve();
+                } catch (Exception ignored) { }
+            }).start();
+            assertNotNull("joined", find(By.text("Connected to Second Phone")));
+            boolean seen = false;
+            try (com.atlascompany.aura.link.PhoneBrowser back = new com.atlascompany.aura.link.PhoneBrowser(local, "127.0.0.1", "Second Phone")) {
+                for (com.atlascompany.aura.link.Requester.Item i : back.list("AuraTest").items) seen |= i.name.equals("notes.txt");
+            }
+            assertTrue("the second phone sees this one", seen);
+            tap(By.text("Show Second Phone in a panel"));
+            assertNotNull("this phone sees the second", find(By.text("on the other phone.txt")));
+            shot("94-second-phone-panel");
+        } finally {
+            second.close();
+            HostSession.stop();
+        }
+    }
+
     @Test public void backGoesUpOneFolder() {
         launch();
         open("Projects");
@@ -567,7 +668,7 @@ public class UiTest {
         try {
             launch();
             tap(By.desc("Menu"));
-            tap(By.text("Connect to PC"));
+            tap(By.text("Connect a PC or phone"));
             shot("60-connect");
             device.pressBack();
             String code = computer.code(java.util.Collections.singletonList("127.0.0.1")).toString();
@@ -690,7 +791,7 @@ public class UiTest {
             String code = computer.code(java.util.Collections.singletonList("127.0.0.1")).toString();
             app.startActivity(new Intent(app, LinkActivity.class).putExtra("code", code)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
-            tap(By.text("Browse the computer's files"));
+            tap(By.text("Browse in one list"));
             assertNotNull("computer file", find(By.text("from the pc.txt")));
             shot("62-pc-files");
             find(By.text("from the pc.txt")).click();

@@ -530,8 +530,13 @@ final class Panel {
                 View first = layout.findViewByPosition(keep);
                 int offset = first == null ? 0 : first.getTop() - list.getPaddingTop();
                 swipe.setRefreshing(false);
-                selected.removeIf(f -> !f.exists());
-                show(out, L.t(files == null ? "Android does not allow access to this folder" : "Empty folder"));
+                if (Remote.is(target)) {
+                    Set<File> present = new java.util.HashSet<>();
+                    for (Item i : out) present.add(i.file);
+                    selected.removeIf(f -> !present.contains(f));
+                } else selected.removeIf(f -> !f.exists());
+                show(out, L.t(files == null ? Remote.is(target) ? "The other device is not connected"
+                        : "Android does not allow access to this folder" : "Empty folder"));
                 if (keepPosition && keep >= 0) layout.scrollToPositionWithOffset(keep, offset);
                 else {
                     Integer pos = scroll.get(target.getPath());
@@ -558,7 +563,7 @@ final class Panel {
                     list.setTranslationX(direction * Ui.dp(ctx, 16));
                     list.animate().alpha(1f).translationX(0).setDuration(140).setInterpolator(new DecelerateInterpolator(2f)).start();
                 }
-                if (Ui.prefs(ctx).getBoolean("folder_sizes", true)) measureFolders(out, gen);
+                if (!Remote.is(target) && Ui.prefs(ctx).getBoolean("folder_sizes", true)) measureFolders(out, gen);
             });
         });
     }
@@ -656,10 +661,10 @@ final class Panel {
         i.file = f;
         i.dir = f.isDirectory();
         i.modified = f.lastModified();
-        if (i.dir) {
+        if (i.dir && !Remote.is(f)) {
             String[] n = f.list();
             i.count = n == null ? 0 : n.length;
-        } else i.size = f.length();
+        } else if (!i.dir) i.size = f.length();
         return i;
     }
 
@@ -885,9 +890,9 @@ final class Panel {
             String weight;
             if (i.dir) {
                 Long s = FOLDER_SIZES.get(i.file.getPath());
-                weight = Ui.items(i.count) + (s == null ? "" : "  ·  " + Ui.size(s));
+                weight = Remote.is(i.file) ? L.t("Folder") : Ui.items(i.count) + (s == null ? "" : "  ·  " + Ui.size(s));
             } else weight = Ui.size(i.size);
-            if (grid) h.info.setText(i.dir && FOLDER_SIZES.containsKey(i.file.getPath()) ? Ui.size(FOLDER_SIZES.get(i.file.getPath())) : i.dir ? Ui.items(i.count) : weight);
+            if (grid) h.info.setText(i.dir && FOLDER_SIZES.containsKey(i.file.getPath()) ? Ui.size(FOLDER_SIZES.get(i.file.getPath())) : i.dir && !Remote.is(i.file) ? Ui.items(i.count) : weight);
             else if (searching) h.info.setText(weight + "  ·  " + String.valueOf(i.file.getParent()).replace(Places.home().getPath(), L.t("Internal")));
             else h.info.setText(weight + "  ·  " + Ui.date(ctx, i.modified));
             boolean marked = sel || i.file.equals(hover) || flashing.contains(i.file.getName());

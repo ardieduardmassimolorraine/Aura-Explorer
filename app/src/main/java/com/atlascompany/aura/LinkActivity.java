@@ -4,17 +4,23 @@ import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
+import android.graphics.Bitmap;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.CheckBox;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import com.atlascompany.aura.link.LinkCode;
+import com.google.zxing.BarcodeFormat;
+import com.google.zxing.WriterException;
+import com.google.zxing.common.BitMatrix;
+import com.google.zxing.qrcode.QRCodeWriter;
 import com.google.zxing.integration.android.IntentIntegrator;
 import com.google.zxing.integration.android.IntentResult;
 
@@ -32,7 +38,7 @@ public class LinkActivity extends Activity {
         scroll.setFillViewport(true);
         LinearLayout page = Ui.column(this);
         scroll.addView(page);
-        page.addView(Ui.header(this, L.t("CONNECT TO PC")));
+        page.addView(Ui.header(this, L.t("CONNECT")));
         box = Ui.column(this);
         box.setPadding(Ui.dp(this, 20), Ui.dp(this, 8), Ui.dp(this, 20), Ui.dp(this, 8));
         page.addView(box, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -46,20 +52,29 @@ public class LinkActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         LinkSession.watcher = this::show;
+        HostSession.watcher = this::show;
         show();
     }
 
     @Override protected void onPause() {
         LinkSession.watcher = null;
+        HostSession.watcher = null;
         super.onPause();
     }
 
     private void show() {
         box.removeAllViews();
-        boolean on = LinkSession.state == LinkSession.CONNECTED;
+        link();
+        host();
+        boolean on = LinkSession.state == LinkSession.CONNECTED || HostSession.running();
         if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
+    }
+
+    /** This phone joins a computer, or another phone that is showing a code. */
+    private void link() {
+        boolean on = LinkSession.state == LinkSession.CONNECTED;
         if (on) {
             text(L.f("Connected to %s", LinkSession.computer), 20, Ui.accent);
             text(L.t("Manage each device's files from the other. You can go back and keep using the phone."), 13, Ui.subtext);
@@ -69,8 +84,8 @@ public class LinkActivity extends Activity {
             allow.setChecked(LinkSession.allowChanges);
             allow.setOnCheckedChangeListener((v, checked) -> LinkSession.allow(checked));
             box.addView(allow);
-            button(L.t("Browse the computer's files"), true,
-                    v -> startActivity(new Intent(this, PcActivity.class)));
+            button(L.f("Show %s in a panel", LinkSession.computer), true, v -> Opener.goTo(this, "goto", Remote.root(Devices.LINK)));
+            button(L.t("Browse in one list"), false, v -> startActivity(new Intent(this, PcActivity.class)));
             button(L.t("Disconnect"), false, v -> LinkSession.disconnect());
             return;
         }
@@ -79,12 +94,67 @@ public class LinkActivity extends Activity {
             button(L.t("Cancel"), false, v -> LinkSession.disconnect());
             return;
         }
-        text(L.t("See your phone and your computer side by side."), 18, Ui.text);
-        text(L.t("1.  On the computer, open Aura Explorer for Windows.\n2.  Use the same Wi-Fi on both.\n3.  Scan the code on the computer screen."), 14, Ui.subtext);
+        text(L.t("A computer, or a phone showing its code"), 18, Ui.text);
+        text(L.t("1.  On the computer, open Aura Explorer for Windows.\n2.  Use the same Wi-Fi on both.\n3.  Scan the code on its screen."), 14, Ui.subtext);
         if (!LinkSession.error.isEmpty()) text(LinkSession.error, 13, 0xFFD4605C);
         button(L.t("Scan QR code"), true, v -> scan());
         button(L.t("Paste code"), false, v -> paste());
         text(L.f("Get the Windows program on your computer at %s", WINDOWS_PAGE), 12, Ui.subtext);
+    }
+
+    /** Another phone joins this one. */
+    private void host() {
+        View rule = Ui.divider(this);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Math.max(1, Ui.dp(this, 1)));
+        lp.setMargins(0, Ui.dp(this, 22), 0, Ui.dp(this, 10));
+        box.addView(rule, lp);
+        text(L.t("Another phone"), 18, Ui.text);
+        if (!HostSession.running()) {
+            text(L.t("Show a code here, scan it with the other phone, and each one sees the other's files."), 13, Ui.subtext);
+            if (!HostSession.error.isEmpty()) text(HostSession.error, 13, 0xFFD4605C);
+            button(L.t("Show my code"), false, v -> {
+                HostSession.start(this);
+                show();
+            });
+            return;
+        }
+        if (HostSession.joined()) {
+            text(L.f("Connected to %s", HostSession.guest), 17, Ui.accent);
+            button(L.f("Show %s in a panel", HostSession.guest), true, v -> Opener.goTo(this, "goto", Remote.root(Devices.GUEST)));
+        } else if (!HostSession.code.isEmpty()) {
+            text(L.t("On the other phone open Aura, choose Connect a PC or phone, and scan this. Use the same Wi-Fi or this phone's hotspot."), 13, Ui.subtext);
+            ImageView qr = new ImageView(this);
+            qr.setImageBitmap(picture(HostSession.code));
+            qr.setContentDescription("QR");
+            LinearLayout.LayoutParams square = new LinearLayout.LayoutParams(Ui.dp(this, 240), Ui.dp(this, 240));
+            square.gravity = Gravity.CENTER_HORIZONTAL;
+            square.topMargin = Ui.dp(this, 8);
+            box.addView(qr, square);
+            button(L.t("Copy code"), false, v -> {
+                ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE))
+                        .setPrimaryClip(ClipData.newPlainText("aura", HostSession.code));
+                Toast.makeText(this, L.t("Copied"), Toast.LENGTH_SHORT).show();
+            });
+        } else if (!HostSession.error.isEmpty()) text(HostSession.error, 13, 0xFFD4605C);
+        CheckBox allow = new CheckBox(this);
+        allow.setText(L.t("Let the other phone change files"));
+        allow.setTextColor(Ui.text);
+        allow.setChecked(HostSession.allowChanges);
+        allow.setOnCheckedChangeListener((v, checked) -> HostSession.allow(checked));
+        box.addView(allow);
+        button(L.t("Stop"), false, v -> HostSession.stop());
+    }
+
+    private static Bitmap picture(String code) {
+        try {
+            BitMatrix m = new QRCodeWriter().encode(code, BarcodeFormat.QR_CODE, 480, 480);
+            int[] dots = new int[480 * 480];
+            for (int y = 0; y < 480; y++)
+                for (int x = 0; x < 480; x++) dots[y * 480 + x] = m.get(x, y) ? 0xFF000000 : 0xFFFFFFFF;
+            return Bitmap.createBitmap(dots, 480, 480, Bitmap.Config.RGB_565);
+        } catch (WriterException e) {
+            return null;
+        }
     }
 
     private void text(String s, int size, int color) {
@@ -112,7 +182,7 @@ public class LinkActivity extends Activity {
                 .setDesiredBarcodeFormats(IntentIntegrator.QR_CODE)
                 .setOrientationLocked(false)
                 .setBeepEnabled(false)
-                .setPrompt(L.t("Point at the code on the computer"))
+                .setPrompt(L.t("Point at the code on the other screen"))
                 .initiateScan();
     }
 

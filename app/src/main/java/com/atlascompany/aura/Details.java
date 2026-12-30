@@ -55,7 +55,8 @@ final class Details {
         boolean one = files.size() == 1;
         File first = files.get(0);
         Sheet s = new Sheet(a, one ? first.getName() : L.f("%d selected", files.size()));
-        if (one && !first.isDirectory()) {
+        boolean far = Remote.is(first);
+        if (one && !first.isDirectory() && !far) {
             int kind = Ui.kind(first);
             if (kind == Ui.IMAGE || kind == Ui.VIDEO || kind == Ui.APK) {
                 ImageView picture = new ImageView(a);
@@ -68,7 +69,7 @@ final class Details {
             }
         }
         s.view(d.rows);
-        if (one) {
+        if (one && !far) {
             TextView copy = s.addButton(L.t("Copy path"), false);
             copy.setOnClickListener(v -> d.copy(first.getAbsolutePath()));
             if (first.isFile()) {
@@ -126,6 +127,10 @@ final class Details {
     private void heading(String name) { post(() -> section(name)); }
 
     private static String where(File f) {
+        if (Remote.is(f)) {
+            Remote r = Remote.of(f);
+            return Devices.name(r.device) + (r.rel.isEmpty() ? "" : "/" + r.rel);
+        }
         String p = f.getPath();
         return p.replace(Places.home().getPath(), L.t("Internal"));
     }
@@ -142,6 +147,11 @@ final class Details {
             String ext = Ui.ext(first);
             row("Type", first.isDirectory() ? L.t("Folder") : ext.isEmpty() ? L.t("File") : ext.toUpperCase(Locale.ROOT));
             row("Location", first.getParent() == null ? "/" : where(first.getParentFile()));
+        }
+        if (Remote.is(first)) {
+            if (one && !first.isDirectory()) row("Size", exact(first.length()));
+            if (one) row("Modified", Ui.date(a, first.lastModified()));
+            return;
         }
         boolean counting = !one || first.isDirectory();
         TextView size = row("Size", counting ? L.t("Calculating") : exact(first.length()));

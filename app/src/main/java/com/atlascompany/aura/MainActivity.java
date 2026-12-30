@@ -75,6 +75,10 @@ public class MainActivity extends Activity implements Panel.Host {
     /** The folders to open when the screen is rebuilt with a panel closed. */
     private static String[] handover;
     private boolean busy, searchOpen, resumed;
+    /** A copy of another device's text file that was opened, to notice changes. */
+    private File copyOpened;
+    private Remote copyFrom;
+    private long copyStamp, copyLength;
     private int active, filter;
     private String themeKey;
     private FrameLayout container;
@@ -179,6 +183,7 @@ public class MainActivity extends Activity implements Panel.Host {
         if (path == null && Ui.prefs(this).getInt("start", 0) == 0) path = Ui.prefs(this).getString(key, null);
         if (path != null) {
             File f = new File(path);
+            if (Remote.is(f) && Devices.connected(Remote.folder(path).device)) return Remote.folder(path);
             if (f.isDirectory()) return f;
         }
         return Places.home();
@@ -202,6 +207,7 @@ public class MainActivity extends Activity implements Panel.Host {
     @Override protected void onPause() {
         super.onPause();
         resumed = false;
+        Devices.watcher = null;
         Tasks.unwatch(tasksChanged);
         main.removeCallbacks(tick);
         android.content.SharedPreferences.Editor edit = Ui.prefs(this).edit();
@@ -220,7 +226,12 @@ public class MainActivity extends Activity implements Panel.Host {
             handle(getIntent()); // a request that arrived before access was granted
         }
         Tasks.watch(tasksChanged);
+        Devices.watcher = () -> {
+            for (Panel p : panels) if (Remote.is(p.dir) && !p.searching) p.refresh();
+            update();
+        };
         connectPlayer();
+        offerToSendBack();
         report();
         update();
     }
@@ -238,7 +249,12 @@ public class MainActivity extends Activity implements Panel.Host {
         i.removeExtra("extract");
         if (go == null && reveal == null && extract == null) return;
         closeSearch();
-        if (go != null) current().open(new File(go));
+        if (go != null && Remote.is(new File(go))) {
+            // A device was chosen to be seen: it opens in the next panel, beside this one.
+            int target = next();
+            panels[target].open(Remote.folder(go));
+            show(target);
+        } else if (go != null) current().open(new File(go));
         if (reveal != null) current().reveal(new File(reveal));
         if (extract != null) main.post(() -> openFile(new File(extract)));
     }
@@ -427,7 +443,8 @@ public class MainActivity extends Activity implements Panel.Host {
         } else out.add(Ui.action(this, R.drawable.ic_add, L.t("New"), color, v -> create()));
         out.add(Ui.action(this, R.drawable.ic_star, L.t("Places"), Ui.text, v -> places()));
         out.add(Ui.action(this, R.drawable.ic_chart, L.t("Analyze"), Ui.text, v ->
-                Opener.screen(this, new Intent(this, AnalyzerActivity.class).putExtra("path", current().dir.getPath()))));
+                Opener.screen(this, new Intent(this, AnalyzerActivity.class)
+                        .putExtra("path", (Remote.is(current().dir) ? Places.home() : current().dir).getPath()))));
         return out;
     }
 
@@ -486,6 +503,7 @@ public class MainActivity extends Activity implements Panel.Host {
         tabNumbers[i].setTextColor(color);
         tabNames[i].setTextColor(Ui.alpha(Ui.text, 0xC8));
         tabs[i].setSelected(on);
+        tabNumbers[i].setText(Remote.is(panels[i].dir) ? Devices.name(Remote.of(panels[i].dir).device) : L.f("Panel %d", i + 1));
         int picked = panels[i].selected.size();
         tabNames[i].setText((picked > 0 ? "✓ " + picked + "  ·  " : "") + (panels[i].dir.equals(Places.home()) ? L.t("Internal") : Places.name(panels[i].dir)));
     }
@@ -580,6 +598,7 @@ public class MainActivity extends Activity implements Panel.Host {
 
     /** The words and filters stay from last time, ready to run again or to be typed over. */
     private void openSearch() {
+        if (Remote.is(current().dir)) { toast("Search works on this phone's files"); return; }
         current().clearSelection();
         searchOpen = true;
         searchBar.setVisibility(View.VISIBLE);
@@ -750,7 +769,8 @@ public class MainActivity extends Activity implements Panel.Host {
         out.add(Ui.action(this, R.drawable.ic_delete, L.t("Delete"), 0xFFE5707B, v -> delete()));
         // One more button, fitted to what is selected: open an archive, or send files elsewhere.
         List<File> sel = chosen();
-        if (sel.size() == 1 && sel.get(0).isFile() && Ui.isArchive(sel.get(0)))
+        if (Remote.is(current().dir)) { /* another device: nothing is sent or opened from there in place */ }
+        else if (sel.size() == 1 && sel.get(0).isFile() && Ui.isArchive(sel.get(0)))
             out.add(Ui.action(this, R.drawable.ic_archive, L.t("Extract"), Ui.text, v -> extract(sel.get(0))));
         else for (File f : sel)
             if (f.isFile()) {
@@ -784,6 +804,7 @@ public class MainActivity extends Activity implements Panel.Host {
     private void renameChosen() {
         List<File> files = chosen();
         if (files.size() == 1) rename(files.get(0));
+        else if (!files.isEmpty() && Remote.is(files.get(0))) toast("Rename one at a time on another device");
         else if (files.size() > 1) {
             ArrayList<String> paths = new ArrayList<>();
             for (File f : files) paths.add(f.getPath());
@@ -991,6 +1012,10 @@ public class MainActivity extends Activity implements Panel.Host {
     }
 
     private static String shorten(File f) {
+        if (Remote.is(f)) {
+            Remote r = Remote.of(f);
+            return Devices.name(r.device) + (r.rel.isEmpty() ? "" : "/" + r.rel);
+        }
         return f.getPath().replace(Places.home().getPath(), L.t("Internal"));
     }
 
@@ -1002,10 +1027,7 @@ public class MainActivity extends Activity implements Panel.Host {
                 .item(R.drawable.ic_select, L.t("Select files"), () -> current().startPicking())
                 .item(R.drawable.ic_check, L.t("Tasks"), () -> TasksSheet.show(this))
                 .item(R.drawable.ic_sort, L.t("Sort by"), this::sortSheet)
-                .item(R.drawable.ic_star, L.t(Places.has(this, dir) ? "Remove from Places" : "Add to Places"), () -> {
-                    if (Places.has(this, dir)) Places.remove(this, dir);
-                    else Places.add(this, dir);
-                })
+                .item(R.drawable.ic_computer, L.t("This panel shows…"), () -> panelMenu(active))
                 .item(R.drawable.ic_move, L.t("Open in other panel"), () -> openInOther(dir))
                 .item(grid() ? R.drawable.ic_list : R.drawable.ic_grid, L.t(grid() ? "List view" : "Grid view"), () -> {
                     Ui.prefs(this).edit().putInt("zoom", grid() ? 1 : 3).apply();
@@ -1013,11 +1035,14 @@ public class MainActivity extends Activity implements Panel.Host {
                 })
                 .item(R.drawable.ic_copy, L.t("Panels") + "   ·   " + panels.length, this::panelSheet)
                 .item(R.drawable.ic_refresh, L.t("Refresh"), () -> { Panel.FOLDER_SIZES.clear(); for (Panel p : panels) p.refresh(); })
-                .item(R.drawable.ic_computer, L.t("Connect to PC"), () -> Opener.screen(this, new Intent(this, LinkActivity.class)))
+                .item(R.drawable.ic_computer, L.t("Connect a PC or phone"), () -> Opener.screen(this, new Intent(this, LinkActivity.class)))
                 .item(R.drawable.ic_palette, L.t("Theme"), () -> Themes.pick(this))
                 .item(R.drawable.ic_settings, L.t("Settings"), () -> Opener.screen(this, new Intent(this, SettingsActivity.class)));
-        if (LinkSession.state == LinkSession.CONNECTED)
-            s.item(R.drawable.ic_computer, L.t("Computer files"), () -> Opener.screen(this, new Intent(this, PcActivity.class).putExtra("into", current().dir.getPath())));
+        if (!Remote.is(dir))
+            s.item(R.drawable.ic_star, L.t(Places.has(this, dir) ? "Remove from Places" : "Add to Places"), () -> {
+                if (Places.has(this, dir)) Places.remove(this, dir);
+                else Places.add(this, dir);
+            });
         s.show();
     }
 
@@ -1043,7 +1068,14 @@ public class MainActivity extends Activity implements Panel.Host {
             panels[other].open(p.dir);
             show(other);
         });
-        s.item(R.drawable.ic_home, L.t("Go to internal storage"), () -> p.open(Places.home()));
+        String shown = Remote.is(p.dir) ? Remote.of(p.dir).device : null;
+        for (String id : Devices.available())
+            if (!id.equals(shown)) s.item(R.drawable.ic_computer, L.f("Show %s here", Devices.name(id)), () -> {
+                p.open(Remote.root(id));
+                show(index);
+            });
+        s.item(R.drawable.ic_home, L.t(shown != null ? "Show this phone here" : "Go to internal storage"), () -> p.open(Places.home()));
+        s.item(R.drawable.ic_add, L.t("Connect a PC or phone"), () -> Opener.screen(this, new Intent(this, LinkActivity.class)));
         if (panels.length > 2) s.item(R.drawable.ic_close, L.t("Close this panel"), () -> closePanel(p));
         s.show();
     }
@@ -1077,13 +1109,25 @@ public class MainActivity extends Activity implements Panel.Host {
         if (sel.isEmpty()) return;
         File first = sel.get(0);
         boolean one = sel.size() == 1;
+        if (Remote.is(first)) {
+            Sheet far = new Sheet(this, one ? first.getName() : L.f("%d selected", sel.size()));
+            far.item(R.drawable.ic_info, L.t("Details"), () -> Details.show(this, sel));
+            if (one && first.isDirectory()) far.item(R.drawable.ic_move, L.t("Open in other panel"), () -> { current().clearSelection(); openInOther(first); });
+            far.item(R.drawable.ic_select_all, L.t("Select all"), () -> current().selectAll());
+            far.show();
+            return;
+        }
         boolean pinned = Places.isPinned(this, first);
         Sheet s = new Sheet(this, one ? first.getName() : L.f("%d selected", sel.size()));
         s.item(R.drawable.ic_archive, L.t("Compress to ZIP"), this::compress);
-        if (LinkSession.state == LinkSession.CONNECTED) s.item(R.drawable.ic_computer, L.t("Send to the computer"), () -> {
-            clip(sel, false);
-            Opener.screen(this, new Intent(this, PcActivity.class).putExtra("into", current().dir.getPath()));
-        });
+        for (String id : Devices.available())
+            s.item(R.drawable.ic_computer, L.f("Send to %s", Devices.name(id)), () -> {
+                clip(sel, false);
+                int target = next();
+                panels[target].open(Remote.root(id));
+                show(target);
+                toast("Open the folder you want and press Paste");
+            });
         s.item(R.drawable.ic_star, L.t(pinned ? "Unpin" : "Pin to top"), () -> {
             for (File f : sel) if (Places.isPinned(this, f) == pinned) Places.toggle(this, f);
             current().clearSelection();
@@ -1168,9 +1212,9 @@ public class MainActivity extends Activity implements Panel.Host {
         Sheet s = new Sheet(this, L.t("Places"));
         s.message(L.f("%s free", Ui.size(home.getFreeSpace())) + "  ·  " + L.t("Hold a place to edit it"));
         s.tiles(tiles, 4);
-        if (!Places.has(this, here) && !here.equals(home))
+        if (!Remote.is(here) && !Places.has(this, here) && !here.equals(home))
             s.item(R.drawable.ic_add, L.t("Add this folder"), () -> { Places.add(this, here); places(); });
-        s.item(R.drawable.ic_folder, L.t("Add another folder…"), () -> pickPlace(here));
+        s.item(R.drawable.ic_folder, L.t("Add another folder…"), () -> pickPlace(Remote.is(here) ? home : here));
         s.item(R.drawable.ic_refresh, L.t("Restore default places"), () -> { Places.restore(this); places(); });
         s.show();
     }
@@ -1209,7 +1253,9 @@ public class MainActivity extends Activity implements Panel.Host {
     private interface Job { void run(AtomicBoolean cancel, FileOps.Progress p) throws Exception; }
 
     /** A short job that the next step waits for, shown in a box over the screen. */
-    private void run(String name, Job job) {
+    private void run(String name, Job job) { run(name, job, null); }
+
+    private void run(String name, Job job, Runnable then) {
         if (busy) return;
         busy = true;
         AtomicBoolean cancel = new AtomicBoolean();
@@ -1233,6 +1279,7 @@ public class MainActivity extends Activity implements Panel.Host {
                 sheet.dialog.dismiss();
                 current().clearSelection();
                 if (message != null) new Sheet(this, L.t("Not completed")).message(L.t(message)).button(L.t("OK"), true, null).show();
+                else if (then != null && !cancel.get()) then.run();
             });
         });
     }
@@ -1275,7 +1322,18 @@ public class MainActivity extends Activity implements Panel.Host {
     private void doTransfer(List<File> files, File dest, boolean move, int conflict) {
         List<String> made = new ArrayList<>();
         List<File[]> back = new ArrayList<>();
-        Tasks.Task t = job(L.f(move ? "Moving %s" : "Copying %s", summary(files)), L.f("To: %s", shorten(dest)), (cancel, p) -> {
+        boolean far = Remote.is(dest);
+        for (File f : files) far |= Remote.is(f);
+        File room = getCacheDir();
+        String title = L.f(move ? "Moving %s" : "Copying %s", summary(files));
+        if (far) {
+            Tasks.Task t = job(title, L.f("To: %s", shorten(dest)), (cancel, p) ->
+                    RemoteOps.transfer(room, files, dest, move, conflict, cancel, p, made));
+            t.where = dest;
+            t.names = made;
+            return;
+        }
+        Tasks.Task t = job(title, L.f("To: %s", shorten(dest)), (cancel, p) -> {
             long total = 0;
             for (File f : files) total += FileOps.sizeOf(f, cancel);
             p.total(total);
@@ -1344,6 +1402,10 @@ public class MainActivity extends Activity implements Panel.Host {
 
     private void delete() {
         List<File> files = chosen();
+        if (!files.isEmpty() && Remote.is(files.get(0))) {
+            deleteThere(files);
+            return;
+        }
         String home = Places.home().getPath() + "/";
         boolean canTrash = true;
         for (File f : files) if (!f.getPath().startsWith(home) || f.getPath().startsWith(Places.trash().getPath())) canTrash = false;
@@ -1380,6 +1442,12 @@ public class MainActivity extends Activity implements Panel.Host {
     private void rename(File f) {
         Sheet.input(this, L.t("Rename"), f.getName(), false, value -> {
             String n = value.trim();
+            if (Remote.is(f)) {
+                Remote r = Remote.of(f);
+                if (!validName(n)) toast("Invalid name");
+                else run(L.t("Rename"), (cancel, p) -> Devices.requester(r.device).rename(r.rel, n), () -> current().refresh());
+                return;
+            }
             File to = new File(f.getParentFile(), n);
             boolean wasPinned = Places.isPinned(this, f);
             if (!validName(n)) toast("Invalid name");
@@ -1415,6 +1483,10 @@ public class MainActivity extends Activity implements Panel.Host {
             // A name typed without an ending keeps the kind that was chosen.
             if (!folder && !n.isEmpty() && !n.contains("."))
                 n += suggestion.substring(suggestion.lastIndexOf('.'));
+            if (Remote.is(current().dir)) {
+                createThere(Remote.of(current().dir), n, folder);
+                return;
+            }
             File f = new File(current().dir, n);
             boolean ok = false;
             if (validName(n) && !f.exists()) {
@@ -1424,6 +1496,84 @@ public class MainActivity extends Activity implements Panel.Host {
             current().refresh();
             if (ok && !folder) Opener.screen(this, new Intent(this, EditorActivity.class).putExtra("path", f.getPath()));
         });
+    }
+
+    // ---------- on another device ----------
+
+    private void createThere(Remote where, String name, boolean folder) {
+        if (!validName(name)) { toast("Invalid name"); return; }
+        File room = new File(getCacheDir(), "new-" + System.nanoTime());
+        run(L.t("New"), (cancel, p) -> {
+            if (folder) {
+                Devices.requester(where.device).mkdir(where.rel, name);
+                return;
+            }
+            File empty = new File(room, name);
+            try {
+                if (!room.mkdirs() || !empty.createNewFile()) throw new IOException(L.t("Could not create it"));
+                Devices.requester(where.device).upload(empty, where.rel, cancel, n -> { });
+            } finally {
+                empty.delete();
+                room.delete();
+            }
+        }, () -> current().refresh());
+    }
+
+    private void deleteThere(List<File> files) {
+        Sheet s = new Sheet(this, L.f("Delete %d item(s)?", files.size()));
+        s.message(L.f("They go to the Trash of %s.", Devices.name(Remote.of(files.get(0)).device)));
+        s.button(L.t("Cancel"), false, null);
+        s.button(L.t("To Trash"), true, () -> job(L.f("Deleting %s", summary(files)), "", (cancel, p) -> {
+            for (File f : files) {
+                FileOps.check(cancel);
+                Remote r = Remote.of(f);
+                p.on(r.getName());
+                Devices.requester(r.device).delete(r.rel);
+            }
+        }));
+        s.show();
+    }
+
+    /** A file over there is brought here first; what opens is a copy. */
+    private void openThere(Remote file) {
+        if (Ui.isArchive(file)) { toast("Copy it to this phone to open it"); return; }
+        File room = new File(getCacheDir(), "remote/" + Integer.toHexString(file.getPath().hashCode()));
+        File copy = new File(room, file.getName());
+        run(L.f("Getting %s", file.getName()), (cancel, p) -> {
+            if (!room.isDirectory() && !room.mkdirs()) throw new IOException(L.t("Not enough space"));
+            Devices.requester(file.device).download(file.rel, copy, cancel, n -> { });
+        }, () -> {
+            if (Ui.isText(copy)) {
+                copyOpened = copy;
+                copyFrom = file;
+                copyStamp = copy.lastModified();
+                copyLength = copy.length();
+            }
+            Opener.open(this, copy);
+        });
+    }
+
+    /** After editing such a copy, the changes can go back; the old version stays in that device's Trash. */
+    private void offerToSendBack() {
+        File copy = copyOpened;
+        Remote from = copyFrom;
+        if (copy == null || !copy.isFile() || (copy.lastModified() == copyStamp && copy.length() == copyLength)) return;
+        copyStamp = copy.lastModified();
+        copyLength = copy.length();
+        new Sheet(this, from.getName())
+                .message(L.f("Save your changes to %s?", Devices.name(from.device)))
+                .button(L.t("Not now"), false, null)
+                .button(L.t("Save"), true, () -> run(L.t("Save"), (cancel, p) -> {
+                    com.atlascompany.aura.link.Requester other = Devices.requester(from.device);
+                    String folder = Remote.of(from.getParentFile()).rel;
+                    // The new version arrives first; only then does the old one leave.
+                    String sent = other.upload(copy, folder, cancel, n -> { });
+                    if (!sent.equals(from.getName())) {
+                        other.delete(from.rel);
+                        other.rename(Remote.join(folder, sent), from.getName());
+                    }
+                }, () -> current().refresh()))
+                .show();
     }
 
     private void gather(List<File> files) {
@@ -1677,7 +1827,8 @@ public class MainActivity extends Activity implements Panel.Host {
     // ---------- opening ----------
 
     @Override public void openFile(File f) {
-        if (Ui.isArchive(f)) {
+        if (Remote.is(f)) openThere(Remote.of(f));
+        else if (Ui.isArchive(f)) {
             if (Archives.browsable(f)) browse(f);
             else extract(f);
         } else Opener.open(this, f);
