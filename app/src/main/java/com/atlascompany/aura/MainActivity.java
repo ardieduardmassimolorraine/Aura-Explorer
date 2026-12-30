@@ -116,6 +116,8 @@ public class MainActivity extends Activity implements Panel.Host {
      * "seen" how far down each folder had been scrolled, when the screen is being made again.
      */
     private void make(Bundle state, List<Map<String, Integer>> seen) {
+        // The bottom bar is new and empty: it must be filled again, even in the same color.
+        navColor = 0;
         int count = Ui.panelCount(this);
         panels = new Panel[count];
         tabs = new LinearLayout[count];

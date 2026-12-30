@@ -218,6 +218,7 @@ final class L {
         add("%d files · %d folders", "%d archivos · %d carpetas");
         add("%d channels", "%d canales");
         add("Copy the report and paste it in the chat so it can be fixed. It holds no files of yours.", "Copia el informe y pégalo en el chat para arreglarlo. No contiene archivos tuyos.");
+        add("Words: %d", "Palabras: %d");
         add("Extracting %s", "Extrayendo %s");
         add("Undo", "Deshacer");
         add("Now playing", "Sonando ahora");

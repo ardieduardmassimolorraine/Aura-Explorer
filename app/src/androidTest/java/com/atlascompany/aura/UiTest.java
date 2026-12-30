@@ -426,7 +426,8 @@ public class UiTest {
             SystemClock.sleep(1200);
             device.pressBack();
             assertNotNull("back on the files with " + panels + " panels", find(By.text("AURA EXPLORER")));
-            tap(By.desc("Files " + (panels.equals("2") ? "2" : panels)));
+            assertNotNull("the bottom bar is still there", find(By.text("Analyze")));
+            tap(By.desc("Panel " + panels));
         }
         device.unfreezeRotation();
         shot("68-after-settings");

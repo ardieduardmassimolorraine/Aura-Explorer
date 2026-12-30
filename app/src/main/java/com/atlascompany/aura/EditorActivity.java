@@ -330,8 +330,8 @@ public class EditorActivity extends Activity {
         scroll.setBackgroundColor(Ui.surface);
         LinearLayout row = Ui.row(this);
         row.setPadding(Ui.dp(this, 4), 0, Ui.dp(this, 4), 0);
-        key(row, "↶", "Undo", () -> undo(false));
-        key(row, "↷", "Redo", () -> undo(true));
+        key(row, "↶", "Undo", () -> undo(false)).setTextSize(24);
+        key(row, "↷", "Redo", () -> undo(true)).setTextSize(24);
         key(row, "H", "Heading", this::heading);
         key(row, "B", "Bold", () -> around("**")).setTypeface(Typeface.DEFAULT_BOLD);
         key(row, "I", "Italic", () -> around("*")).setTypeface(Typeface.SERIF, Typeface.ITALIC);
@@ -585,7 +585,7 @@ public class EditorActivity extends Activity {
             if (!blank && !inside) words++;
             inside = !blank;
         }
-        status.setText(L.f("%d lines · %d words", lines, words));
+        status.setText(note ? L.f("Words: %d", words) : L.f("%d lines · %d words", lines, words));
     }
 
     // ---------- find and replace ----------
