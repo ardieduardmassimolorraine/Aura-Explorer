@@ -570,6 +570,57 @@ public class UiTest {
         }
     }
 
+    private void tool(String name) {
+        tap(By.desc("Menu"));
+        tap(By.text("Tools"));
+        tap(By.text(name));
+    }
+
+    @Test public void twoFoldersAreComparedAndTheMissingCopied() throws Exception {
+        write(new File(target, "notes.txt"), "a different note altogether");
+        write(new File(target, "only there.txt"), "from the second folder");
+        launch();
+        tool("Compare folders");
+        assertNotNull("what only the first has", find(By.text("report.txt")));
+        shot("A0-compare");
+        tap(By.textStartsWith("Different"));
+        assertNotNull("same name, other contents", find(By.text("notes.txt")));
+        tap(By.textStartsWith("Only in B"));
+        assertNotNull(find(By.text("only there.txt")));
+        tap(By.textStartsWith("Copy 1"));
+        assertTrue("copied across", waitFor(new File(root, "only there.txt")));
+        assertNotNull("compared again", find(By.text("Nothing here")));
+        shot("A1-compare-after");
+    }
+
+    @Test public void aRenameIsKeptInTheHistoryAndPanelsAsAWorkspace() throws Exception {
+        History.clear(app);
+        launch();
+        tool("Workspaces");
+        tap(By.text("Save these panels"));
+        find(By.clazz(EditText.class)).setText("Study");
+        tap(By.text("OK"));
+
+        row("report.txt").longClick();
+        SystemClock.sleep(700);
+        tap(By.text("Rename"));
+        find(By.clazz(EditText.class)).setText("renamed report.txt");
+        tap(By.text("OK"));
+        assertTrue(waitFor(new File(root, "renamed report.txt")));
+        tool("History");
+        assertNotNull("written down", find(By.text("Renamed report.txt")));
+        shot("A2-history");
+        device.pressBack();
+        SystemClock.sleep(700);
+
+        open("Projects");
+        assertNotNull(find(By.text("readme.txt")));
+        tool("Workspaces");
+        shot("A3-workspaces");
+        tap(By.text("Study"));
+        assertNotNull("back where it was saved", find(By.text("notes.txt")));
+    }
+
     @Test public void aSecondPhoneJoinsAndShowsInAPanel() throws Exception {
         File other = new File(app.getCacheDir(), "other-phone");
         Fixtures.wipe(other);

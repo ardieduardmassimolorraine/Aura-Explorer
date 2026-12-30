@@ -41,6 +41,34 @@ final class Duplicates {
         return out;
     }
 
+    /**
+     * A fingerprint that means the same on this phone and on another device, to set a file here
+     * against one over there. Null when it cannot be read.
+     */
+    static String stretches(File f, AtomicBoolean stop) {
+        if (Remote.is(f)) return there(Remote.of(f), Long.MAX_VALUE, stop);
+        final long stretch = 16L << 20;
+        try (InputStream in = new FileInputStream(f)) {
+            StringBuilder all = new StringBuilder();
+            byte[] buffer = new byte[64 * 1024];
+            long end = f.length();
+            for (long at = 0; at < end; at += stretch) {
+                MessageDigest hash = MessageDigest.getInstance("SHA-256");
+                long left = Math.min(stretch, end - at);
+                int n;
+                while (left > 0 && (n = in.read(buffer, 0, (int) Math.min(buffer.length, left))) > 0) {
+                    if (stop.get()) return null;
+                    hash.update(buffer, 0, n);
+                    left -= n;
+                }
+                all.append(new java.math.BigInteger(1, hash.digest()).toString(16)).append(' ');
+            }
+            return all.toString();
+        } catch (IOException | NoSuchAlgorithmException unreadable) {
+            return null;
+        }
+    }
+
     /** Another device works its own fingerprints out, a stretch at a time so no answer takes too long. */
     private static String there(Remote f, long limit, AtomicBoolean stop) {
         final long stretch = 16L << 20;

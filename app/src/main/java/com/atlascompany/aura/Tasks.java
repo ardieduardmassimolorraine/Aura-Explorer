@@ -57,7 +57,10 @@ final class Tasks {
     private static final ExecutorService WORKER = Executors.newSingleThreadExecutor();
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
+    private static volatile Context app;
+
     static Task add(Context c, String title, String detail, Job job) {
+        app = c.getApplicationContext();
         Task t = new Task(title, detail, job);
         synchronized (ALL) {
             ALL.add(t);
@@ -74,6 +77,7 @@ final class Tasks {
         Task t = new Task(title, detail, null);
         t.state = DONE;
         t.undo = undo;
+        remember(t);
         synchronized (ALL) {
             ALL.add(t);
         }
@@ -97,7 +101,13 @@ final class Tasks {
                 t.error = e.getMessage() == null ? e.toString() : e.getMessage();
             }
         }
+        remember(t);
         tell();
+    }
+
+    private static void remember(Task t) {
+        if (app != null) History.add(app, t.title, t.detail,
+                t.state == DONE ? "" : t.state == CANCELLED ? L.t("Cancelled") : L.t(t.error));
     }
 
     /** Newest last. */

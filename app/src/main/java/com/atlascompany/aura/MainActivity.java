@@ -178,8 +178,7 @@ public class MainActivity extends Activity implements Panel.Host {
     /** Panels begin in internal storage, or where they were left if that option is on. */
     private File start(Bundle s, int index) {
         String key = "last_" + index;
-        if (handover != null && index < handover.length) return new File(handover[index]);
-        String path = s != null ? s.getString(key) : null;
+        String path = handover != null && index < handover.length ? handover[index] : s != null ? s.getString(key) : null;
         if (path == null && Ui.prefs(this).getInt("start", 0) == 0) path = Ui.prefs(this).getString(key, null);
         if (path != null) {
             File f = new File(path);
@@ -732,6 +731,37 @@ public class MainActivity extends Activity implements Panel.Host {
         s.show();
     }
 
+    /** This panel against another one, folders inside folders included. */
+    private void compare() {
+        PanelChoice with = index -> Opener.screen(this, new Intent(this, CompareActivity.class)
+                .putExtra("a", current().dir.getPath()).putExtra("b", panels[index].dir.getPath()));
+        if (panels.length == 2) with.pick(next());
+        else choosePanel(L.t("Compare with"), with);
+    }
+
+    /** A set of folders in their panels, kept under a name and brought back in one tap. */
+    private void workspaces() {
+        Sheet s = new Sheet(this, L.t("Workspaces"));
+        for (Workspaces.Set set : Workspaces.list(this))
+            s.item(R.drawable.ic_grid, set.name, () -> {
+                Ui.prefs(this).edit().putInt("panels", Math.max(0, Math.min(2, set.paths.size() - 2))).apply();
+                handover = set.paths.toArray(new String[0]);
+                active = 0;
+                rebuild(true);
+            }, () -> new Sheet(this, set.name)
+                    .message(L.t("Remove this workspace? Its folders stay."))
+                    .button(L.t("Cancel"), false, null)
+                    .button(L.t("Delete"), true, () -> Workspaces.remove(this, set.name))
+                    .show());
+        s.item(R.drawable.ic_add, L.t("Save these panels"), () -> Sheet.input(this, L.t("Workspace name"), Places.name(current().dir), false, name -> {
+            List<String> paths = new ArrayList<>();
+            for (Panel p : panels) paths.add(p.dir.getPath());
+            Workspaces.save(this, name, paths);
+            toast("Saved. Hold it to remove it.");
+        }));
+        s.show();
+    }
+
     private void show(int index) {
         if (pager != null) pager.setCurrentItem(index, Ui.animations(this));
         setActive(index);
@@ -1043,6 +1073,11 @@ public class MainActivity extends Activity implements Panel.Host {
                 .item(R.drawable.ic_copy, L.t("Panels") + "   ·   " + panels.length, this::panelSheet)
                 .item(R.drawable.ic_refresh, L.t("Refresh"), () -> { Panel.FOLDER_SIZES.clear(); for (Panel p : panels) p.refresh(); })
                 .item(R.drawable.ic_computer, L.t("Connect a PC or phone"), () -> connect(active))
+                .item(R.drawable.ic_chart, L.t("Tools"), () -> new Sheet(this, L.t("Tools"))
+                        .item(R.drawable.ic_invert, L.t("Compare folders"), this::compare)
+                        .item(R.drawable.ic_grid, L.t("Workspaces"), this::workspaces)
+                        .item(R.drawable.ic_repeat, L.t("History"), () -> Opener.screen(this, new Intent(this, HistoryActivity.class)))
+                        .show())
                 .item(R.drawable.ic_palette, L.t("Theme"), () -> Themes.pick(this))
                 .item(R.drawable.ic_settings, L.t("Settings"), () -> Opener.screen(this, new Intent(this, SettingsActivity.class)));
         if (!Remote.is(dir))
@@ -1453,7 +1488,10 @@ public class MainActivity extends Activity implements Panel.Host {
             if (Remote.is(f)) {
                 Remote r = Remote.of(f);
                 if (!validName(n)) toast("Invalid name");
-                else run(L.t("Rename"), (cancel, p) -> Devices.requester(r.device).rename(r.rel, n), () -> current().refresh());
+                else run(L.t("Rename"), (cancel, p) -> Devices.requester(r.device).rename(r.rel, n), () -> {
+                    History.add(this, L.f("Renamed %s", f.getName()), n + "  ·  " + Devices.name(r.device), "");
+                    current().refresh();
+                });
                 return;
             }
             File to = new File(f.getParentFile(), n);
@@ -1462,6 +1500,7 @@ public class MainActivity extends Activity implements Panel.Host {
             else if (to.exists() && !n.equalsIgnoreCase(f.getName())) toast("That name already exists");
             else if (!f.renameTo(to)) toast("Could not rename");
             else {
+                History.add(this, L.f("Renamed %s", f.getName()), to.getName(), "");
                 Places.moved(this, f, to);
                 if (wasPinned) {
                     Places.toggle(this, f);
