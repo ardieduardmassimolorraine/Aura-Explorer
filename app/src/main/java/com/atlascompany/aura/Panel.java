@@ -906,7 +906,7 @@ final class Panel {
                 weight = Remote.is(i.file) ? L.t("Folder") : Ui.items(i.count) + (s == null ? "" : "  ·  " + Ui.size(s));
             } else weight = Ui.size(i.size);
             if (grid) h.info.setText(i.dir && FOLDER_SIZES.containsKey(i.file.getPath()) ? Ui.size(FOLDER_SIZES.get(i.file.getPath())) : i.dir && !Remote.is(i.file) ? Ui.items(i.count) : weight);
-            else if (searching) h.info.setText(weight + "  ·  " + String.valueOf(i.file.getParent()).replace(Places.home().getPath(), L.t("Internal")));
+            else if (searching) h.info.setText(weight + "  ·  " + folderOf(i.file));
             else h.info.setText(weight + "  ·  " + Ui.date(ctx, i.modified));
             boolean marked = sel || i.file.equals(hover) || flashing.contains(i.file.getName());
             if (grid) {
@@ -947,6 +947,13 @@ final class Panel {
         }
 
         @Override public int getItemCount() { return items.size(); }
+    }
+
+    /** Where a search result lives, in words: never the internal address of another device. */
+    private static String folderOf(File f) {
+        if (!Remote.is(f)) return String.valueOf(f.getParent()).replace(Places.home().getPath(), L.t("Internal"));
+        Remote parent = Remote.of(f.getParentFile());
+        return Devices.name(parent.device) + (parent.rel.isEmpty() ? "" : "/" + parent.rel);
     }
 
     void close() {

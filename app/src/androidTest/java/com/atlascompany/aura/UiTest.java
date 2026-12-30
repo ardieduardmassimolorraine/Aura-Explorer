@@ -515,6 +515,7 @@ public class UiTest {
             tap(By.desc("Search"));
             find(By.clazz(EditText.class)).setText("twin");
             assertNotNull("found inside a folder over there", find(By.text("twin two.txt")));
+            assertNotNull("says where in words", find(By.textContains("Test PC/alpha")));
             shot("95-pc-search");
             tap(By.desc("Back").pkg(app.getPackageName()));
 
