@@ -8,6 +8,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.RandomAccessFile;
+import java.security.MessageDigest;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.UnaryOperator;
@@ -111,6 +112,22 @@ public final class FileServer {
                 out.writeLong(source.length());
                 out.writeInt(piece.length);
                 out.write(piece);
+            }
+        } else if (what == Request.HASH) {
+            File file = resolve(in.readUTF());
+            long from = in.readLong(), left = in.readLong();
+            try (RandomAccessFile source = new RandomAccessFile(file, "r")) {
+                MessageDigest hash = MessageDigest.getInstance("SHA-256");
+                byte[] piece = new byte[1 << 17];
+                source.seek(from);
+                int n;
+                while (left > 0 && (n = source.read(piece, 0, (int) Math.min(piece.length, left))) > 0) {
+                    hash.update(piece, 0, n);
+                    left -= n;
+                }
+                out.writeUTF(new java.math.BigInteger(1, hash.digest()).toString(16));
+            } catch (java.security.NoSuchAlgorithmException impossible) {
+                throw new IOException("Cannot compare files here");
             }
         } else if (what == Request.CREATE) {
             changes();

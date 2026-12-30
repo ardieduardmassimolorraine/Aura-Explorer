@@ -251,6 +251,15 @@ final class Panel {
         describe();
     }
 
+    /** Takes one result out, once the other device says it is gone. */
+    void forget(File gone) {
+        if (!searching || !items.removeIf(i -> i.file.equals(gone))) return;
+        selected.remove(gone);
+        adapter.notifyDataSetChanged();
+        describe();
+        host.panelChanged(this);
+    }
+
     private void shape() {
         zoom = Ui.zoom(ctx);
         grid = !searching && zoom >= 2;

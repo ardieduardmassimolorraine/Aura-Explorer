@@ -6,6 +6,7 @@ import com.atlascompany.aura.link.Requester;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -71,6 +72,39 @@ final class RemoteOps {
             }
         }
         if (left > 0) throw new IOException(L.t("Copied. Some originals were kept because not everything could be moved."));
+    }
+
+    /** Brings files here, each under its own name; same names from different folders are numbered. */
+    static void fetch(List<File> files, File room, AtomicBoolean cancel, FileOps.Progress p, List<File> here) throws Exception {
+        if (!room.isDirectory() && !room.mkdirs()) throw new IOException(L.t("Not enough space"));
+        for (File f : files) {
+            File target = FileServer.unused(room, f.getName());
+            down(Remote.of(f), target, FileOps.KEEP_BOTH, cancel, p, true);
+            here.add(target);
+        }
+    }
+
+    static void compress(File context, List<File> files, Remote dest, String name, String password,
+                         AtomicBoolean cancel, FileOps.Progress p, List<String> made) throws Exception {
+        File room = new File(context, "zip-" + System.nanoTime()), source = new File(room, "files");
+        try {
+            if (!source.mkdirs()) throw new IOException(L.t("Not enough space"));
+            long total = 0;
+            for (File f : files) total += size(f, cancel);
+            // Fetching, packing and sending back each count the files once.
+            p.total(total * 3);
+            List<File> here = new ArrayList<>();
+            fetch(files, source, cancel, p, here);
+            File out = new File(room, name);
+            Archives.zip(here, out, password, cancel, new FileOps.Progress() {
+                @Override public void total(long bytes) { }
+                @Override public void on(String file) { p.on(file); }
+                @Override public void add(long bytes) { p.add(bytes); }
+            });
+            made.add(Devices.requester(dest.device).upload(out, dest.rel, cancel, p::add));
+        } finally {
+            FileOps.delete(room, new AtomicBoolean(), x -> { });
+        }
     }
 
     private static long size(File f, AtomicBoolean cancel) throws Exception {

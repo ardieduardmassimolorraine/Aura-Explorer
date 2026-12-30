@@ -242,20 +242,27 @@ public class MainActivity extends Activity implements Panel.Host {
         handle(intent);
     }
 
+    /** The panel asked from travels with the screen, and comes back with what was chosen there. */
+    private void connect(int panel) {
+        Opener.screen(this, new Intent(this, LinkActivity.class).putExtra("panel", panel));
+    }
+
     private void handle(Intent i) {
         String go = i.getStringExtra("goto"), reveal = i.getStringExtra("reveal"), extract = i.getStringExtra("extract");
         i.removeExtra("goto");
         i.removeExtra("reveal");
         i.removeExtra("extract");
+        int asked = i.getIntExtra("panel", -1);
+        i.removeExtra("panel");
         if (go == null && reveal == null && extract == null) return;
         closeSearch();
         if (go != null && Remote.is(new File(go))) {
-            // A device was chosen to be seen: it opens in the next panel, beside this one.
-            int target = next();
+            // It opens in the panel it was connected from; if none was chosen, in the next one.
+            int target = asked >= 0 && asked < panels.length ? asked : next();
             panels[target].open(Remote.folder(go));
             show(target);
         } else if (go != null) current().open(new File(go));
-        if (reveal != null) current().reveal(new File(reveal));
+        if (reveal != null) current().reveal(Remote.is(new File(reveal)) ? Remote.folder(reveal) : new File(reveal));
         if (extract != null) main.post(() -> openFile(new File(extract)));
     }
 
@@ -442,9 +449,10 @@ public class MainActivity extends Activity implements Panel.Host {
             out.add(slot);
         } else out.add(Ui.action(this, R.drawable.ic_add, L.t("New"), color, v -> create()));
         out.add(Ui.action(this, R.drawable.ic_star, L.t("Places"), Ui.text, v -> places()));
-        out.add(Ui.action(this, R.drawable.ic_chart, L.t("Analyze"), Ui.text, v ->
-                Opener.screen(this, new Intent(this, AnalyzerActivity.class)
-                        .putExtra("path", (Remote.is(current().dir) ? Places.home() : current().dir).getPath()))));
+        out.add(Ui.action(this, R.drawable.ic_chart, L.t("Analyze"), Ui.text, v -> {
+            Opener.screen(this, new Intent(this, AnalyzerActivity.class)
+                    .putExtra("path", current().dir.getPath()).putExtra("panel", active));
+        }));
         return out;
     }
 
@@ -598,7 +606,6 @@ public class MainActivity extends Activity implements Panel.Host {
 
     /** The words and filters stay from last time, ready to run again or to be typed over. */
     private void openSearch() {
-        if (Remote.is(current().dir)) { toast("Search works on this phone's files"); return; }
         current().clearSelection();
         searchOpen = true;
         searchBar.setVisibility(View.VISIBLE);
@@ -769,12 +776,12 @@ public class MainActivity extends Activity implements Panel.Host {
         out.add(Ui.action(this, R.drawable.ic_delete, L.t("Delete"), 0xFFE5707B, v -> delete()));
         // One more button, fitted to what is selected: open an archive, or send files elsewhere.
         List<File> sel = chosen();
-        if (Remote.is(current().dir)) { /* another device: nothing is sent or opened from there in place */ }
+        if (sel.size() == 1 && sel.get(0).isFile() && Ui.isArchive(sel.get(0)) && Remote.is(sel.get(0))) { /* copy it here to open it */ }
         else if (sel.size() == 1 && sel.get(0).isFile() && Ui.isArchive(sel.get(0)))
             out.add(Ui.action(this, R.drawable.ic_archive, L.t("Extract"), Ui.text, v -> extract(sel.get(0))));
         else for (File f : sel)
             if (f.isFile()) {
-                out.add(Ui.action(this, R.drawable.ic_share, L.t("Share"), Ui.text, v -> Opener.share(this, chosen())));
+                out.add(Ui.action(this, R.drawable.ic_share, L.t("Share"), Ui.text, v -> share(chosen())));
                 break;
             }
         out.add(Ui.action(this, R.drawable.ic_more, L.t("More"), Ui.text, v -> selectionMenu()));
@@ -1035,7 +1042,7 @@ public class MainActivity extends Activity implements Panel.Host {
                 })
                 .item(R.drawable.ic_copy, L.t("Panels") + "   ·   " + panels.length, this::panelSheet)
                 .item(R.drawable.ic_refresh, L.t("Refresh"), () -> { Panel.FOLDER_SIZES.clear(); for (Panel p : panels) p.refresh(); })
-                .item(R.drawable.ic_computer, L.t("Connect a PC or phone"), () -> Opener.screen(this, new Intent(this, LinkActivity.class)))
+                .item(R.drawable.ic_computer, L.t("Connect a PC or phone"), () -> connect(active))
                 .item(R.drawable.ic_palette, L.t("Theme"), () -> Themes.pick(this))
                 .item(R.drawable.ic_settings, L.t("Settings"), () -> Opener.screen(this, new Intent(this, SettingsActivity.class)));
         if (!Remote.is(dir))
@@ -1075,7 +1082,7 @@ public class MainActivity extends Activity implements Panel.Host {
                 show(index);
             });
         s.item(R.drawable.ic_home, L.t(shown != null ? "Show this phone here" : "Go to internal storage"), () -> p.open(Places.home()));
-        s.item(R.drawable.ic_add, L.t("Connect a PC or phone"), () -> Opener.screen(this, new Intent(this, LinkActivity.class)));
+        s.item(R.drawable.ic_add, L.t("Connect a PC or phone"), () -> connect(index));
         if (panels.length > 2) s.item(R.drawable.ic_close, L.t("Close this panel"), () -> closePanel(p));
         s.show();
     }
@@ -1112,6 +1119,7 @@ public class MainActivity extends Activity implements Panel.Host {
         if (Remote.is(first)) {
             Sheet far = new Sheet(this, one ? first.getName() : L.f("%d selected", sel.size()));
             far.item(R.drawable.ic_info, L.t("Details"), () -> Details.show(this, sel));
+            far.item(R.drawable.ic_archive, L.t("Compress to ZIP"), this::compress);
             if (one && first.isDirectory()) far.item(R.drawable.ic_move, L.t("Open in other panel"), () -> { current().clearSelection(); openInOther(first); });
             far.item(R.drawable.ic_select_all, L.t("Select all"), () -> current().selectAll());
             far.show();
@@ -1151,7 +1159,7 @@ public class MainActivity extends Activity implements Panel.Host {
             }
         }
         s.item(R.drawable.ic_folder, L.t("New folder with these"), () -> gather(sel));
-        s.item(R.drawable.ic_share, L.t("Share"), () -> Opener.share(this, sel));
+        s.item(R.drawable.ic_share, L.t("Share"), () -> share(sel));
         s.item(R.drawable.ic_select_all, L.t("Select all"), () -> current().selectAll());
         s.show();
     }
@@ -1523,14 +1531,18 @@ public class MainActivity extends Activity implements Panel.Host {
         Sheet s = new Sheet(this, L.f("Delete %d item(s)?", files.size()));
         s.message(L.f("They go to the Trash of %s.", Devices.name(Remote.of(files.get(0)).device)));
         s.button(L.t("Cancel"), false, null);
-        s.button(L.t("To Trash"), true, () -> job(L.f("Deleting %s", summary(files)), "", (cancel, p) -> {
-            for (File f : files) {
-                FileOps.check(cancel);
-                Remote r = Remote.of(f);
-                p.on(r.getName());
-                Devices.requester(r.device).delete(r.rel);
-            }
-        }));
+        s.button(L.t("To Trash"), true, () -> {
+            Panel from = current();
+            job(L.f("Deleting %s", summary(files)), "", (cancel, p) -> {
+                for (File f : files) {
+                    FileOps.check(cancel);
+                    Remote r = Remote.of(f);
+                    p.on(r.getName());
+                    Devices.requester(r.device).delete(r.rel);
+                    main.post(() -> from.forget(f));
+                }
+            });
+        });
         s.show();
     }
 
@@ -1594,12 +1606,43 @@ public class MainActivity extends Activity implements Panel.Host {
                     String n = name.trim();
                     if (!validName(n)) { toast("Invalid name"); return; }
                     if (!n.toLowerCase().endsWith(".zip")) n += ".zip";
+                    if (Remote.is(dir)) {
+                        compressThere(files, Remote.of(dir), n, password);
+                        return;
+                    }
                     File out = FileOps.unique(new File(dir, n));
                     Tasks.Task t = job(L.f("Compressing %s", summary(files)), out.getName(),
                             (cancel, p) -> Archives.zip(files, out, password, cancel, p));
                     t.where = dir;
                     t.names = java.util.Collections.singletonList(out.getName());
                 }));
+    }
+
+    /** The files come here, are zipped, and the archive goes back beside them. */
+    private void compressThere(List<File> files, Remote where, String name, String password) {
+        File cache = getCacheDir();
+        List<String> made = new ArrayList<>();
+        Tasks.Task t = job(L.f("Compressing %s", summary(files)), name, (cancel, p) ->
+                RemoteOps.compress(cache, files, where, name, password, cancel, p, made));
+        t.where = where;
+        t.names = made;
+    }
+
+    /** Files from another device are fetched first, then offered to the other apps. */
+    private void share(List<File> files) {
+        List<File> far = new ArrayList<>();
+        for (File f : files) if (Remote.is(f) && f.isFile()) far.add(f);
+        if (far.isEmpty()) {
+            Opener.share(this, files);
+            return;
+        }
+        File room = new File(getCacheDir(), "share");
+        List<File> here = new ArrayList<>();
+        run(L.f("Getting %s", summary(far)), (cancel, p) -> {
+            // What was shared before has been read by now.
+            FileOps.delete(room, new AtomicBoolean(), x -> { });
+            RemoteOps.fetch(far, room, cancel, p, here);
+        }, () -> Opener.share(this, here));
     }
 
     /** Shows what is inside, the way an archive manager does; nothing is extracted yet. */

@@ -41,7 +41,25 @@ final class Duplicates {
         return out;
     }
 
+    /** Another device works its own fingerprints out, a stretch at a time so no answer takes too long. */
+    private static String there(Remote f, long limit, AtomicBoolean stop) {
+        final long stretch = 16L << 20;
+        try {
+            com.atlascompany.aura.link.Requester other = Devices.requester(f.device);
+            long end = Math.min(limit, f.length());
+            StringBuilder all = new StringBuilder();
+            for (long at = 0; at < end; at += stretch) {
+                if (stop.get()) return null;
+                all.append(other.hash(f.rel, at, Math.min(stretch, end - at))).append(' ');
+            }
+            return all.toString();
+        } catch (IOException gone) {
+            return null;
+        }
+    }
+
     private static String digest(File f, long limit, AtomicBoolean stop) {
+        if (Remote.is(f)) return there(Remote.of(f), limit, stop);
         try (InputStream in = new FileInputStream(f)) {
             MessageDigest hash = MessageDigest.getInstance("SHA-256");
             byte[] buffer = new byte[64 * 1024];

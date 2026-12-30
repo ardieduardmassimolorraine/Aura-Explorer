@@ -49,6 +49,15 @@ public abstract class Requester {
         return listing;
     }
 
+    /** A fingerprint of part of a file, worked out over there so nothing has to be fetched. */
+    public String hash(String path, long from, long length) throws IOException {
+        return call(Request.HASH, out -> {
+            out.writeUTF(path);
+            out.writeLong(from);
+            out.writeLong(length);
+        }).readUTF();
+    }
+
     /** Fetches one file into the given place. */
     public void download(String path, File target, AtomicBoolean cancel, LongConsumer progress) throws IOException {
         File part = new File(target.getPath() + ".part");

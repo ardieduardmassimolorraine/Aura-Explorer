@@ -46,9 +46,12 @@ public class AnalyzerActivity extends Activity {
     /** Every file grouped by its exact size: only files of equal size can be copies. */
     private Map<Long, List<File>> bySize = new ConcurrentHashMap<>();
     private List<List<File>> copies;
+    private boolean unable;
     private static final int FOLDERS = 0, LARGEST = 1, DUPLICATES = 2;
     private int mode;
     private PriorityQueue<Entry> biggest = queue();
+    private Map<String, File[]> listings = new ConcurrentHashMap<>();
+    private long free = -1;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     /** Every folder is its own piece of work, so one huge folder is shared among all the hands. */
     private final ForkJoinPool scanners = new ForkJoinPool(8);
@@ -68,6 +71,9 @@ public class AnalyzerActivity extends Activity {
         final Map<String, Long> sizes = new ConcurrentHashMap<>();
         final Map<Long, List<File>> bySize = new ConcurrentHashMap<>();
         final PriorityQueue<Entry> biggest = queue();
+        /** What each folder on another device holds; it cannot be asked again while drawing. */
+        final Map<String, File[]> listings = new ConcurrentHashMap<>();
+        volatile long free = -1;
         /** Running totals of the first folders, to show them growing while the rest is read. */
         final Map<File, AtomicLong> top = new ConcurrentHashMap<>();
         final AtomicInteger seen = new AtomicInteger();
@@ -131,7 +137,8 @@ public class AnalyzerActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         Ui.apply(this);
         super.onCreate(state);
-        root = dir = new File(getIntent().getStringExtra("path"));
+        String path = getIntent().getStringExtra("path");
+        root = dir = Remote.is(new File(path)) ? Remote.folder(path) : new File(path);
 
         LinearLayout page = Ui.column(this);
         page.setBackgroundColor(Ui.bg);
@@ -167,6 +174,7 @@ public class AnalyzerActivity extends Activity {
             if (!ready || at < 0 || at >= rows.size()) return;
             Entry e = rows.get(at);
             if (e.file.isDirectory()) { dir = e.file; show(); }
+            else if (Remote.is(e.file)) Opener.goTo(this, "reveal", e.file);
             else if (Ui.isArchive(e.file)) Opener.goTo(this, "extract", e.file);
             else Opener.open(this, e.file);
         });
@@ -189,6 +197,10 @@ public class AnalyzerActivity extends Activity {
     }
 
     private static String shorten(File f) {
+        if (Remote.is(f)) {
+            Remote r = Remote.of(f);
+            return Devices.name(r.device) + (r.rel.isEmpty() ? "" : "/" + r.rel);
+        }
         return f.getPath().replace(Places.home().getPath(), L.t("Internal"));
     }
 
@@ -201,15 +213,32 @@ public class AnalyzerActivity extends Activity {
         header.setText(L.t("Comparing files…"));
         for (int i = 0; i < chips.length; i++) style(i);
         worker.execute(() -> {
-            List<List<File>> result = Duplicates.find(bySize, stop);
+            boolean able = !Remote.is(root) || canCompare();
+            List<List<File>> result = able ? Duplicates.find(bySize, stop) : new ArrayList<>();
             main.post(() -> {
                 if (isDestroyed()) return;
+                unable = !able;
                 copies = result;
                 ready = true;
                 spinner.setVisibility(View.GONE);
                 show();
             });
         });
+    }
+
+    /** An older program on the other device cannot fingerprint files; say so rather than "no copies". */
+    private boolean canCompare() {
+        for (List<File> same : bySize.values()) {
+            if (same.size() < 2) continue;
+            try {
+                Remote one = Remote.of(same.get(0));
+                Devices.requester(one.device).hash(one.rel, 0, 1);
+                return true;
+            } catch (IOException older) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private void style(int i) {
@@ -222,9 +251,14 @@ public class AnalyzerActivity extends Activity {
         if (!ready) return;
         boolean folder = e.file.isDirectory();
         Sheet s = new Sheet(this, e.file.getName());
-        s.message(e.file.getPath().replace(Places.home().getPath(), L.t("Internal")) + "\n" + Ui.size(e.size));
+        s.message(shorten(e.file) + "\n" + Ui.size(e.size));
         s.item(R.drawable.ic_folder, L.t(folder ? "Open in panel" : "Show in folder"),
                 () -> Opener.goTo(this, folder ? "goto" : "reveal", e.file));
+        if (Remote.is(e.file)) {
+            // Over there things only go to that device's Trash.
+            s.item(R.drawable.ic_delete, L.t("To Trash"), () -> remove(e, false)).show();
+            return;
+        }
         if (!folder) s.item(R.drawable.ic_file, L.t("Open"), () -> Opener.open(this, e.file));
         if (e.file.getPath().startsWith(Places.home().getPath() + "/") && !e.file.getPath().startsWith(Places.trash().getPath()))
             s.item(R.drawable.ic_delete, L.t("To Trash"), () -> remove(e, false));
@@ -248,7 +282,10 @@ public class AnalyzerActivity extends Activity {
         worker.execute(() -> {
             String error = null;
             try {
-                if (forever) FileOps.delete(e.file, stop, n -> { });
+                if (Remote.is(e.file)) {
+                    Remote there = Remote.of(e.file);
+                    Devices.requester(there.device).delete(there.rel);
+                } else if (forever) FileOps.delete(e.file, stop, n -> { });
                 else {
                     File trash = Places.trash();
                     trash.mkdirs();
@@ -273,6 +310,13 @@ public class AnalyzerActivity extends Activity {
                     copies.removeIf(group -> group.size() < 2);
                 }
                 biggest.removeIf(x -> x.file.equals(e.file) || x.file.getPath().startsWith(prefix));
+                File parent = e.file.getParentFile();
+                File[] beside = parent == null ? null : listings.get(parent.getPath());
+                if (beside != null) {
+                    List<File> stay = new ArrayList<>(java.util.Arrays.asList(beside));
+                    stay.remove(e.file);
+                    listings.put(parent.getPath(), stay.toArray(new File[0]));
+                }
                 Panel.FOLDER_SIZES.clear();
                 ready = true;
                 spinner.setVisibility(View.GONE);
@@ -312,6 +356,21 @@ public class AnalyzerActivity extends Activity {
         main.post(progress);
         worker.execute(() -> {
             long sum = 0;
+            if (Remote.is(root)) {
+                try {
+                    Remote there = Remote.of(root);
+                    scan.free = Devices.requester(there.device).list(there.rel).free;
+                } catch (IOException gone) {
+                    main.post(() -> {
+                        if (isDestroyed() || running != scan) return;
+                        running = null;
+                        main.removeCallbacks(progress);
+                        spinner.setVisibility(View.GONE);
+                        header.setText(L.t("The other device is not connected"));
+                    });
+                    return;
+                }
+            }
             try { sum = scanners.invoke(new Walk(scan, root, null)); }
             catch (Exception stopped) { return; }
             if (scan.cancel.get() || stop.get()) return;
@@ -333,6 +392,8 @@ public class AnalyzerActivity extends Activity {
 
     private void adopt(Scan scan) {
         sizes = scan.sizes;
+        listings = scan.listings;
+        free = scan.free;
         bySize = scan.bySize;
         biggest = scan.biggest;
     }
@@ -361,27 +422,31 @@ public class AnalyzerActivity extends Activity {
             File[] children = folder.listFiles();
             long sum = 0;
             if (children == null) return sum;
+            boolean far = Remote.is(folder);
+            if (far) scan.listings.put(folder.getPath(), children);
             List<Walk> inner = new ArrayList<>();
             for (File child : children) {
-                BasicFileAttributes about;
-                try {
-                    about = Files.readAttributes(child.toPath(), BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
-                } catch (IOException unreadable) {
-                    continue;
+                BasicFileAttributes about = null;
+                if (!far) {
+                    try {
+                        about = Files.readAttributes(child.toPath(), BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+                    } catch (IOException unreadable) {
+                        continue;
+                    }
+                    if (about.isSymbolicLink()) continue;
                 }
-                if (about.isSymbolicLink()) continue;
                 AtomicLong mine = branch;
                 if (mine == null) {
                     mine = new AtomicLong();
                     scan.top.put(child, mine);
                 }
-                if (about.isDirectory()) {
+                if (far ? child.isDirectory() : about.isDirectory()) {
                     Walk walk = new Walk(scan, child, mine);
                     walk.fork();
                     inner.add(walk);
                     continue;
                 }
-                long size = about.size();
+                long size = far ? child.length() : about.size();
                 sum += size;
                 mine.addAndGet(size);
                 scan.seen.incrementAndGet();
@@ -412,20 +477,22 @@ public class AnalyzerActivity extends Activity {
                 spare += size * (group.size() - 1);
                 for (File f : group) rows.add(new Entry(f, size));
             }
-            header.setText(copies.isEmpty() ? L.t("No duplicate files")
+            header.setText(unable ? L.t("Update Aura Explorer on the other device to find copies")
+                    : copies.isEmpty() ? L.t("No duplicate files")
                     : L.f("%s can be freed", Ui.size(spare)) + "\n" + L.t("Copies are listed together. Keep one of each."));
         } else {
             if (mode == LARGEST) {
                 rows.addAll(biggest);
             } else {
-                File[] children = dir.listFiles();
+                File[] children = Remote.is(dir) ? listings.get(dir.getPath()) : dir.listFiles();
                 if (children != null) for (File c : children)
                     rows.add(new Entry(c, c.isDirectory() ? sizes.getOrDefault(c.getPath(), 0L) : c.length()));
             }
             Collections.sort(rows, (a, b) -> Long.compare(b.size, a.size));
             File shown = mode == LARGEST ? root : dir;
             header.setText(shorten(shown) + "  ·  " + L.f("%s used", Ui.size(total))
-                    + "  ·  " + L.f("%s free", Ui.size(root.getFreeSpace())) + "\n" + L.t("Tap to enter. Hold for options."));
+                    + (Remote.is(root) ? free < 0 ? "" : "  ·  " + L.f("%s free", Ui.size(free))
+                    : "  ·  " + L.f("%s free", Ui.size(root.getFreeSpace()))) + "\n" + L.t("Tap to enter. Hold for options."));
         }
         adapter.notifyDataSetChanged();
     }

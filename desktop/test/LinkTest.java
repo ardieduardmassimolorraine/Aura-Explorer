@@ -71,6 +71,8 @@ public class LinkTest {
         File got = new File(pc, "big.bin");
         computer.download("DCIM/big.bin", got, go, n -> { });
         check(Arrays.equals(big, Files.readAllBytes(got.toPath())), "download is identical");
+        String whole = new java.math.BigInteger(1, java.security.MessageDigest.getInstance("SHA-256").digest(big)).toString(16);
+        check(computer.hash("DCIM/big.bin", 0, big.length).equals(whole), "fingerprint worked out over there");
         check(computer.upload(got, "DCIM", go, n -> { }).equals("big (2).bin"), "upload never overwrites");
         check(Arrays.equals(big, Files.readAllBytes(new File(shared, "DCIM/big (2).bin").toPath())), "upload is identical");
 

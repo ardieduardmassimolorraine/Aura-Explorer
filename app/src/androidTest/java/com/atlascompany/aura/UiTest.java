@@ -497,6 +497,79 @@ public class UiTest {
         }
     }
 
+    @Test public void theOtherDeviceCanBeSearchedPackedSharedAndAnalyzed() throws Exception {
+        File pc = new File(app.getCacheDir(), "pc-tools");
+        Fixtures.wipe(pc);
+        write(new File(pc, "alpha/twin one.txt"), "the same words in both");
+        write(new File(pc, "alpha/twin two.txt"), "the same words in both");
+        write(new File(pc, "lonely.txt"), "nobody like me");
+        com.atlascompany.aura.link.ComputerSide computer = new com.atlascompany.aura.link.ComputerSide("Test PC", name -> { });
+        computer.share(new com.atlascompany.aura.link.FileServer(pc, f -> { }, File::delete, n -> n));
+        try {
+            String code = computer.code(java.util.Collections.singletonList("127.0.0.1")).toString();
+            app.startActivity(new Intent(app, LinkActivity.class).putExtra("code", code)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+            tap(By.text("Show Test PC in a panel"));
+            assertNotNull("the computer's files", find(By.text("lonely.txt")));
+
+            tap(By.desc("Search"));
+            find(By.clazz(EditText.class)).setText("twin");
+            assertNotNull("found inside a folder over there", find(By.text("twin two.txt")));
+            shot("95-pc-search");
+            tap(By.desc("Back").pkg(app.getPackageName()));
+
+            row("lonely.txt").longClick();
+            SystemClock.sleep(700);
+            tap(By.text("More"));
+            tap(By.text("Compress to ZIP"));
+            tap(By.text("OK"));
+            tap(By.text("OK"));
+            assertTrue("the archive is made over there", waitFor(new File(pc, "lonely.txt.zip")));
+            SystemClock.sleep(3000);
+
+            row("lonely.txt").longClick();
+            SystemClock.sleep(700);
+            tap(By.text("Share"));
+            assertTrue("a copy is ready to share", waitFor(new File(app.getCacheDir(), "share/lonely.txt")));
+            SystemClock.sleep(2500);
+            shot("96-pc-share");
+            device.pressBack();
+            SystemClock.sleep(1000);
+
+            tap(By.text("Analyze"));
+            assertNotNull("its folders are measured", find(By.textContains("alpha")));
+            SystemClock.sleep(1500);
+            shot("97-pc-analyze");
+            tap(By.text("Duplicates"));
+            assertNotNull("copies are found over there", find(By.text("twin two.txt")));
+            shot("98-pc-duplicates");
+        } finally {
+            computer.close();
+            LinkSession.disconnect();
+        }
+    }
+
+    @Test public void aDeviceOpensInThePanelItWasAskedFrom() throws Exception {
+        File pc = new File(app.getCacheDir(), "pc-chosen");
+        Fixtures.wipe(pc);
+        write(new File(pc, "over there.txt"), "hi");
+        com.atlascompany.aura.link.ComputerSide computer = new com.atlascompany.aura.link.ComputerSide("Test PC", name -> { });
+        computer.share(new com.atlascompany.aura.link.FileServer(pc, f -> { }, File::delete, n -> n));
+        try {
+            String code = computer.code(java.util.Collections.singletonList("127.0.0.1")).toString();
+            // Asked from the first panel: it has to appear there, not beside it.
+            app.startActivity(new Intent(app, LinkActivity.class).putExtra("code", code).putExtra("panel", 0)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+            tap(By.text("Show Test PC in a panel"));
+            assertNotNull("its files", find(By.text("over there.txt")));
+            assertNotNull("in the panel asked from", find(By.desc("Panel 1").hasDescendant(By.text("Test PC"))));
+            shot("99-chosen-panel");
+        } finally {
+            computer.close();
+            LinkSession.disconnect();
+        }
+    }
+
     @Test public void aSecondPhoneJoinsAndShowsInAPanel() throws Exception {
         File other = new File(app.getCacheDir(), "other-phone");
         Fixtures.wipe(other);

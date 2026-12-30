@@ -226,7 +226,7 @@ final class L {
         add("Send to %s", "Enviar a %s");
         add("Open the folder you want and press Paste", "Abre la carpeta que quieras y pulsa Pegar");
         add("Rename one at a time on another device", "En otro dispositivo, renombra uno por uno");
-        add("Search works on this phone's files", "La búsqueda funciona con los archivos de este teléfono");
+        add("Update Aura Explorer on the other device to find copies", "Actualiza Aura Explorer en el otro equipo para buscar copias");
         add("They go to the Trash of %s.", "Van a la Papelera de %s.");
         add("Copy it to this phone to open it", "Cópialo a este teléfono para abrirlo");
         add("Getting %s", "Trayendo %s");

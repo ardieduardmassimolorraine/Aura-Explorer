@@ -45,6 +45,7 @@ final class Opener {
     /** Returns to the two panels with a request such as "goto", "reveal" or "extract". */
     static void goTo(Activity a, String what, File f) {
         a.startActivity(new Intent(a, MainActivity.class).putExtra(what, f.getPath())
+                .putExtra("panel", a.getIntent().getIntExtra("panel", -1))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
     }
 
