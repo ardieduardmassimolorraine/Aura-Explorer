@@ -13,6 +13,7 @@ import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.Toolkit;
+import java.awt.datatransfer.DataFlavor;
 import java.awt.datatransfer.StringSelection;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
@@ -50,7 +51,7 @@ import javax.swing.WindowConstants;
 
 /** Aura Explorer for the computer: show the code, the phone scans it, and both sit side by side. */
 public final class AuraPc implements FilePane.Host, ComputerSide.Listener {
-    static final String VERSION = "3.4";
+    static final String VERSION = "3.10.0";
     static AuraPc running;
 
     final ComputerSide link;
@@ -66,8 +67,10 @@ public final class AuraPc implements FilePane.Host, ComputerSide.Listener {
     private final javax.swing.JButton stop;
     private FilePane computer, phone;
     /** Cut files waiting to be pasted, and the panel they came from. */
-    private final List<Side.Entry> cut = new ArrayList<>();
-    private FilePane cutFrom;
+    private static final String HELD = "aura-held";
+    private final List<Side.Entry> held = new ArrayList<>();
+    private FilePane heldFrom;
+    private boolean heldMove;
     private boolean browse = true, changes = true;
     private FileServer served;
     private BufferedImage qr;
@@ -101,6 +104,18 @@ public final class AuraPc implements FilePane.Host, ComputerSide.Listener {
                 UIManager.put("TextField.caretForeground", Ux.TEXT);
                 UIManager.put("Button.background", Ux.RAISED);
                 UIManager.put("Button.foreground", Ux.TEXT);
+                UIManager.put("PopupMenu.background", Ux.RAISED);
+                UIManager.put("PopupMenu.border", BorderFactory.createLineBorder(Ux.LINE));
+                UIManager.put("MenuItem.background", Ux.RAISED);
+                UIManager.put("MenuItem.foreground", Ux.TEXT);
+                UIManager.put("MenuItem.selectionBackground", Ux.HOVER);
+                UIManager.put("MenuItem.selectionForeground", Ux.TEXT);
+                UIManager.put("MenuItem.disabledForeground", Ux.alpha(Ux.SUB, 0x80));
+                UIManager.put("MenuItem.opaque", Boolean.TRUE);
+                UIManager.put("Separator.foreground", Ux.LINE);
+                UIManager.put("Separator.background", Ux.RAISED);
+                UIManager.put("PopupMenuSeparator.foreground", Ux.LINE);
+                UIManager.put("PopupMenuSeparator.background", Ux.RAISED);
                 running = new AuraPc();
             } catch (Exception e) {
                 JOptionPane.showMessageDialog(null, String.valueOf(e.getMessage()), "Aura Explorer", JOptionPane.ERROR_MESSAGE);
@@ -214,7 +229,7 @@ public final class AuraPc implements FilePane.Host, ComputerSide.Listener {
         words.add(Box.createVerticalStrut(22));
         String[] steps = {
                 Ux.t("1.  Put the phone and this computer on the same Wi-Fi.", "1.  Pon el teléfono y esta computadora en el mismo Wi-Fi."),
-                Ux.t("2.  On the phone, open Aura Explorer  →  Menu  →  Connect to PC.", "2.  En el teléfono abre Aura Explorer  →  Menú  →  Conectar a la PC."),
+                Ux.t("2.  On the phone, open Aura Explorer  →  Menu  →  Connect a PC or phone.", "2.  En el teléfono abre Aura Explorer  →  Menú  →  Conectar PC o teléfono."),
                 Ux.t("3.  Scan this code.", "3.  Escanea este código.")};
         for (String step : steps) {
             words.add(Ux.label(step, Ux.font(15), Ux.TEXT));
@@ -255,7 +270,8 @@ public final class AuraPc implements FilePane.Host, ComputerSide.Listener {
             computer.close();
             phone.close();
         }
-        cut.clear();
+        held.clear();
+        heldFrom = null;
         computer = new FilePane(0, Ux.t("This computer", "Esta computadora"), new Side.Computer(), start, this);
         phone = new FilePane(1, name, new Side.Phone(link), "", this);
         files.removeAll();
@@ -324,35 +340,136 @@ public final class AuraPc implements FilePane.Host, ComputerSide.Listener {
         return box;
     }
 
-    // ---------- cut and paste on one side ----------
+    // ---------- copy, cut and paste ----------
 
     @Override public void activated(FilePane pane) {
         computer.active(pane == computer);
         phone.active(pane == phone);
     }
 
+    @Override public void copy(FilePane pane) { hold(pane, false); }
+
     @Override public void cut(FilePane pane) {
+        if (pane.side.writable(pane.path)) hold(pane, true);
+    }
+
+    /** Remembers what was chosen; the system clipboard is marked so files copied later elsewhere win. */
+    private void hold(FilePane pane, boolean move) {
         List<Side.Entry> chosen = pane.selected();
-        if (chosen.isEmpty() || !pane.side.writable(pane.path)) return;
-        cut.clear();
-        cut.addAll(chosen);
-        cutFrom = pane;
+        if (chosen.isEmpty()) return;
+        held.clear();
+        held.addAll(chosen);
+        heldFrom = pane;
+        heldMove = move;
+        try {
+            Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(HELD), null);
+        } catch (IllegalStateException busy) {
+            // Another program is holding the clipboard; Aura's own copy still works.
+        }
         status.setText(Ux.t("Now open the folder you want and press Paste.", "Abre la carpeta que quieras y pulsa Pegar."));
         computer.pending();
         phone.pending();
     }
 
-    @Override public int waiting(FilePane pane) { return pane == cutFrom ? cut.size() : 0; }
+    @Override public int waiting(FilePane pane) { return heldFrom != null && pane.side.writable(pane.path) ? held.size() : 0; }
 
     @Override public void paste(FilePane pane) {
-        if (cut.isEmpty() || pane != cutFrom || !pane.side.writable(pane.path)) return;
-        List<Side.Entry> moving = new ArrayList<>(cut);
+        if (!pane.side.writable(pane.path)) return;
+        List<File> outside = copiedInTheSystem();
+        if (outside != null) {
+            dropped(pane, pane.path, null, null, outside);
+            return;
+        }
+        if (held.isEmpty() || heldFrom == null) return;
+        List<Side.Entry> entries = new ArrayList<>(held);
+        FilePane from = heldFrom;
+        boolean move = heldMove, same = from.side == pane.side;
         String folder = pane.path;
-        cut.clear();
-        pane.pending();
-        run(Ux.t("Moving…", "Moviendo…"), new long[1], done -> {
-            for (Side.Entry e : moving) pane.side.move(e, folder);
+        if (move) { // cut files are pasted once
+            held.clear();
+            heldFrom = null;
+            computer.pending();
+            phone.pending();
+        }
+        long[] total = {0};
+        run(move ? Ux.t("Moving…", "Moviendo…") : Ux.t("Copying…", "Copiando…"), total, done -> {
+            if (same && move) {
+                for (Side.Entry e : entries) from.side.move(e, folder);
+                return;
+            }
+            for (Side.Entry e : entries) total[0] += measure(from.side, e);
+            for (Side.Entry e : entries) {
+                if (same && e.folder && (folder + "/").replace('\\', '/').startsWith((e.path + "/").replace('\\', '/')))
+                    throw new IOException(Ux.t("Cannot put a folder inside itself", "No se puede meter una carpeta dentro de sí misma"));
+                if (same && from.side != phone.side) duplicate(new File(e.path), new File(folder), done);
+                else if (same) relay(e, folder, done);
+                else if (from == computer) send(e, folder, done);
+                else fetch(e, new File(folder), done);
+            }
+            if (move) { // only now that everything arrived, and only into a Trash
+                boolean kept = false;
+                for (Side.Entry e : entries) {
+                    if (from == computer && hidden(new File(e.path))) kept = true;
+                    else from.side.delete(e);
+                }
+                if (kept) throw new IOException(Ux.t("Copied. Folders with hidden files were kept where they were.",
+                        "Copiado. Las carpetas con archivos ocultos se quedaron en su sitio."));
+            }
         });
+    }
+
+    /** Files copied in the computer's own file manager, or null when the last copy was made here. */
+    @SuppressWarnings("unchecked")
+    private static List<File> copiedInTheSystem() {
+        try {
+            java.awt.datatransfer.Clipboard clipboard = Toolkit.getDefaultToolkit().getSystemClipboard();
+            if (!clipboard.isDataFlavorAvailable(DataFlavor.javaFileListFlavor)) return null;
+            return (List<File>) clipboard.getData(DataFlavor.javaFileListFlavor);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** A second copy on this computer, never over anything. */
+    private void duplicate(File from, File into, AtomicLong done) throws IOException {
+        if (cancel.get()) throw new IOException("Cancelled");
+        if (Files.isSymbolicLink(from.toPath())) return;
+        File target = Side.Computer.unused(into, from.getName());
+        if (!from.isDirectory()) {
+            Files.copy(from.toPath(), target.toPath(), java.nio.file.StandardCopyOption.COPY_ATTRIBUTES);
+            done.addAndGet(from.length());
+            return;
+        }
+        if (!target.mkdir()) throw new IOException(Ux.t("Could not create the folder", "No se pudo crear la carpeta"));
+        File[] children = from.listFiles();
+        if (children == null) throw new IOException(Ux.t("Cannot read ", "No se puede leer ") + from.getName());
+        for (File child : children) duplicate(child, target, done);
+    }
+
+    /** A copy within the phone passes through a temporary folder here. */
+    private void relay(Side.Entry e, String folder, AtomicLong done) throws IOException {
+        File room = Files.createTempDirectory("aura").toFile();
+        try {
+            fetch(e, room, new AtomicLong());
+            File[] got = room.listFiles();
+            if (got != null) for (File f : got)
+                send(new Side.Entry(f.getName(), f.getPath(), f.isDirectory(), f.isDirectory() ? 0 : f.length(), f.lastModified()), folder, done);
+        } finally {
+            wipe(room);
+        }
+    }
+
+    private static void wipe(File f) {
+        File[] children = f.listFiles();
+        if (children != null && !Files.isSymbolicLink(f.toPath())) for (File child : children) wipe(child);
+        f.delete();
+    }
+
+    private static boolean hidden(File f) {
+        if (f.getName().startsWith(".") || Files.isSymbolicLink(f.toPath())) return true;
+        File[] children = f.listFiles();
+        if (children != null) for (File child : children) if (hidden(child)) return true;
+        return false;
     }
 
     // ---------- copying ----------

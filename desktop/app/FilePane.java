@@ -29,6 +29,8 @@ import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JList;
+import javax.swing.JMenuItem;
+import javax.swing.JPopupMenu;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.KeyStroke;
@@ -47,9 +49,10 @@ final class FilePane extends Ux.Card {
         void rename(FilePane pane);
         void delete(FilePane pane);
         void copyAcross(FilePane from);
+        void copy(FilePane pane);
         void cut(FilePane pane);
         void paste(FilePane pane);
-        /** How many cut files are waiting to be pasted on this side. */
+        /** How many copied or cut files can be pasted into this pane. */
         int waiting(FilePane pane);
         void activated(FilePane pane);
         void failed(String message);
@@ -148,10 +151,10 @@ final class FilePane extends Ux.Card {
         JPanel tools = new JPanel(new FlowLayout(FlowLayout.LEFT, 2, 0));
         tools.setOpaque(false);
         for (JButton b : new JButton[]{
-                tool(Ux.t("↑ Up", "↑ Subir"), e -> up()),
+                tool("↑", e -> up()),
                 tool(Ux.t("New", "Nuevo"), e -> host.newFolder(this)),
+                tool(Ux.t("Copy", "Copiar"), e -> host.copy(this)),
                 tool(Ux.t("Cut", "Cortar"), e -> host.cut(this)),
-                tool(Ux.t("Rename", "Renombrar"), e -> host.rename(this)),
                 tool(Ux.t("Delete", "Borrar"), e -> host.delete(this))}) tools.add(b);
         paste = Ux.button("", Ux.alpha(color, 0x40), Ux.TEXT, e -> host.paste(this));
         paste.setVisible(false);
@@ -244,8 +247,16 @@ final class FilePane extends Ux.Card {
             @Override public void mousePressed(MouseEvent e) {
                 host.activated(FilePane.this);
                 list.requestFocusInWindow();
+                int row = at(e.getPoint());
                 // A click on the empty part lets go of the selection.
-                if (at(e.getPoint()) < 0) list.clearSelection();
+                if (row < 0) list.clearSelection();
+                // The right button chooses what it points at before offering what to do with it.
+                else if (SwingUtilities.isRightMouseButton(e) && !list.isSelectedIndex(row)) list.setSelectedIndex(row);
+                if (e.isPopupTrigger()) offer(e);
+            }
+
+            @Override public void mouseReleased(MouseEvent e) {
+                if (e.isPopupTrigger()) offer(e);
             }
 
             @Override public void mouseClicked(MouseEvent e) {
@@ -257,11 +268,47 @@ final class FilePane extends Ux.Card {
         key(KeyStroke.getKeyStroke(KeyEvent.VK_F2, 0), () -> host.rename(this));
         key(KeyStroke.getKeyStroke(KeyEvent.VK_DELETE, 0), () -> host.delete(this));
         key(KeyStroke.getKeyStroke(KeyEvent.VK_F5, 0), () -> host.copyAcross(this));
+        key(KeyStroke.getKeyStroke(KeyEvent.VK_C, InputEvent.CTRL_DOWN_MASK), () -> host.copy(this));
         key(KeyStroke.getKeyStroke(KeyEvent.VK_X, InputEvent.CTRL_DOWN_MASK), () -> host.cut(this));
         key(KeyStroke.getKeyStroke(KeyEvent.VK_V, InputEvent.CTRL_DOWN_MASK), () -> host.paste(this));
         list.setDragEnabled(true);
         list.setDropMode(DropMode.ON);
         list.setTransferHandler(new Dropping());
+    }
+
+    private void offer(MouseEvent e) {
+        menu().show(list, e.getX(), e.getY());
+    }
+
+    /** Everything that can be done here, in one place. */
+    JPopupMenu menu() {
+        boolean some = !list.isSelectionEmpty(), here = side.writable(path);
+        JPopupMenu menu = new JPopupMenu();
+        item(menu, Ux.t("Open", "Abrir"), "Enter", some, () -> openRow(list.getSelectedIndex()));
+        item(menu, number == 0 ? Ux.t("Copy to panel 2", "Copiar al panel 2") : Ux.t("Copy to panel 1", "Copiar al panel 1"), "F5", some, () -> host.copyAcross(this));
+        menu.addSeparator();
+        item(menu, Ux.t("Copy", "Copiar"), "Ctrl+C", some, () -> host.copy(this));
+        item(menu, Ux.t("Cut", "Cortar"), "Ctrl+X", some && here, () -> host.cut(this));
+        item(menu, Ux.t("Paste", "Pegar"), "Ctrl+V", here, () -> host.paste(this));
+        menu.addSeparator();
+        item(menu, Ux.t("Rename", "Renombrar"), "F2", some && here, () -> host.rename(this));
+        item(menu, Ux.t("Delete", "Borrar"), "Del", some && here, () -> host.delete(this));
+        item(menu, Ux.t("New folder", "Nueva carpeta"), "", here, () -> host.newFolder(this));
+        menu.addSeparator();
+        item(menu, Ux.t("Select all", "Seleccionar todo"), "Ctrl+A", true, () -> {
+            if (!rows.isEmpty()) list.setSelectionInterval(0, rows.size() - 1);
+        });
+        item(menu, Ux.t("Refresh", "Actualizar"), "", true, this::reload);
+        return menu;
+    }
+
+    private static void item(JPopupMenu menu, String text, String keys, boolean enabled, Runnable action) {
+        JMenuItem i = new JMenuItem(keys.isEmpty() ? text : text + "     " + keys);
+        i.setFont(Ux.font(13));
+        i.setBorder(BorderFactory.createEmptyBorder(7, 12, 7, 12));
+        i.setEnabled(enabled);
+        i.addActionListener(e -> action.run());
+        menu.add(i);
     }
 
     private int at(java.awt.Point p) {
@@ -319,6 +366,7 @@ final class FilePane extends Ux.Card {
     void pending() {
         int n = host.waiting(this);
         paste.setText(Ux.t("Paste ", "Pegar ") + n);
+        paste.setToolTipText("Ctrl+V");
         paste.setVisible(n > 0);
         revalidate();
     }
