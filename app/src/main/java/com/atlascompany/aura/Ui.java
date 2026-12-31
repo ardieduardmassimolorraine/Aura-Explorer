@@ -40,6 +40,8 @@ final class Ui {
     static final Theme[] THEMES = {
             new Theme("Midnight", false, R.style.Midnight, 0xFF0B1022, 0xFF141B36, 0xFF171F3F, 0xFFF4F6FF, 0xFFA9B2D0, 0xFF2B3560, 0xFF4FD2FF, 0xFFD9B46A, 0xFF62C6A2, 0xFFC98A5B),
             new Theme("Daylight", true, R.style.Daylight, 0xFFF7F8F9, 0xFFFFFFFF, 0xFFECEFF2, 0xFF1C2024, 0xFF66707A, 0xFFE2E6EA, 0xFF2D6AAD, 0xFF8A6512, 0xFF1F7F5F, 0xFFA85A2A),
+            new Theme("Onyx", false, R.style.Onyx, 0xFF000000, 0xFF101114, 0xFF181A1F, 0xFFF2F2F0, 0xFFA2A6AE, 0xFF282B32, 0xFFD4AF6A, 0xFF6FB6E8, 0xFF62C6A2, 0xFFC98A5B),
+            new Theme("Ivory", true, R.style.Ivory, 0xFFF6F1E7, 0xFFFFFCF5, 0xFFEDE6D7, 0xFF24201A, 0xFF6E665A, 0xFFE2D9C6, 0xFF1F4E79, 0xFF8A6512, 0xFF2F6F55, 0xFF9C4F2A),
     };
 
     /** The colors of the panels follow the theme. */
@@ -289,7 +291,7 @@ final class Ui {
 
     static final int OTHER = 0, IMAGE = 1, VIDEO = 2, AUDIO = 3, DOC = 4, ARCHIVE = 5, APK = 6;
 
-    private static final String IMAGES = " jpg jpeg png gif webp bmp heic heif avif ";
+    private static final String IMAGES = " jpg jpeg png gif webp bmp heic heif avif psd ";
     private static final String VIDEOS = " mp4 mkv avi mov webm 3gp m4v ts flv ";
     private static final String AUDIOS = " mp3 wav flac ogg m4a aac opus mid amr ";
     private static final String DOCS = " pdf doc docx xls xlsx ppt pptx odt ods odp txt md csv rtf epub ";

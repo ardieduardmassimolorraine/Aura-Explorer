@@ -53,7 +53,7 @@ final class TasksSheet {
         LinearLayout top = Ui.row(a);
         TextView title = Ui.medium(a, t.title, 14, Ui.text);
         top.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-        String state = t.state == Tasks.WAITING ? L.t("Waiting") : t.state == Tasks.DONE ? "✓ " + L.t("Done")
+        String state = t.paused && !t.finished() ? L.t("Paused") : t.state == Tasks.WAITING ? L.t("Waiting") : t.state == Tasks.DONE ? "✓ " + L.t("Done")
                 : t.state == Tasks.FAILED ? L.t("Failed") : t.state == Tasks.CANCELLED ? L.t("Cancelled")
                 : t.percent() < 0 ? "…" : t.percent() + "%";
         int color = t.state == Tasks.FAILED ? 0xFFE5707B : t.state == Tasks.DONE ? Ui.kindColor(Ui.IMAGE) : Ui.accent;
@@ -80,7 +80,17 @@ final class TasksSheet {
                     Tasks.add(a, L.t("Undo"), t.detail, undo);
                 }
             });
-            row.addView(button);
+            if (t.finished()) row.addView(button);
+            else {
+                TextView pause = Ui.medium(a, L.t(t.paused ? "Resume" : "Pause"), 13, Ui.accent);
+                pause.setPadding(p, Ui.dp(a, 6), p, 0);
+                pause.setOnClickListener(v -> Tasks.pause(t, !t.paused));
+                LinearLayout actions = Ui.row(a);
+                actions.setGravity(Gravity.END);
+                actions.addView(pause);
+                actions.addView(button);
+                row.addView(actions);
+            }
         }
         return row;
     }

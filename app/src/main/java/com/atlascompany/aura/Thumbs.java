@@ -159,7 +159,11 @@ final class Thumbs {
         v.setImageBitmap(b);
     }
 
+    /** The same picture, for the preview box. */
+    static Bitmap big(Context c, File f, int kind) throws Exception { return create(c, f, kind); }
+
     private static Bitmap create(Context c, File f, int kind) throws Exception {
+        if (kind == Ui.IMAGE && Ui.ext(f).equals("psd")) return Images.decode(f, 320);
         if (kind == Ui.APK) {
             PackageInfo info = c.getPackageManager().getPackageArchiveInfo(f.getPath(), 0);
             if (info == null) return null;

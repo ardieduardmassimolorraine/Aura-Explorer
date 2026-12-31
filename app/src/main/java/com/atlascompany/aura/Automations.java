@@ -135,7 +135,7 @@ final class Automations {
         return out;
     }
 
-    private static String sortFolder(File f) {
+    static String sortFolder(File f) {
         int kind = Ui.kind(f);
         for (int i = 1; i < TYPES.length; i++) if (TYPES[i] == kind) return TYPE_NAMES[i];
         return null;

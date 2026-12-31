@@ -25,6 +25,8 @@ final class Tasks {
         private final AtomicLong total = new AtomicLong(), done = new AtomicLong();
         volatile int state = WAITING;
         volatile String file = "", error = "";
+        /** Held back by the person; the work waits where it is. */
+        volatile boolean paused;
         /** The folder the files ended up in and their names, to point them out afterwards. */
         File where;
         List<String> names;
@@ -85,15 +87,16 @@ final class Tasks {
     }
 
     private static void run(Task t) {
+        hold(t);
         if (t.cancel.get()) t.state = CANCELLED;
         else {
             t.state = RUNNING;
             tell();
             try {
                 t.job.run(t.cancel, new FileOps.Progress() {
-                    @Override public void on(String n) { t.file = n; }
+                    @Override public void on(String n) { t.file = n; hold(t); }
                     @Override public void total(long bytes) { t.total.set(bytes); t.done.set(0); }
-                    @Override public void add(long bytes) { t.done.addAndGet(bytes); }
+                    @Override public void add(long bytes) { t.done.addAndGet(bytes); hold(t); }
                 });
                 t.state = DONE;
             } catch (Throwable e) {
@@ -102,6 +105,15 @@ final class Tasks {
             }
         }
         remember(t);
+        tell();
+    }
+
+    private static void hold(Task t) {
+        while (t.paused && !t.cancel.get()) android.os.SystemClock.sleep(100);
+    }
+
+    static void pause(Task t, boolean on) {
+        t.paused = on;
         tell();
     }
 

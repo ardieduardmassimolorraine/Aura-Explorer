@@ -242,6 +242,7 @@ public class MainActivity extends Activity implements Panel.Host {
             applyView();
             for (Panel p : panels) if (!p.searching) p.refresh();
             handle(getIntent()); // a request that arrived before access was granted
+            welcome();
         }
         Tasks.watch(tasksChanged);
         Devices.watcher = () -> {
@@ -594,12 +595,21 @@ public class MainActivity extends Activity implements Panel.Host {
     private void runSearch() {
         long now = System.currentTimeMillis();
         long from = since == 0 ? 0 : Query.midnight(now, -DATE_DAYS[since]);
-        current().search(query.getText().toString().trim(), filter, from);
+        current().search(query.getText().toString().trim(), filter, from, insideFiles);
     }
+
+    private boolean insideFiles;
 
     private void buildFilters() {
         filterRow.removeAllViews();
         dateRow.removeAllViews();
+        TextView inside = Ui.chip(this, L.t("Inside files"), insideFiles);
+        inside.setOnClickListener(v -> {
+            insideFiles = !insideFiles;
+            buildFilters();
+            runSearch();
+        });
+        filterRow.addView(inside);
         for (int i = 0; i < FILTERS.length; i++) {
             final int kind = FILTERS[i];
             TextView chip = Ui.chip(this, L.t(FILTER_NAMES[i]), filter == kind);
@@ -1085,10 +1095,12 @@ public class MainActivity extends Activity implements Panel.Host {
                 .item(R.drawable.ic_sort, L.t("Sort by"), this::sortSheet)
                 .item(R.drawable.ic_computer, L.t("This panel shows…"), () -> panelMenu(active))
                 .item(R.drawable.ic_move, L.t("Open in other panel"), () -> openInOther(dir))
-                .item(grid() ? R.drawable.ic_list : R.drawable.ic_grid, L.t(grid() ? "List view" : "Grid view"), () -> {
-                    Ui.prefs(this).edit().putInt("zoom", grid() ? 1 : 3).apply();
-                    applyView();
-                })
+                .item(grid() ? R.drawable.ic_grid : R.drawable.ic_list, L.t("View") + "   ·   " + L.t(grid() ? "Grid" : columns() ? "Details" : "List"),
+                        () -> new Sheet(this, L.t("View"))
+                                .item(R.drawable.ic_grid, L.t("Grid"), () -> view(3, false))
+                                .item(R.drawable.ic_list, L.t("List"), () -> view(1, false))
+                                .item(R.drawable.ic_sort, L.t("Details"), () -> view(1, true))
+                                .show())
                 .item(R.drawable.ic_copy, L.t("Panels") + "   ·   " + panels.length, this::panelSheet)
                 .item(R.drawable.ic_refresh, L.t("Refresh"), () -> { Panel.FOLDER_SIZES.clear(); for (Panel p : panels) p.refresh(); })
                 .item(R.drawable.ic_computer, L.t("Connect a PC or phone"), () -> connect(active))
@@ -1112,6 +1124,13 @@ public class MainActivity extends Activity implements Panel.Host {
     }
 
     private boolean grid() { return Ui.zoom(this) >= 2; }
+
+    private void view(int zoom, boolean details) {
+        Ui.prefs(this).edit().putInt("zoom", zoom).putBoolean("columns", details).apply();
+        applyView();
+    }
+
+    private boolean columns() { return !grid() && Ui.prefs(this).getBoolean("columns", false); }
 
     private void panelSheet() {
         Sheet s = new Sheet(this, L.t("Panels"));
@@ -1178,6 +1197,7 @@ public class MainActivity extends Activity implements Panel.Host {
             Sheet far = new Sheet(this, one ? first.getName() : L.f("%d selected", sel.size()));
             far.item(R.drawable.ic_info, L.t("Details"), () -> Details.show(this, sel));
             far.item(R.drawable.ic_archive, L.t("Compress to ZIP"), this::compress);
+            if (one && first.isFile() && Ui.isArchive(first)) far.item(R.drawable.ic_archive, L.t("Extract"), () -> extractThere(Remote.of(first)));
             if (one && first.isDirectory()) far.item(R.drawable.ic_move, L.t("Open in other panel"), () -> { current().clearSelection(); openInOther(first); });
             far.item(R.drawable.ic_select_all, L.t("Select all"), () -> current().selectAll());
             far.show();
@@ -1185,7 +1205,16 @@ public class MainActivity extends Activity implements Panel.Host {
         }
         boolean pinned = Places.isPinned(this, first);
         Sheet s = new Sheet(this, one ? first.getName() : L.f("%d selected", sel.size()));
+        if (one && first.isFile()) s.item(R.drawable.ic_info, L.t("Quick preview"), () -> Details.show(this, first));
+        boolean pictures = true, plain = true;
+        for (File f : sel) {
+            if (f.isDirectory()) pictures = plain = false;
+            else if (Ui.kind(f) != Ui.IMAGE) pictures = false;
+        }
+        if (pictures) s.item(R.drawable.ic_palette, L.t("Edit images"), () -> imageTools(sel));
+        if (plain) s.item(R.drawable.ic_folder, L.t("Organize into folders"), () -> organize(sel));
         s.item(R.drawable.ic_archive, L.t("Compress to ZIP"), this::compress);
+        s.item(R.drawable.ic_archive, L.t("Compress to 7z"), () -> compress(new ArrayList<>(sel), ".7z"));
         s.item(R.drawable.ic_archive, L.t("Add to Drop Zone"), () -> {
             DropZone.add(this, sel);
             current().clearSelection();
@@ -1720,21 +1749,23 @@ public class MainActivity extends Activity implements Panel.Host {
 
     private void compress() { compress(new ArrayList<>(current().selected)); }
 
-    private void compress(List<File> files) {
+    private void compress(List<File> files) { compress(files, ".zip"); }
+
+    private void compress(List<File> files, String type) {
         File dir = current().dir;
         String base = files.size() == 1 ? files.get(0).getName() : dir.getName();
-        Sheet.input(this, L.t("ZIP name"), base + ".zip", false, name ->
+        Sheet.input(this, L.t(type.equals(".7z") ? "7z name" : "ZIP name"), base + type, false, name ->
                 Sheet.input(this, L.t("Password (leave empty for none)"), "", true, password -> {
                     String n = name.trim();
                     if (!validName(n)) { toast("Invalid name"); return; }
-                    if (!n.toLowerCase().endsWith(".zip")) n += ".zip";
+                    if (!n.toLowerCase().endsWith(type)) n += type;
                     if (Remote.is(dir)) {
                         compressThere(files, Remote.of(dir), n, password);
                         return;
                     }
                     File out = FileOps.unique(new File(dir, n));
                     Tasks.Task t = job(L.f("Compressing %s", summary(files)), out.getName(),
-                            (cancel, p) -> Archives.zip(files, out, password, cancel, p));
+                            (cancel, p) -> Archives.pack(files, out, password, cancel, p));
                     t.where = dir;
                     t.names = java.util.Collections.singletonList(out.getName());
                 }));
@@ -1748,6 +1779,109 @@ public class MainActivity extends Activity implements Panel.Host {
                 RemoteOps.compress(cache, files, where, name, password, cancel, p, made));
         t.where = where;
         t.names = made;
+    }
+
+    /** The archive comes here, is opened, and what was inside goes back beside it. */
+    private void extractThere(Remote archive) {
+        Sheet.input(this, L.t("Password (leave empty for none)"), "", true, password -> {
+            File cache = getCacheDir();
+            List<String> made = new ArrayList<>();
+            Tasks.Task t = job(L.f("Extracting %s", archive.getName()), L.f("To: %s", archive.getParentFile().getName()),
+                    (cancel, p) -> RemoteOps.extract(cache, archive, password, cancel, p, made));
+            t.where = archive.getParentFile();
+            t.names = made;
+        });
+    }
+
+    private void imageTools(List<File> files) {
+        new Sheet(this, L.t("Edit images"))
+                .message(L.t("New copies are made; the originals stay as they are."))
+                .item(R.drawable.ic_repeat, L.t("Rotate right"), () -> editImages(files, null, 0, 90))
+                .item(R.drawable.ic_repeat, L.t("Rotate left"), () -> editImages(files, null, 0, 270))
+                .item(R.drawable.ic_grid, L.t("Resize"), () -> {
+                    Sheet sizes = new Sheet(this, L.t("Longest side"));
+                    for (int side : new int[]{2560, 1920, 1280, 640})
+                        sizes.item(R.drawable.ic_grid, side + " px", () -> editImages(files, null, side, 0));
+                    sizes.show();
+                })
+                .item(R.drawable.ic_file, L.t("Convert to JPG"), () -> editImages(files, "jpg", 0, 0))
+                .item(R.drawable.ic_file, L.t("Convert to PNG"), () -> editImages(files, "png", 0, 0))
+                .item(R.drawable.ic_file, L.t("Convert to WebP"), () -> editImages(files, "webp", 0, 0))
+                .show();
+    }
+
+    private void editImages(List<File> files, String format, int side, int turn) {
+        File dir = current().dir;
+        List<String> made = new ArrayList<>();
+        android.content.Context app = getApplicationContext();
+        Tasks.Task t = job(L.t("Edit images"), summary(files), (cancel, p) -> {
+            p.total(files.size());
+            List<String> paths = new ArrayList<>();
+            try {
+                for (File f : files) {
+                    FileOps.check(cancel);
+                    p.on(f.getName());
+                    File out = Images.edit(f, format, side, turn);
+                    made.add(out.getName());
+                    paths.add(out.getPath());
+                    p.add(1);
+                }
+            } finally {
+                if (!paths.isEmpty()) android.media.MediaScannerConnection.scanFile(app, paths.toArray(new String[0]), null, null);
+            }
+        });
+        t.where = dir;
+        t.names = made;
+    }
+
+    private void organize(List<File> files) {
+        new Sheet(this, L.t("Organize into folders"))
+                .item(R.drawable.ic_grid, L.t("By type"), () -> organize(files, null))
+                .item(R.drawable.ic_sort, L.t("By month"), () -> organize(files, "yyyy-MM"))
+                .item(R.drawable.ic_sort, L.t("By year"), () -> organize(files, "yyyy"))
+                .show();
+    }
+
+    /** by is a date pattern for the folder names, or null to sort by kind of file. */
+    private void organize(List<File> files, String by) {
+        File dir = current().dir;
+        String other = L.t("Other");
+        List<File[]> moved = new ArrayList<>();
+        Tasks.Task t = job(L.t("Organize into folders"), summary(files), (cancel, p) -> {
+            p.total(files.size());
+            for (File f : files) {
+                FileOps.check(cancel);
+                p.on(f.getName());
+                String name = by == null ? Automations.sortFolder(f)
+                        : new java.text.SimpleDateFormat(by, java.util.Locale.ROOT).format(new java.util.Date(f.lastModified()));
+                File to = new File(f.getParentFile(), name == null ? other : name);
+                if (!to.isDirectory() && !to.mkdirs()) throw new java.io.IOException(L.t("Could not create it"));
+                File arrived = FileOps.transfer(f, to, true, FileOps.KEEP_BOTH, cancel, x -> { });
+                if (arrived != null) moved.add(new File[]{f, arrived});
+                p.add(1);
+            }
+        });
+        t.where = dir;
+        t.undo = (cancel, p) -> {
+            for (File[] pair : moved) {
+                File back = FileOps.unique(pair[0]);
+                if (pair[1].exists() && !pair[1].renameTo(back)) throw new java.io.IOException(L.t("Could not move it back"));
+                // The folder made for them goes too, once it is empty.
+                pair[1].getParentFile().delete();
+            }
+        };
+    }
+
+    /** Shown once, the first time the files are on screen. */
+    private void welcome() {
+        if (Ui.prefs(this).getBoolean("welcomed", false)) return;
+        Ui.prefs(this).edit().putBoolean("welcomed", true).apply();
+        new Sheet(this, L.t("Welcome to Aura Explorer"))
+                .message(L.t("Swipe to change panel.") + "\n\n" + L.t("Pinch to change between list and grid.")
+                        + "\n\n" + L.t("Hold a file and slide to select several.") + "\n\n"
+                        + L.t("Vault, clipboard, Drop Zone and automations are in the menu, under Tools."))
+                .button(L.t("Start"), true, null)
+                .show();
     }
 
     /** Files from another device are fetched first, then offered to the other apps. */
@@ -1859,7 +1993,7 @@ public class MainActivity extends Activity implements Panel.Host {
             dock.setVisibility(View.VISIBLE);
             dockTitle.setText(t.title);
             int percent = t.percent(), more = Tasks.waiting() - (t.state == Tasks.WAITING ? 1 : 0);
-            dockState.setText((percent < 0 ? "" : percent + "%") + (more > 0 ? "  +" + more : ""));
+            dockState.setText((t.paused ? L.t("Paused") + "  " : "") + (percent < 0 ? "" : percent + "%") + (more > 0 ? "  +" + more : ""));
             dockAction.setText(L.t("Cancel"));
             dockAction.setOnClickListener(v -> t.cancel.set(true));
             dockBar.setVisibility(View.VISIBLE);

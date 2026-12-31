@@ -17,6 +17,7 @@ import android.os.Looper;
 import android.os.ParcelFileDescriptor;
 import android.text.TextUtils;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -58,14 +59,8 @@ final class Details {
         boolean far = Remote.is(first);
         if (one && !first.isDirectory() && !far) {
             int kind = Ui.kind(first);
-            if (kind == Ui.IMAGE || kind == Ui.VIDEO || kind == Ui.APK) {
-                ImageView picture = new ImageView(a);
-                Thumbs.bind(picture, first, false, first.lastModified(), false);
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(a, 112), Ui.dp(a, 112));
-                lp.gravity = Gravity.CENTER_HORIZONTAL;
-                lp.bottomMargin = Ui.dp(a, 8);
-                s.view(picture);
-                picture.setLayoutParams(lp);
+            if (kind == Ui.IMAGE || kind == Ui.VIDEO || kind == Ui.APK || Ui.ext(first).equals("pdf") || Ui.isText(first)) {
+                d.preview(s, first, kind);
             }
         }
         s.view(d.rows);
@@ -85,6 +80,59 @@ final class Details {
         s.onClose(() -> d.closed.set(true));
         s.show();
         d.read(files);
+    }
+
+    /** A look at the file without opening it: the picture, the first page or the first lines. */
+    private void preview(Sheet s, File f, int kind) {
+        boolean text = Ui.isText(f) && kind != Ui.IMAGE;
+        View shown;
+        if (text) {
+            TextView lines = Ui.label(a, "", 11, Ui.text);
+            lines.setTypeface(android.graphics.Typeface.MONOSPACE);
+            lines.setMaxLines(10);
+            lines.setBackground(Ui.round(a, Ui.raised, 0, 10));
+            lines.setPadding(Ui.dp(a, 10), Ui.dp(a, 8), Ui.dp(a, 10), Ui.dp(a, 8));
+            shown = lines;
+        } else {
+            ImageView picture = new ImageView(a);
+            picture.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            picture.setContentDescription("Preview");
+            shown = picture;
+        }
+        s.view(shown);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, text ? -2 : Ui.dp(a, 190));
+        lp.setMargins(Ui.dp(a, 24), 0, Ui.dp(a, 24), Ui.dp(a, 8));
+        shown.setLayoutParams(lp);
+        int max = Ui.dp(a, 360);
+        new Thread(() -> {
+            try {
+                if (text) {
+                    String all = Contents.read(f);
+                    if (all != null) post(() -> ((TextView) shown).setText(all.substring(0, Math.min(1500, all.length()))));
+                    return;
+                }
+                android.graphics.Bitmap b;
+                if (kind == Ui.IMAGE) b = Images.decode(f, max);
+                else if (Ui.ext(f).equals("pdf")) b = firstPage(f, max);
+                else b = Thumbs.big(a.getApplicationContext(), f, kind);
+                if (b != null) post(() -> ((ImageView) shown).setImageBitmap(b));
+            } catch (Exception | OutOfMemoryError unreadable) {
+                post(() -> shown.setVisibility(View.GONE));
+            }
+        }).start();
+    }
+
+    private static android.graphics.Bitmap firstPage(File f, int max) throws Exception {
+        try (android.os.ParcelFileDescriptor fd = android.os.ParcelFileDescriptor.open(f, android.os.ParcelFileDescriptor.MODE_READ_ONLY);
+             android.graphics.pdf.PdfRenderer pdf = new android.graphics.pdf.PdfRenderer(fd);
+             android.graphics.pdf.PdfRenderer.Page page = pdf.openPage(0)) {
+            float scale = max / (float) Math.max(page.getWidth(), page.getHeight());
+            android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(Math.max(1, (int) (page.getWidth() * scale)),
+                    Math.max(1, (int) (page.getHeight() * scale)), android.graphics.Bitmap.Config.ARGB_8888);
+            b.eraseColor(0xFFFFFFFF);
+            page.render(b, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
+            return b;
+        }
     }
 
     private void copy(String text) {

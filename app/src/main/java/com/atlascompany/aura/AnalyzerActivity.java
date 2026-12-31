@@ -9,6 +9,7 @@ import android.text.TextUtils;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.BaseAdapter;
+import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
@@ -47,7 +48,8 @@ public class AnalyzerActivity extends Activity {
     private Map<Long, List<File>> bySize = new ConcurrentHashMap<>();
     private List<List<File>> copies;
     private boolean unable;
-    private static final int FOLDERS = 0, LARGEST = 1, DUPLICATES = 2;
+    private static final int FOLDERS = 0, LARGEST = 1, DUPLICATES = 2, MAP = 3;
+    private Treemap map;
     private int mode;
     private PriorityQueue<Entry> biggest = queue();
     private Map<String, File[]> listings = new ConcurrentHashMap<>();
@@ -62,7 +64,7 @@ public class AnalyzerActivity extends Activity {
     private boolean ready;
     private long total;
     private TextView header;
-    private final TextView[] chips = new TextView[3];
+    private final TextView[] chips = new TextView[4];
     private ProgressBar spinner;
 
     /** One reading of the storage. The last one is kept so that coming back shows it at once. */
@@ -146,24 +148,36 @@ public class AnalyzerActivity extends Activity {
         LinearLayout top = Ui.column(this);
         LinearLayout bar = Ui.header(this, L.t("STORAGE"));
         bar.addView(Ui.iconButton(this, R.drawable.ic_folder, "Open in panel", v ->
-                Opener.goTo(this, "goto", mode == FOLDERS ? dir : root)));
+                Opener.goTo(this, "goto", mode == FOLDERS || mode == MAP ? dir : root)));
         top.addView(bar);
         LinearLayout tabs = Ui.row(this);
         tabs.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 14), Ui.dp(this, 8));
-        String[] names = {"By folder", "Largest files", "Duplicates"};
+        String[] names = {"By folder", "Largest files", "Duplicates", "Map"};
         for (int i = 0; i < names.length; i++) {
             final int choice = i;
             chips[i] = Ui.chip(this, L.t(names[i]), i == FOLDERS);
             chips[i].setOnClickListener(v -> pick(choice));
             tabs.addView(chips[i]);
         }
-        top.addView(tabs);
+        HorizontalScrollView tabScroll = new HorizontalScrollView(this);
+        tabScroll.setHorizontalScrollBarEnabled(false);
+        tabScroll.addView(tabs);
+        top.addView(tabScroll);
         header = Ui.label(this, "", 12, Ui.subtext);
         header.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 14), Ui.dp(this, 8));
         top.addView(header);
         spinner = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         spinner.setIndeterminate(true);
         top.addView(spinner, new LinearLayout.LayoutParams(-1, -2));
+        map = new Treemap(this, b -> {
+            if (!ready) return;
+            if (b.folder) { dir = b.file; show(); }
+            else options(new Entry(b.file, b.size));
+        }, b -> options(new Entry(b.file, b.size)));
+        map.setVisibility(View.GONE);
+        LinearLayout.LayoutParams room = new LinearLayout.LayoutParams(-1, getResources().getDisplayMetrics().heightPixels * 3 / 5);
+        room.setMargins(Ui.dp(this, 10), 0, Ui.dp(this, 10), 0);
+        top.addView(map, room);
         ListView list = new ListView(this);
         list.addHeaderView(top, null, false);
         list.addFooterView(Ui.footer(this), null, false);
@@ -468,7 +482,8 @@ public class AnalyzerActivity extends Activity {
 
     private void show() {
         rows.clear();
-        total = sizes.getOrDefault(mode == FOLDERS ? dir.getPath() : root.getPath(), 0L);
+        total = sizes.getOrDefault(mode == FOLDERS || mode == MAP ? dir.getPath() : root.getPath(), 0L);
+        map.setVisibility(mode == MAP ? View.VISIBLE : View.GONE);
         for (int i = 0; i < chips.length; i++) style(i);
         if (mode == DUPLICATES) {
             long spare = 0;
@@ -489,6 +504,12 @@ public class AnalyzerActivity extends Activity {
                     rows.add(new Entry(c, c.isDirectory() ? sizes.getOrDefault(c.getPath(), 0L) : c.length()));
             }
             Collections.sort(rows, (a, b) -> Long.compare(b.size, a.size));
+            if (mode == MAP) {
+                List<Treemap.Block> blocks = new ArrayList<>();
+                for (Entry e : rows) blocks.add(new Treemap.Block(e.file, e.size, e.file.isDirectory()));
+                rows.clear();
+                map.show(blocks);
+            }
             File shown = mode == LARGEST ? root : dir;
             header.setText(shorten(shown) + "  ·  " + L.f("%s used", Ui.size(total))
                     + (Remote.is(root) ? free < 0 ? "" : "  ·  " + L.f("%s free", Ui.size(free))
@@ -498,7 +519,7 @@ public class AnalyzerActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
-        if (mode != FOLDERS && ready) { mode = FOLDERS; show(); }
+        if (mode != FOLDERS && !(mode == MAP && !dir.equals(root)) && ready) { mode = FOLDERS; show(); }
         else if (ready && !dir.equals(root)) { dir = dir.getParentFile(); show(); }
         else finish();
     }

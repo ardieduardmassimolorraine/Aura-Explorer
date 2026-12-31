@@ -79,7 +79,7 @@ public class UiTest {
             Fixtures.copy(name, root);
         LinkSession.disconnect();
         HostSession.stop(app);
-        Ui.prefs(app).edit().clear().putInt("lang", 1).putInt("zoom", 1).putBoolean("asked_notices", true)
+        Ui.prefs(app).edit().clear().putInt("lang", 1).putInt("zoom", 1).putBoolean("asked_notices", true).putBoolean("welcomed", true)
                 .putString("last_0", root.getPath()).putString("last_1", target.getPath()).commit();
     }
 
@@ -341,10 +341,12 @@ public class UiTest {
         shot("21-search");
         tap(By.desc("Back").pkg(app.getPackageName()));
         tap(By.desc("Menu"));
-        tap(By.text("Grid view"));
+        tap(By.textStartsWith("View  "));
+        tap(By.text("Grid"));
         shot("22-grid");
         tap(By.desc("Menu"));
-        tap(By.text("List view"));
+        tap(By.textStartsWith("View  "));
+        tap(By.text("List"));
         tap(By.text("Places"));
         shot("23-places");
         device.pressBack();
@@ -768,6 +770,98 @@ public class UiTest {
         }
         Fixtures.wipe(Vault.dir());
         Vault.lock();
+    }
+
+    private void selectionAction(String file, String action) {
+        row(file).longClick();
+        SystemClock.sleep(700);
+        tap(By.text("More"));
+        tap(By.text(action));
+    }
+
+    @Test public void searchLooksInsideFiles() throws Exception {
+        write(new File(root, "deep/inner/letter.txt"), "Meet me in Zanzibar next spring");
+        launch();
+        tap(By.desc("Search"));
+        find(By.clazz(EditText.class)).setText("zanzibar");
+        assertNotNull("not by name", find(By.text("Nothing found")));
+        tap(By.text("Inside files"));
+        assertNotNull("found by what it says", find(By.text("letter.txt")));
+        assertNotNull("shows the words", find(By.textContains("in Zanzibar next")));
+        shot("C0-inside-files");
+    }
+
+    @Test public void picturesAreConvertedAndKept() throws Exception {
+        launch();
+        selectionAction("photo.jpg", "Edit images");
+        tap(By.text("Convert to PNG"));
+        assertTrue("the copy", waitFor(new File(root, "photo.png")));
+        assertTrue("the original stays", new File(root, "photo.jpg").exists());
+    }
+
+    @Test public void chosenFilesAreOrganizedByType() throws Exception {
+        launch();
+        selectionAction("photo.jpg", "Organize into folders");
+        tap(By.text("By type"));
+        assertTrue(waitFor(new File(root, "Images/photo.jpg")));
+        assertFalse(new File(root, "photo.jpg").exists());
+    }
+
+    @Test public void aSevenZipArchiveHoldsWhatWasPacked() throws Exception {
+        File in = new File(root, "pack/one.txt"), more = new File(root, "pack/sub/two.txt");
+        write(in, "first");
+        write(more, "second");
+        File out = new File(root, "packed.7z"), back = new File(target, "back");
+        Archives.pack(java.util.Collections.singletonList(new File(root, "pack")), out, "secret",
+                new java.util.concurrent.atomic.AtomicBoolean(), n -> { });
+        assertTrue("locked", Archives.needsPassword(out));
+        Archives.extract(out, back, "secret", new java.util.concurrent.atomic.AtomicBoolean(), n -> { });
+        assertEquals(6, new File(back, "pack/sub/two.txt").length());
+        assertEquals(5, new File(back, "pack/one.txt").length());
+    }
+
+    @Test public void aPausedJobWaitsAndThenFinishes() throws Exception {
+        java.util.concurrent.atomic.AtomicBoolean done = new java.util.concurrent.atomic.AtomicBoolean();
+        java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
+        Tasks.Task t = Tasks.add(app, "Pause test", "", (cancel, p) -> {
+            go.await();
+            p.on("file");
+            done.set(true);
+        });
+        Tasks.pause(t, true);
+        go.countDown();
+        SystemClock.sleep(800);
+        assertFalse("held", done.get());
+        Tasks.pause(t, false);
+        assertTrue("went on", until(5000, done::get));
+    }
+
+    @Test public void theNewViewsAndTheMapAreShown() throws Exception {
+        Ui.prefs(app).edit().putBoolean("columns", true).putBoolean("welcomed", false).commit();
+        launch();
+        assertNotNull("welcome once", find(By.text("Welcome to Aura Explorer")));
+        shot("C1-welcome");
+        tap(By.text("Start"));
+        assertNotNull(row("notes.txt"));
+        shot("C2-details-view");
+        row("photo.jpg").longClick();
+        SystemClock.sleep(700);
+        tap(By.text("More"));
+        tap(By.text("Quick preview"));
+        assertNotNull("preview", find(By.desc("Preview")));
+        SystemClock.sleep(1000);
+        shot("C3-preview");
+        app.startActivity(new Intent(app, AnalyzerActivity.class).putExtra("path", root.getPath())
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        tap(By.text("Map"));
+        assertNotNull("the map", find(By.desc("Storage map")));
+        SystemClock.sleep(1000);
+        shot("C4-map");
+        for (int look = 2; look < 4; look++) {
+            Ui.prefs(app).edit().putInt("look", look).commit();
+            launch();
+            shot("C" + (3 + look) + "-theme");
+        }
     }
 
     @Test public void theDropZoneGathersAndCopies() throws Exception {

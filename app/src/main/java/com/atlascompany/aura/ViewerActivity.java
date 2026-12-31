@@ -91,6 +91,7 @@ public class ViewerActivity extends Activity {
     private Drawable decode(File f) {
         int max = Math.max(getResources().getDisplayMetrics().widthPixels, getResources().getDisplayMetrics().heightPixels) * 2;
         try {
+            if (Ui.ext(f).equals("psd")) return new BitmapDrawable(getResources(), Images.decode(f, Math.min(max, 4096)));
             if (Build.VERSION.SDK_INT >= 28) {
                 return ImageDecoder.decodeDrawable(ImageDecoder.createSource(f), (decoder, info, source) -> {
                     int big = Math.max(info.getSize().getWidth(), info.getSize().getHeight());

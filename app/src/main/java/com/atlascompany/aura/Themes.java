@@ -27,7 +27,7 @@ final class Themes {
         LinearLayout box = Ui.column(a);
         box.setPadding(Ui.dp(a, 10), 0, Ui.dp(a, 10), Ui.dp(a, 4));
         for (int i = 0; i < Ui.THEMES.length; i++) {
-            if (i % 3 == 0) {
+            if (i % 4 == 0) {
                 line = Ui.row(a);
                 box.addView(line);
             }

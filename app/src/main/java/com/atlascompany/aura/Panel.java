@@ -73,7 +73,7 @@ final class Panel {
     }
 
     private static final class Item {
-        File file; boolean dir, pinned; long size, modified; int count;
+        File file; boolean dir, pinned; long size, modified; int count; String snippet;
     }
 
     static final Map<String, Long> FOLDER_SIZES = new ConcurrentHashMap<>();
@@ -605,7 +605,7 @@ final class Panel {
     }
 
     /** kind 0 means everything, otherwise one of the Ui kinds; since 0 means any date. Results appear as they are found. */
-    void search(String typed, int kind, long since) {
+    void search(String typed, int kind, long since, boolean inside) {
         searching = true;
         if (!shapedForSearch) shape();
         selected.clear();
@@ -619,11 +619,11 @@ final class Panel {
             return;
         }
         show(new ArrayList<>(), L.t("Searching…"));
-        io.execute(() -> find(root, query, kind, since, gen));
+        io.execute(() -> find(root, query, kind, since, inside && query.word() != null, gen));
     }
 
     /** Looks level by level, so what is close to the current folder shows up first. */
-    private void find(File root, Query query, int kind, long since, int gen) {
+    private void find(File root, Query query, int kind, long since, boolean inside, int gen) {
         ArrayDeque<File> waiting = new ArrayDeque<>();
         waiting.add(root);
         List<Item> fresh = new ArrayList<>();
@@ -639,8 +639,18 @@ final class Panel {
                 if (folder && !Files.isSymbolicLink(f.toPath())) waiting.add(f);
                 if (kind != 0 && (folder || Ui.kind(f) != kind)) continue;
                 long modified = f.lastModified();
-                if (modified < since || !query.matches(f.getName(), folder ? -1 : f.length(), modified)) continue;
-                fresh.add(item(f));
+                long length = folder ? -1 : f.length();
+                if (modified < since) continue;
+                String snippet = null;
+                if (!query.matches(f.getName(), length, modified)) {
+                    if (!inside || folder || Remote.is(f) || !query.couldMatch(length, modified)) continue;
+                    String text = Contents.read(f);
+                    if (text == null || !query.matches(f.getName(), length, modified, text.toLowerCase(java.util.Locale.ROOT))) continue;
+                    snippet = Contents.around(text, query.word());
+                }
+                Item match = item(f);
+                match.snippet = snippet;
+                fresh.add(match);
                 total++;
             }
             if (gen != generation.get()) return;
@@ -844,6 +854,7 @@ final class Panel {
     private static final class Holder extends RecyclerView.ViewHolder {
         final ImageView icon, go;
         final TextView name, info;
+        TextView when;
 
         Holder(View row, ImageView icon, TextView name, TextView info, ImageView go) {
             super(row);
@@ -852,12 +863,12 @@ final class Panel {
     }
 
     private final class Adapter extends RecyclerView.Adapter<Holder> {
-        private static final int FOUND = 5;
+        private static final int FOUND = 5, DETAILS = 6;
 
-        @Override public int getItemViewType(int position) { return searching ? FOUND : zoom; }
+        @Override public int getItemViewType(int position) { return searching ? FOUND : zoom < 2 && Ui.prefs(ctx).getBoolean("columns", false) ? DETAILS : zoom; }
 
         @Override public Holder onCreateViewHolder(ViewGroup parent, int type) {
-            boolean found = type == FOUND, cell = !found && type >= 2, compact = type == 0;
+            boolean found = type == FOUND, details = type == DETAILS, cell = !found && !details && type >= 2, compact = type == 0 || details;
             LinearLayout row = cell ? Ui.column(ctx) : Ui.row(ctx);
             RecyclerView.LayoutParams lp = new RecyclerView.LayoutParams(-1, -2);
             row.setLayoutParams(lp);
@@ -870,7 +881,7 @@ final class Panel {
             row.setPadding(Ui.dp(ctx, cell ? 4 : 10), v, Ui.dp(ctx, cell ? 4 : 10), v);
             Ui.ripple(row, false);
             ImageView icon = new ImageView(ctx);
-            int size = Ui.dp(ctx, type == 4 ? 112 : type == 3 ? 68 : type == 2 ? 50 : compact ? 30 : 42);
+            int size = Ui.dp(ctx, type == 4 ? 112 : type == 3 ? 68 : type == 2 ? 50 : details ? 26 : compact ? 30 : 42);
             row.addView(icon, new LinearLayout.LayoutParams(size, size));
             LinearLayout texts = Ui.column(ctx);
             TextView name = cell ? Ui.medium(ctx, "", 12, Ui.text) : Ui.label(ctx, "", compact ? 13.5f : 15, Ui.text);
@@ -879,7 +890,8 @@ final class Panel {
             TextView info = Ui.label(ctx, "", cell ? 10 : 11.5f, Ui.subtext);
             info.setSingleLine();
             texts.addView(name);
-            texts.addView(info);
+            if (!details) texts.addView(info);
+            TextView when = null;
             if (cell) {
                 row.setGravity(Gravity.CENTER);
                 name.setGravity(Gravity.CENTER);
@@ -890,6 +902,18 @@ final class Panel {
                 texts.setPadding(Ui.dp(ctx, 12), 0, 0, 0);
                 row.addView(texts, new LinearLayout.LayoutParams(0, -2, 1));
             }
+            if (details) {
+                // Three columns: name, size and date.
+                info.setGravity(android.view.Gravity.END);
+                info.setTextSize(11.5f);
+                when = Ui.label(ctx, "", 11.5f, Ui.subtext);
+                when.setSingleLine();
+                when.setGravity(android.view.Gravity.END);
+                row.addView(info, new LinearLayout.LayoutParams(Ui.dp(ctx, 62), -2));
+                row.addView(when, new LinearLayout.LayoutParams(Ui.dp(ctx, 62), -2));
+                row.setMinimumHeight(Ui.dp(ctx, 40));
+                row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            }
             ImageView go = null;
             if (found) {
                 // Both ends of a long path matter: where it starts and the folder it is in.
@@ -898,7 +922,9 @@ final class Panel {
                 go.setColorFilter(color);
                 row.addView(go, new LinearLayout.LayoutParams(Ui.dp(ctx, 44), Ui.dp(ctx, 44)));
             }
-            return new Holder(row, icon, name, info, go);
+            Holder holder = new Holder(row, icon, name, info, go);
+            holder.when = when;
+            return holder;
         }
 
         @Override public void onBindViewHolder(Holder h, int position) {
@@ -911,8 +937,11 @@ final class Panel {
                 weight = Remote.is(i.file) ? L.t("Folder") : Ui.items(i.count) + (s == null ? "" : "  ·  " + Ui.size(s));
             } else weight = Ui.size(i.size);
             if (grid) h.info.setText(i.dir && FOLDER_SIZES.containsKey(i.file.getPath()) ? Ui.size(FOLDER_SIZES.get(i.file.getPath())) : i.dir && !Remote.is(i.file) ? Ui.items(i.count) : weight);
-            else if (searching) h.info.setText(weight + "  ·  " + folderOf(i.file));
-            else h.info.setText(weight + "  ·  " + Ui.date(ctx, i.modified));
+            else if (searching) h.info.setText(i.snippet != null ? i.snippet : weight + "  ·  " + folderOf(i.file));
+            else if (h.when != null) {
+                h.info.setText(i.dir ? (i.count == 1 && !Remote.is(i.file) ? Ui.items(1) : weight.split("  ·  ")[weight.split("  ·  ").length - 1]) : weight);
+                h.when.setText(i.modified <= 0 ? "" : new java.text.SimpleDateFormat("dd/MM/yy", java.util.Locale.ROOT).format(new java.util.Date(i.modified)));
+            } else h.info.setText(weight + "  ·  " + Ui.date(ctx, i.modified));
             boolean marked = sel || i.file.equals(hover) || flashing.contains(i.file.getName());
             if (grid) {
                 android.graphics.drawable.GradientDrawable card = Ui.round(ctx, Ui.surface, 0, 20);

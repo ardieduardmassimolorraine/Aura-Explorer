@@ -49,6 +49,14 @@ final class Archives {
 
     // ---------- create ----------
 
+    /** ZIP or 7z, as the name asks. */
+    static void pack(List<File> sources, File out, String password, AtomicBoolean cancel, FileOps.Progress p) throws IOException {
+        if (out.getName().toLowerCase(Locale.ROOT).endsWith(".7z")) SevenZ.create(sources, out, password, cancel, p);
+        else zip(sources, out, password, cancel, p);
+    }
+
+    static synchronized void engine() throws IOException { load(); }
+
     static void zip(List<File> sources, File out, String password, AtomicBoolean cancel, FileOps.Progress p) throws IOException {
         boolean encrypt = password != null && !password.isEmpty();
         long total = 0;

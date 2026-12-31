@@ -96,12 +96,32 @@ final class RemoteOps {
             List<File> here = new ArrayList<>();
             fetch(files, source, cancel, p, here);
             File out = new File(room, name);
-            Archives.zip(here, out, password, cancel, new FileOps.Progress() {
+            Archives.pack(here, out, password, cancel, new FileOps.Progress() {
                 @Override public void total(long bytes) { }
                 @Override public void on(String file) { p.on(file); }
                 @Override public void add(long bytes) { p.add(bytes); }
             });
             made.add(Devices.requester(dest.device).upload(out, dest.rel, cancel, p::add));
+        } finally {
+            FileOps.delete(room, new AtomicBoolean(), x -> { });
+        }
+    }
+
+    static void extract(File context, Remote archive, String password, AtomicBoolean cancel, FileOps.Progress p,
+                        List<String> made) throws Exception {
+        File room = new File(context, "unzip-" + System.nanoTime());
+        try {
+            List<File> here = new ArrayList<>();
+            // Fetching, opening and sending back are shown on one bar.
+            p.total(archive.length() * 3);
+            fetch(java.util.Collections.singletonList(archive), room, cancel, p, here);
+            File out = new File(room, Archives.folderName(here.get(0)));
+            Archives.extract(here.get(0), out, password, cancel, new FileOps.Progress() {
+                @Override public void total(long bytes) { }
+                @Override public void on(String file) { p.on(file); }
+                @Override public void add(long bytes) { p.add(bytes); }
+            });
+            made.add(up(out, Remote.of(archive.getParentFile()), cancel, p));
         } finally {
             FileOps.delete(room, new AtomicBoolean(), x -> { });
         }

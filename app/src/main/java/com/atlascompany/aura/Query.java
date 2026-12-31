@@ -84,14 +84,32 @@ final class Query {
     }
 
     /** size is -1 for folders, which never match a size. */
-    boolean matches(String name, long size, long modified) {
+    boolean matches(String name, long size, long modified) { return matches(name, size, modified, null); }
+
+    /** The first plain word typed, to show where it was found; null when there are only dates and sizes. */
+    String word() {
+        for (Word w : words) if (w.text != null && w.to == 0) return w.text;
+        return null;
+    }
+
+    /** Would fit if its contents held the words: the dates and sizes already do. */
+    boolean couldMatch(long size, long modified) {
+        for (Word w : words) {
+            if (w.over >= 0 && size <= w.over) return false;
+            if (w.under >= 0 && (size < 0 || size >= w.under)) return false;
+        }
+        return true;
+    }
+
+    /** body is what the file says, in lower case, or null to look at the name alone. */
+    boolean matches(String name, long size, long modified, String body) {
         String lower = name.toLowerCase(Locale.ROOT);
         for (Word w : words) {
             if (w.over >= 0) {
                 if (size <= w.over) return false;
             } else if (w.under >= 0) {
                 if (size < 0 || size >= w.under) return false;
-            } else if (w.text != null && lower.contains(w.text)) {
+            } else if (w.text != null && (lower.contains(w.text) || body != null && body.contains(w.text))) {
                 continue;
             } else if (w.to == 0 || modified < w.from || modified >= w.to) {
                 return false;
