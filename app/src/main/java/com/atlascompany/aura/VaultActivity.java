@@ -319,6 +319,7 @@ public class VaultActivity extends Activity {
             try {
                 work.run(held, cancel);
             } catch (Throwable e) {
+                android.util.Log.w("AuraVault", title, e);
                 error = e.getMessage() == null ? e.toString() : e.getMessage();
             }
             String message = error;

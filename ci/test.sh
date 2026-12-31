@@ -15,7 +15,7 @@ timeout 1500 adb shell am instrument -w -r -e timeout_msec 200000 $PKG.test/andr
 adb pull /sdcard/Download/aura-shots ci-out/shots || true
 adb pull /sdcard/Download/aura-made ci-out/made || true
 adb logcat -d -t 4000 > ci-out/logcat.txt
-adb logcat -d -s AuraHang:E > ci-out/hang.txt
+adb logcat -d -s AuraHang:E AuraVault:W > ci-out/hang.txt
 grep -E "FATAL EXCEPTION|AndroidRuntime" -A30 ci-out/logcat.txt > ci-out/crashes.txt || true
 
 status=0

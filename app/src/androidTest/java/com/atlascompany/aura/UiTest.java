@@ -703,7 +703,15 @@ public class UiTest {
         type(1, "aura-1234");
         shot("B0-vault-new");
         tap(By.text("Create Vault").clickable(true));
-        assertNotNull("it is inside", find(By.text("secret.txt")));
+        UiObject2 inside = device.wait(Until.findObject(By.text("secret.txt")), 20000);
+        if (inside == null) {
+            // Says what was there instead.
+            shot("failed-vault");
+            device.dumpWindowHierarchy(new File(shots, "failed-vault.xml"));
+            android.util.Log.e("AuraHang", "vault exists=" + Vault.exists() + " open=" + Vault.open()
+                    + " files=" + java.util.Arrays.toString(Vault.dir().list()) + " original=" + new File(root, "secret.txt").exists());
+        }
+        assertNotNull("it is inside", inside);
         assertTrue("the readable original is gone", until(8000, () -> !new File(root, "secret.txt").exists()));
         shot("B1-vault");
         for (File f : Vault.dir().listFiles())
