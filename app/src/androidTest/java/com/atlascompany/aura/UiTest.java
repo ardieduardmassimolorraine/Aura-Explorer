@@ -838,7 +838,8 @@ public class UiTest {
 
     @Test public void theNewViewsAndTheMapAreShown() throws Exception {
         Ui.prefs(app).edit().putBoolean("columns", true).putBoolean("welcomed", false).commit();
-        launch();
+        // The welcome box covers the title, so this start does not wait for it.
+        app.startActivity(new Intent(app, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
         assertNotNull("welcome once", find(By.text("Welcome to Aura Explorer")));
         shot("C1-welcome");
         tap(By.text("Start"));
