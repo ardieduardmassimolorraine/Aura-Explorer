@@ -23,6 +23,7 @@ import androidx.test.uiautomator.UiDevice;
 import androidx.test.uiautomator.UiObject2;
 import androidx.test.uiautomator.Until;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -40,6 +41,27 @@ public class UiTest {
     private final File root = new File(sd, "AuraTest");
     private final File target = new File(sd, "AuraTarget");
     private final File shots = new File(sd, "Download/aura-shots");
+
+    private Thread watchdog;
+
+    /** A test that stops moving leaves behind what every thread was doing. */
+    @Before public void watch() {
+        watchdog = new Thread(() -> {
+            try {
+                Thread.sleep(150_000);
+            } catch (InterruptedException finished) {
+                return;
+            }
+            for (java.util.Map.Entry<Thread, StackTraceElement[]> t : Thread.getAllStackTraces().entrySet()) {
+                android.util.Log.e("AuraHang", "== " + t.getKey().getName() + " " + t.getKey().getState());
+                for (StackTraceElement line : t.getValue()) android.util.Log.e("AuraHang", "   " + line);
+            }
+        });
+        watchdog.setDaemon(true);
+        watchdog.start();
+    }
+
+    @After public void rest() { watchdog.interrupt(); }
 
     @Before public void prepare() throws Exception {
         Fixtures.wipe(root);

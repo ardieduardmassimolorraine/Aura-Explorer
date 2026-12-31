@@ -9,11 +9,13 @@ adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow
 adb shell settings put global window_animation_scale 0.5
 # The emulator's own launcher is slow enough to raise "not responding" boxes over the app under test.
 adb shell settings put global hide_error_dialogs 1
+adb logcat -G 16M
 adb logcat -c
-timeout 1500 adb shell am instrument -w -r $PKG.test/androidx.test.runner.AndroidJUnitRunner | tee ci-out/instrument.txt
+timeout 1500 adb shell am instrument -w -r -e timeout_msec 200000 $PKG.test/androidx.test.runner.AndroidJUnitRunner | tee ci-out/instrument.txt
 adb pull /sdcard/Download/aura-shots ci-out/shots || true
 adb pull /sdcard/Download/aura-made ci-out/made || true
 adb logcat -d -t 4000 > ci-out/logcat.txt
+adb logcat -d -s AuraHang:E > ci-out/hang.txt
 grep -E "FATAL EXCEPTION|AndroidRuntime" -A30 ci-out/logcat.txt > ci-out/crashes.txt || true
 
 status=0
