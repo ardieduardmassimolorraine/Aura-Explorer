@@ -169,6 +169,16 @@ public abstract class Requester {
         });
     }
 
+    /** Puts text on the other device's clipboard. */
+    public void clip(String from, String text) throws IOException {
+        byte[] bytes = text.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        call(Request.CLIP, o -> {
+            o.writeUTF(from);
+            o.writeInt(bytes.length);
+            o.write(bytes);
+        });
+    }
+
     /** Moves into another folder of the other device. */
     public void move(String path, String folder) throws IOException {
         call(Request.MOVE, o -> {

@@ -92,10 +92,10 @@ final class Thumbs {
     /** A preview is made once and kept on disk, so the folder opens at once the next time. */
     private static Bitmap savedOrMade(Context c, File file, int kind, String key) throws Exception {
         File folder = new File(c.getCacheDir(), "previews");
+        // What comes out of the Vault leaves no preview behind.
+        if (file.getPath().startsWith(c.getCacheDir().getPath() + "/vault/")) return create(c, file, kind);
         trim(folder);
-        byte[] hash = java.security.MessageDigest.getInstance("MD5")
-                .digest((key + ':' + file.length()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
-        File saved = new File(folder, new java.math.BigInteger(1, hash).toString(16));
+        File saved = preview(c, file, key);
         if (saved.exists()) {
             Bitmap b = BitmapFactory.decodeFile(saved.getPath());
             if (b != null) return b;
@@ -112,6 +112,23 @@ final class Thumbs {
         }
         if (!part.renameTo(saved)) part.delete();
         return b;
+    }
+
+    private static File preview(Context c, File file, String key) throws java.security.NoSuchAlgorithmException {
+        byte[] hash = java.security.MessageDigest.getInstance("MD5")
+                .digest((key + ':' + file.length()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        return new File(new File(c.getCacheDir(), "previews"), new java.math.BigInteger(1, hash).toString(16));
+    }
+
+    /** Removes the preview kept of a file, before the file itself is locked away. */
+    static void forget(Context c, File file) {
+        String key = file.getPath() + ':' + file.lastModified();
+        CACHE.remove(key);
+        try {
+            preview(c, file, key).delete();
+        } catch (java.security.NoSuchAlgorithmException none) {
+            // Without it nothing was saved either.
+        }
     }
 
     /** Once per run. */

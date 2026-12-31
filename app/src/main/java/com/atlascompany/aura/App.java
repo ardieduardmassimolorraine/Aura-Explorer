@@ -8,6 +8,8 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.os.Build;
+import android.os.Bundle;
+import android.view.WindowManager;
 import android.widget.Toast;
 
 import java.io.File;
@@ -21,6 +23,8 @@ import java.util.List;
 public class App extends Application {
     @Override public void onCreate() {
         super.onCreate();
+        guardVault();
+        com.atlascompany.aura.link.FileServer.clipboard = (from, text) -> Clips.receive(this, from, text);
         Thread.UncaughtExceptionHandler system = Thread.getDefaultUncaughtExceptionHandler();
         Thread.setDefaultUncaughtExceptionHandler((thread, error) -> {
             try {
@@ -30,6 +34,31 @@ public class App extends Application {
                 Files.write(report(this).toPath(), text.toString().getBytes(StandardCharsets.UTF_8));
             } catch (Throwable ignored) { }
             if (system != null) system.uncaughtException(thread, error);
+        });
+    }
+
+    /** The Vault locks as soon as nothing of the app is on screen. */
+    private void guardVault() {
+        registerActivityLifecycleCallbacks(new ActivityLifecycleCallbacks() {
+            private int shown;
+
+            @Override public void onActivityStarted(Activity a) { shown++; }
+
+            @Override public void onActivityStopped(Activity a) {
+                if (--shown == 0 && !a.isChangingConfigurations()) Vault.lock();
+            }
+
+            /** Screens showing a copy from the Vault allow no screenshots either. */
+            @Override public void onActivityCreated(Activity a, Bundle state) {
+                String path = a.getIntent() == null ? null : a.getIntent().getStringExtra("path");
+                if (path != null && path.startsWith(getCacheDir().getPath() + "/vault/") && !Ui.prefs(a).getBoolean("vault_shots", false))
+                    a.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+            }
+
+            @Override public void onActivityResumed(Activity a) { }
+            @Override public void onActivityPaused(Activity a) { }
+            @Override public void onActivitySaveInstanceState(Activity a, Bundle out) { }
+            @Override public void onActivityDestroyed(Activity a) { }
         });
     }
 

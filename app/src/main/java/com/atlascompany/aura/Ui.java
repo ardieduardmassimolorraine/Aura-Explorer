@@ -72,13 +72,18 @@ final class Ui {
         return themeIndex(c) + ":" + prefs(c).getInt("lang", 0) + ":" + panelCount(c);
     }
 
-    /** Call before super.onCreate. */
-    static void apply(Activity a) {
-        L.load(a);
-        theme = THEMES[themeIndex(a)];
+    /** The language and colors alone, for a box shown over another app. */
+    static void colors(Context c) {
+        L.load(c);
+        theme = THEMES[themeIndex(c)];
         light = theme.light;
         bg = theme.bg; surface = theme.surface; raised = theme.raised; text = theme.text; subtext = theme.subtext; line = theme.line;
         accent = theme.accent;
+    }
+
+    /** Call before super.onCreate. */
+    static void apply(Activity a) {
+        colors(a);
         a.setTheme(light ? R.style.AppLight : R.style.AppDark);
         a.getTheme().applyStyle(theme.style, true);
         a.getWindow().setStatusBarColor(bg);

@@ -35,6 +35,17 @@ final class Opener {
         else start(a, new Intent(a, screen).putExtra("path", f.getPath()));
     }
 
+    /** Shows a file in one of Aura's own viewers, never another app; false when there is none for it. */
+    static boolean viewInside(Activity a, File f) {
+        int kind = Ui.kind(f);
+        Class<?> screen = kind == Ui.IMAGE ? ViewerActivity.class : kind == Ui.VIDEO ? VideoActivity.class
+                : kind == Ui.AUDIO ? AudioActivity.class : Ui.ext(f).equals("pdf") ? PdfActivity.class
+                : Ui.isText(f) && f.length() <= EditorActivity.LIMIT ? EditorActivity.class : null;
+        if (screen == null) return false;
+        start(a, new Intent(a, screen).putExtra("path", f.getPath()));
+        return true;
+    }
+
     private static void start(Activity a, Intent i) {
         a.startActivity(i);
         if (Ui.animations(a)) a.overridePendingTransition(R.anim.enter, R.anim.stay);

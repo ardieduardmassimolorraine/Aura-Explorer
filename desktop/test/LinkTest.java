@@ -119,6 +119,13 @@ public class LinkTest {
         refused("hidden files stay private", () -> browser.download(".hidden", new File(phone, "h"), go, n -> { }));
         refused("outside the shared folder", () -> browser.list("../.."));
 
+        StringBuilder heard = new StringBuilder();
+        refused("text where none is taken", () -> computer.clip("Test PC", "hi"));
+        FileServer.clipboard = (from, text) -> heard.append(from).append(':').append(text).append(';');
+        computer.clip("Test PC", "héllo ñ");
+        browser.clip("Test phone", "back");
+        check(heard.toString().equals("Test PC:héllo ñ;Test phone:back;"), "text travels both ways");
+
         side.close();
         serving.join(3000);
         refused("after the phone leaves", () -> computer.list(""));

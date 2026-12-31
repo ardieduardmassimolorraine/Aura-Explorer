@@ -2,6 +2,7 @@ package com.atlascompany.aura;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
@@ -117,7 +118,15 @@ public class MainActivity extends Activity implements Panel.Host {
         make(state, null);
         if (!hasAccess()) requestAccess();
         else handle(getIntent());
-        if (state == null) App.tellIfItCrashed(this);
+        if (state == null) {
+            App.tellIfItCrashed(this);
+            // Rules set to run by themselves also run whenever the app is opened.
+            Context app = getApplicationContext();
+            new Thread(() -> {
+                Automations.schedule(app);
+                Automations.runAutomatic(app);
+            }).start();
+        }
     }
 
     /**
@@ -1084,6 +1093,10 @@ public class MainActivity extends Activity implements Panel.Host {
                 .item(R.drawable.ic_refresh, L.t("Refresh"), () -> { Panel.FOLDER_SIZES.clear(); for (Panel p : panels) p.refresh(); })
                 .item(R.drawable.ic_computer, L.t("Connect a PC or phone"), () -> connect(active))
                 .item(R.drawable.ic_chart, L.t("Tools"), () -> new Sheet(this, L.t("Tools"))
+                        .item(R.drawable.ic_lock, L.t("Vault"), () -> Opener.screen(this, new Intent(this, VaultActivity.class)))
+                        .item(R.drawable.ic_copy, L.t("Shared clipboard"), () -> Opener.screen(this, new Intent(this, ClipActivity.class)))
+                        .item(R.drawable.ic_archive, L.t("Drop Zone"), this::dropZone)
+                        .item(R.drawable.ic_repeat, L.t("Automations"), () -> Opener.screen(this, new Intent(this, AutomationsActivity.class)))
                         .item(R.drawable.ic_invert, L.t("Compare folders"), this::compare)
                         .item(R.drawable.ic_grid, L.t("Workspaces"), this::workspaces)
                         .item(R.drawable.ic_repeat, L.t("History"), () -> Opener.screen(this, new Intent(this, HistoryActivity.class)))
@@ -1173,6 +1186,17 @@ public class MainActivity extends Activity implements Panel.Host {
         boolean pinned = Places.isPinned(this, first);
         Sheet s = new Sheet(this, one ? first.getName() : L.f("%d selected", sel.size()));
         s.item(R.drawable.ic_archive, L.t("Compress to ZIP"), this::compress);
+        s.item(R.drawable.ic_archive, L.t("Add to Drop Zone"), () -> {
+            DropZone.add(this, sel);
+            current().clearSelection();
+            toast("Added to the Drop Zone");
+        });
+        s.item(R.drawable.ic_lock, L.t("Move to Vault"), () -> {
+            ArrayList<String> paths = new ArrayList<>();
+            for (File f : sel) paths.add(f.getPath());
+            current().clearSelection();
+            Opener.screen(this, new Intent(this, VaultActivity.class).putStringArrayListExtra("add", paths));
+        });
         for (String id : Devices.available())
             s.item(R.drawable.ic_computer, L.f("Send to %s", Devices.name(id)), () -> {
                 clip(sel, false);
@@ -1651,8 +1675,52 @@ public class MainActivity extends Activity implements Panel.Host {
         });
     }
 
-    private void compress() {
-        List<File> files = new ArrayList<>(current().selected);
+    /** What was gathered, with everything that can be done to all of it at once. */
+    private void dropZone() {
+        List<File> files = DropZone.list(this);
+        Sheet s = new Sheet(this, L.t("Drop Zone") + (files.isEmpty() ? "" : "   ·   " + files.size()));
+        if (files.isEmpty()) {
+            s.message(L.t("Select files anywhere, then More → Add to Drop Zone. Files shared to Aura from other apps land here too."));
+            s.button(L.t("OK"), true, null).show();
+            return;
+        }
+        File dir = current().dir;
+        s.message(L.f("To: %s", shorten(dir)));
+        s.item(R.drawable.ic_copy, L.t("Copy here"), () -> transfer(files, dir, false));
+        s.item(R.drawable.ic_move, L.t("Move here"), () -> transfer(files, dir, true));
+        s.item(R.drawable.ic_archive, L.t("Compress to ZIP"), () -> compress(files));
+        s.item(R.drawable.ic_share, L.t("Share"), () -> share(files));
+        for (String id : Devices.available())
+            s.item(R.drawable.ic_computer, L.f("Send to %s", Devices.name(id)), () -> dropOn(files, id));
+        s.item(R.drawable.ic_close, L.t("Empty the Drop Zone"), () -> DropZone.clear(this));
+        for (File f : files)
+            s.item(f.isDirectory() ? R.drawable.ic_folder : R.drawable.ic_file, f.getName(), () -> new Sheet(this, f.getName())
+                    .item(R.drawable.ic_folder, L.t("Show in folder"), () -> showInFolder(f))
+                    .item(R.drawable.ic_close, L.t("Take out"), () -> {
+                        DropZone.remove(this, f);
+                        dropZone();
+                    })
+                    .show());
+        s.show();
+    }
+
+    /** Sends straight into the other device's "Aura Drop" folder, without opening it first. */
+    private void dropOn(List<File> files, String device) {
+        List<String> made = new ArrayList<>();
+        File room = getCacheDir();
+        job(L.f("Sending %s", summary(files)), L.f("To: %s", Devices.name(device)), (cancel, p) -> {
+            com.atlascompany.aura.link.Requester other = Devices.requester(device);
+            boolean there = false;
+            for (com.atlascompany.aura.link.Requester.Item i : other.list("").items)
+                there |= i.folder && i.name.equals(DropZone.FOLDER);
+            if (!there) other.mkdir("", DropZone.FOLDER);
+            RemoteOps.transfer(room, files, Remote.root(device).child(DropZone.FOLDER, true), false, FileOps.KEEP_BOTH, cancel, p, made);
+        });
+    }
+
+    private void compress() { compress(new ArrayList<>(current().selected)); }
+
+    private void compress(List<File> files) {
         File dir = current().dir;
         String base = files.size() == 1 ? files.get(0).getName() : dir.getName();
         Sheet.input(this, L.t("ZIP name"), base + ".zip", false, name ->

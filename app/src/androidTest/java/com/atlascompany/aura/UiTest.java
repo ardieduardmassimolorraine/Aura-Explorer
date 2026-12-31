@@ -1,5 +1,7 @@
 package com.atlascompany.aura;
 
+import static org.junit.Assert.fail;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
@@ -678,6 +680,146 @@ public class UiTest {
             computer.close();
             LinkSession.disconnect();
         }
+    }
+
+    private void type(int field, String value) {
+        find(By.clazz(EditText.class));
+        device.findObjects(By.clazz(EditText.class)).get(field).setText(value);
+        SystemClock.sleep(300);
+    }
+
+    @Test public void theVaultLocksFilesAwayAndGivesThemBack() throws Exception {
+        Fixtures.wipe(Vault.dir());
+        Vault.lock();
+        Ui.prefs(app).edit().putBoolean("vault_shots", true).commit();
+        write(new File(root, "secret.txt"), "only for me");
+        launch();
+        row("secret.txt").longClick();
+        SystemClock.sleep(700);
+        tap(By.text("More"));
+        tap(By.text("Move to Vault"));
+        assertNotNull("a password is asked for first", find(By.textContains("There is no recovery")));
+        type(0, "aura-1234");
+        type(1, "aura-1234");
+        shot("B0-vault-new");
+        tap(By.text("Create Vault").clickable(true));
+        assertNotNull("it is inside", find(By.text("secret.txt")));
+        assertTrue("the readable original is gone", until(8000, () -> !new File(root, "secret.txt").exists()));
+        shot("B1-vault");
+        for (File f : Vault.dir().listFiles())
+            assertFalse("nothing readable on the phone",
+                    new String(java.nio.file.Files.readAllBytes(f.toPath()), "ISO-8859-1").contains("only for me"));
+        tap(By.desc("Lock"));
+        type(0, "not it");
+        tap(By.text("Unlock"));
+        assertNotNull("a wrong password is refused", find(By.text("Wrong password")));
+        tap(By.text("OK"));
+        type(0, "aura-1234");
+        tap(By.text("Unlock"));
+        find(By.text("secret.txt")).longClick();
+        SystemClock.sleep(700);
+        tap(By.text("Restore to its folder"));
+        assertTrue("back where it was", waitFor(new File(root, "secret.txt")));
+        assertEquals("only for me", new String(java.nio.file.Files.readAllBytes(new File(root, "secret.txt").toPath()), "UTF-8"));
+        Vault.lock();
+    }
+
+    @Test public void theVaultKeepsBigFilesWhole() throws Exception {
+        Fixtures.wipe(Vault.dir());
+        Vault.lock();
+        Vault.create("aura-1234".toCharArray());
+        File big = new File(root, "big.bin");
+        byte[] bytes = new byte[3 * (1 << 20) + 5];
+        new java.util.Random(3).nextBytes(bytes);
+        java.nio.file.Files.write(big.toPath(), bytes);
+        java.util.concurrent.atomic.AtomicBoolean go = new java.util.concurrent.atomic.AtomicBoolean();
+        Vault.Entry e = Vault.add(Vault.key(), big, go, n -> { });
+        assertTrue(Vault.changePassword("aura-1234".toCharArray(), "other-99".toCharArray()));
+        Vault.lock();
+        assertFalse(Vault.unlock("aura-1234".toCharArray()));
+        assertTrue(Vault.unlock("other-99".toCharArray()));
+        File back = Vault.export(Vault.key(), e, target, go, n -> { });
+        assertArrayEquals(bytes, java.nio.file.Files.readAllBytes(back.toPath()));
+        // A shortened file must be noticed, not handed out as if whole.
+        try (java.io.RandomAccessFile cut = new java.io.RandomAccessFile(new File(Vault.dir(), e.id + ".aura"), "rw")) {
+            cut.setLength(cut.length() / 2);
+        }
+        try {
+            Vault.export(Vault.key(), e, target, go, n -> { });
+            fail("a damaged file was accepted");
+        } catch (java.io.IOException expected) {
+            assertNotNull(expected.getMessage());
+        }
+        Fixtures.wipe(Vault.dir());
+        Vault.lock();
+    }
+
+    @Test public void theDropZoneGathersAndCopies() throws Exception {
+        launch();
+        row("report.txt").longClick();
+        SystemClock.sleep(700);
+        tap(By.text("More"));
+        tap(By.text("Add to Drop Zone"));
+        open("Projects");
+        tool("Drop Zone");
+        assertNotNull("what was gathered", find(By.text("report.txt")));
+        shot("B2-dropzone");
+        tap(By.text("Copy here"));
+        assertTrue(waitFor(new File(root, "Projects/report.txt")));
+    }
+
+    @Test public void textTravelsToTheOtherDevice() throws Exception {
+        File pc = new File(app.getCacheDir(), "pc-clip");
+        Fixtures.wipe(pc);
+        pc.mkdirs();
+        com.atlascompany.aura.link.ComputerSide computer = new com.atlascompany.aura.link.ComputerSide("Test PC", name -> { });
+        computer.share(new com.atlascompany.aura.link.FileServer(pc, f -> { }, File::delete, n -> n));
+        try {
+            Clips.clear(app);
+            String code = computer.code(java.util.Collections.singletonList("127.0.0.1")).toString();
+            app.startActivity(new Intent(app, LinkActivity.class).putExtra("code", code)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+            assertNotNull(find(By.text("Show Test PC in a panel")));
+            // Arriving here from the other side: it lands in the list.
+            computer.clip("Test PC", "from the computer");
+            app.startActivity(new Intent(app, ClipActivity.class)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+            assertNotNull("received", find(By.text("from the computer")));
+            type(0, "from the phone");
+            tap(By.text("Send to Test PC"));
+            assertTrue("sent", until(8000, () -> Clips.list(app).size() == 2));
+            shot("B3-clipboard");
+        } finally {
+            computer.close();
+            LinkSession.disconnect();
+        }
+    }
+
+    @Test public void aRuleSortsFilesAndTrashesOnlyWhatItSays() throws Exception {
+        Ui.prefs(app).edit().remove("rules").commit();
+        File inbox = new File(root, "Inbox");
+        write(new File(inbox, "paper.pdf"), "pdf");
+        write(new File(inbox, "tune.mp3"), "mp3");
+        write(new File(inbox, "half.pdf.part"), "not yet");
+        Automations.Rule r = new Automations.Rule();
+        r.name = "Sort the inbox";
+        r.folder = inbox.getPath();
+        r.action = Automations.SORT;
+        Automations.save(app, r);
+        app.startActivity(new Intent(app, AutomationsActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        tap(By.text("Sort the inbox"));
+        tap(By.text("Run now"));
+        assertNotNull("says what it would touch", find(By.text("2 files match")));
+        shot("B4-rule-preview");
+        tap(By.text("Run now"));
+        assertTrue(waitFor(new File(inbox, "Documents/paper.pdf")));
+        assertTrue(waitFor(new File(inbox, "Audio/tune.mp3")));
+        assertTrue("unfinished downloads stay", new File(inbox, "half.pdf.part").exists());
+        tap(By.text("New rule"));
+        assertNotNull(find(By.text("Folder to watch")));
+        shot("B5-rule-editor");
+        Automations.remove(app, r.id);
     }
 
     private void tool(String name) {

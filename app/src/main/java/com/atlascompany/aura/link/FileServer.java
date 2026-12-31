@@ -28,6 +28,13 @@ public final class FileServer {
         void discard(File file) throws IOException;
     }
 
+    public interface Clipboard {
+        void received(String from, String text);
+    }
+
+    /** Where text sent by the other device goes; null when this program takes none. */
+    public static volatile Clipboard clipboard;
+
     private static final class Incoming {
         File part, target;
         FileOutputStream out;
@@ -113,6 +120,15 @@ public final class FileServer {
                 out.writeInt(piece.length);
                 out.write(piece);
             }
+        } else if (what == Request.CLIP) {
+            String from = in.readUTF();
+            int length = in.readInt();
+            Clipboard to = clipboard;
+            if (to == null) throw new IOException("This device takes no text");
+            if (length < 0 || length > 400_000) throw new IOException("Too much text");
+            byte[] bytes = new byte[length];
+            in.readFully(bytes);
+            to.received(from, new String(bytes, java.nio.charset.StandardCharsets.UTF_8));
         } else if (what == Request.HASH) {
             File file = resolve(in.readUTF());
             long from = in.readLong(), left = in.readLong();
