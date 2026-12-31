@@ -6,40 +6,48 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 
+import com.atlascompany.aura.link.Beacon;
 import com.atlascompany.aura.link.LinkCode;
 import com.atlascompany.aura.link.PhoneBrowser;
 import com.atlascompany.aura.link.PhoneSide;
 
-/** The connection to the computer. It outlives its screen, so the phone can still be used while linked. */
-final class LinkSession {
-    static final int OFF = 0, CONNECTING = 1, CONNECTED = 2;
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.util.ArrayList;
+import java.util.List;
 
-    static int state = OFF;
-    static String computer = "", error = "";
+/**
+ * The connection to the computer, or to a phone showing its code. It outlives its screen and, once
+ * paired, comes back by itself after a lost network until "Disconnect" is chosen.
+ */
+final class LinkSession {
+    static final int OFF = 0, CONNECTING = 1, CONNECTED = 2, WAITING = 3;
+
+    static volatile int state = OFF;
+    static volatile String computer = "", error = "";
     static boolean allowChanges = true;
     /** Called on the main thread whenever something above changes. */
     static Runnable watcher;
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    private static final Object PAUSE = new Object();
+    private static Context app;
     private static PhoneSide side;
     private static LinkCode last;
     private static PhoneBrowser browser;
+    /** Raised to make an older keeper thread give up. */
+    private static int generation;
 
     /** A second line to the same computer, for looking at its files. Not for the main thread. */
     static PhoneBrowser browser() throws Exception {
-        LinkCode code;
-        PhoneSide of;
         synchronized (LinkSession.class) {
-            if (state != CONNECTED || side == null) throw new java.io.IOException("The computer is not connected");
-            if (browser != null && browser.connected()) return browser;
-            code = last;
-            of = side;
+            if (state == CONNECTED && browser != null && browser.connected()) return browser;
         }
-        PhoneBrowser made = new PhoneBrowser(code, of.host(), Build.MODEL);
+        PhoneBrowser made = another();
         synchronized (LinkSession.class) {
-            if (side != of) {
+            if (state != CONNECTED) {
                 made.close();
-                throw new java.io.IOException("The computer is not connected");
+                throw new IOException("The computer is not connected");
             }
             if (browser != null && browser.connected()) {
                 made.close();
@@ -50,64 +58,162 @@ final class LinkSession {
         }
     }
 
+    /** A line of its own, so that something long such as a film does not hold up the panels. */
+    static PhoneBrowser another() throws Exception {
+        LinkCode code;
+        PhoneSide of;
+        synchronized (LinkSession.class) {
+            if (state != CONNECTED || side == null) throw new IOException("The computer is not connected");
+            code = last;
+            of = side;
+        }
+        return new PhoneBrowser(code, of.host(), Build.MODEL);
+    }
+
     private static synchronized void closeBrowser() {
         if (browser != null) browser.close();
         browser = null;
     }
 
-    static synchronized void connect(Context context, LinkCode code) {
+    /** True from the moment a device is chosen until "Disconnect", connected right now or not. */
+    static boolean wanted() { return state != OFF; }
+
+    /** The device paired last, to be offered again; null when there is none. */
+    static LinkCode paired(Context c) { return LinkCode.parse(Ui.prefs(c).getString("paired", null)); }
+
+    static void forget(Context c) {
         disconnect();
-        Context app = context.getApplicationContext();
-        final PhoneSide mine;
-        try {
-            mine = new PhoneSide(Places.home(), file ->
-                    MediaScannerConnection.scanFile(app, new String[]{file.getPath()}, null, null));
-        } catch (java.io.IOException e) {
-            error = String.valueOf(e.getMessage());
-            tell();
-            return;
-        }
-        mine.allowChanges(allowChanges);
-        side = mine;
-        last = code;
-        state = CONNECTING;
-        computer = code.name;
-        error = "";
+        Ui.prefs(c).edit().remove("paired").remove("link_on").apply();
         tell();
-        new Thread(() -> {
-            boolean linked = false;
-            try {
-                mine.connect(code, Build.MODEL);
-                linked = true;
-                update(mine, CONNECTED, mine.computer(), "");
-                mine.serve();
-                update(mine, OFF, "", "");
-            } catch (Exception e) {
-                update(mine, OFF, "", linked ? L.t("The computer disconnected")
-                        : L.t("Could not connect. Check that both are on the same Wi-Fi and that Windows allowed it."));
-            }
-        }).start();
     }
 
-    private static synchronized void update(PhoneSide from, int now, String name, String problem) {
-        if (from != side) return; // an older connection finishing late
-        state = now;
-        computer = name;
-        error = problem;
-        if (now == OFF) {
-            side = null;
-            closeBrowser();
+    /** A code that was just scanned or pasted. */
+    static synchronized void connect(Context context, LinkCode code) {
+        disconnect();
+        app = context.getApplicationContext();
+        Ui.prefs(app).edit().putString("paired", code.toString()).putBoolean("link_on", true).apply();
+        start(code, true);
+    }
+
+    /** Goes back to the paired device by itself, unless "Disconnect" was chosen. */
+    static synchronized void resume(Context context) {
+        app = context.getApplicationContext();
+        if (state != OFF) {
+            LinkService.start(app);
+            return;
         }
+        LinkCode code = paired(app);
+        if (code != null && Ui.prefs(app).getBoolean("link_on", false)) start(code, false);
+    }
+
+    private static void start(LinkCode code, boolean fresh) {
+        int mine = ++generation;
+        last = code;
+        computer = code.name;
+        error = "";
+        state = fresh ? CONNECTING : WAITING;
         tell();
+        LinkService.start(app);
+        Thread keeper = new Thread(() -> keep(code, fresh, mine));
+        keeper.setDaemon(true);
+        keeper.start();
+    }
+
+    private static synchronized boolean stale(int mine) { return mine != generation; }
+
+    /** Connects, answers until the line drops, and tries again. */
+    private static void keep(LinkCode code, boolean fresh, int mine) {
+        LinkCode at = code;
+        boolean ever = !fresh;
+        int failures = 0;
+        while (!stale(mine)) {
+            PhoneSide line = null;
+            try {
+                line = new PhoneSide(Places.home(), file ->
+                        MediaScannerConnection.scanFile(app, new String[]{file.getPath()}, null, null));
+                synchronized (LinkSession.class) {
+                    if (mine != generation) return;
+                    line.allowChanges(allowChanges);
+                    side = line;
+                }
+                line.connect(at, Build.MODEL);
+                synchronized (LinkSession.class) {
+                    if (mine != generation) return;
+                    List<String> hosts = new ArrayList<>(at.hosts);
+                    hosts.remove(line.host());
+                    hosts.add(0, line.host());
+                    at = last = new LinkCode(hosts, at.port, at.key, line.computer());
+                    Ui.prefs(app).edit().putString("paired", at.toString()).apply();
+                    computer = line.computer();
+                    error = "";
+                    state = CONNECTED;
+                }
+                tell();
+                ever = true;
+                failures = 0;
+                line.serve();
+            } catch (Exception e) {
+                if (!ever) {
+                    synchronized (LinkSession.class) {
+                        if (mine != generation) return;
+                        side = null;
+                        state = OFF;
+                        computer = "";
+                        error = L.t("Could not connect. Check that both are on the same Wi-Fi and that Windows allowed it.");
+                        Ui.prefs(app).edit().putBoolean("link_on", false).apply();
+                    }
+                    tell();
+                    return;
+                }
+                failures++;
+            } finally {
+                if (line != null) line.close();
+            }
+            boolean dropped;
+            synchronized (LinkSession.class) {
+                if (mine != generation) return;
+                side = null;
+                closeBrowser();
+                dropped = state != WAITING;
+                state = WAITING;
+            }
+            if (dropped) tell();
+            // The router may have handed out a new address: ask the network where the pair is now.
+            if (failures >= 2) {
+                InetSocketAddress found = Beacon.find(at.key, 1500);
+                if (found != null) {
+                    List<String> hosts = new ArrayList<>(at.hosts);
+                    hosts.remove(found.getAddress().getHostAddress());
+                    hosts.add(0, found.getAddress().getHostAddress());
+                    at = new LinkCode(hosts, found.getPort(), at.key, at.name);
+                }
+            }
+            synchronized (PAUSE) {
+                try {
+                    // Eager for the first minutes, then easy on the battery.
+                    if (!stale(mine)) PAUSE.wait(failures < 60 ? 2000 : 10000);
+                } catch (InterruptedException stop) {
+                    return;
+                }
+            }
+        }
+    }
+
+    /** Tries again at once, for when the user is looking. */
+    static void poke() {
+        synchronized (PAUSE) { PAUSE.notifyAll(); }
     }
 
     static synchronized void disconnect() {
+        generation++;
         if (side != null) side.close();
         side = null;
         closeBrowser();
         state = OFF;
         computer = "";
         error = "";
+        if (app != null) Ui.prefs(app).edit().putBoolean("link_on", false).apply();
+        poke();
         tell();
     }
 

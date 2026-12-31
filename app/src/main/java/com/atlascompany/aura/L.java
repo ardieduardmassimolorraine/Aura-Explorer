@@ -239,6 +239,15 @@ final class L {
         add("Saved. Hold it to remove it.", "Guardado. Mantenlo pulsado para quitarlo.");
         add("Remove this workspace? Its folders stay.", "¿Quitar este espacio? Sus carpetas se quedan.");
         add("Tools", "Herramientas");
+        add("Connection", "Conexión");
+        add("No connection. It continues when the network is back.", "Sin conexión. Continúa cuando vuelva la red.");
+        add("Waiting for %s to come back…", "Esperando a que %s vuelva…");
+        add("Sharing this phone: waiting for the other one", "Compartiendo este teléfono: esperando al otro");
+        add("Check that both are on the same Wi-Fi and Aura is open there. It reconnects by itself.", "Comprueba que ambos estén en el mismo Wi-Fi y Aura abierta allí. Se reconecta solo.");
+        add("Forget this device", "Olvidar este equipo");
+        add("Connect to %s again", "Volver a conectar con %s");
+        add("While this is on, a paired phone comes back by itself.", "Mientras esté activo, el teléfono emparejado vuelve solo.");
+        add("New code (unpairs)", "Código nuevo (desempareja)");
         add("Compare folders", "Comparar carpetas");
         add("Compare with", "Comparar con");
         add("COMPARE", "COMPARAR");

@@ -8,6 +8,9 @@ import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 import android.view.Gravity;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -24,6 +27,10 @@ import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
+import androidx.media3.exoplayer.DefaultLoadControl;
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy;
+import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.SeekParameters;
@@ -31,6 +38,7 @@ import androidx.media3.ui.PlayerView;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /** Built-in video player: previous and next move through the folder, position is remembered. */
@@ -42,6 +50,12 @@ public class VideoActivity extends Activity {
     private LinearLayout top;
     private TextView name, speedButton, shapeButton, unlock;
     private float speed = 1f;
+    /** Set when the video stays on another device and is streamed from there. */
+    private String device;
+    private RemoteSource.Factory stream;
+    private TextView waiting;
+    private long since;
+    private final Handler main = new Handler(Looper.getMainLooper());
     private int shape;
     private boolean locked;
 
@@ -50,11 +64,27 @@ public class VideoActivity extends Activity {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         File start = new File(getIntent().getStringExtra("path"));
-        files = Opener.siblings(start);
+        if (Remote.is(start)) {
+            Remote folder = Remote.of(start.getParentFile());
+            start = folder.child(start.getName(), false);
+            device = folder.device;
+            files = new ArrayList<>(Collections.singletonList(start));
+        } else files = Opener.siblings(start);
         int index = Math.max(0, files.indexOf(start));
 
-        player = new ExoPlayer.Builder(this, new DefaultRenderersFactory(this).setEnableDecoderFallback(true))
-                .setAudioAttributes(new AudioAttributes.Builder().setUsage(C.USAGE_MEDIA)
+        ExoPlayer.Builder builder = new ExoPlayer.Builder(this, new DefaultRenderersFactory(this).setEnableDecoderFallback(true))
+                .setSeekBackIncrementMs(10_000).setSeekForwardIncrementMs(10_000);
+        if (device != null) {
+            stream = new RemoteSource.Factory();
+            builder.setMediaSourceFactory(new DefaultMediaSourceFactory(stream).setLoadErrorHandlingPolicy(patient()))
+                    // Plenty ahead and some behind, so a short cut in the Wi-Fi is not seen.
+                    .setLoadControl(new DefaultLoadControl.Builder()
+                            .setBufferDurationsMs(30_000, 120_000, 800, 2000)
+                            .setBackBuffer(20_000, true)
+                            .setTargetBufferBytes(48 * 1024 * 1024)
+                            .build());
+        }
+        player = builder.setAudioAttributes(new AudioAttributes.Builder().setUsage(C.USAGE_MEDIA)
                         .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
                 .setHandleAudioBecomingNoisy(true).build();
         // Jumping goes to the nearest complete picture, which is immediate even in heavy files.
@@ -87,20 +117,79 @@ public class VideoActivity extends Activity {
         });
         setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
 
-        List<MediaItem> items = new ArrayList<>();
-        for (File f : files) items.add(MediaItem.fromUri(Uri.fromFile(f)));
-        player.setMediaItems(items, index, Ui.prefs(this).getLong("pos_" + start.getPath(), 0));
+        player.setMediaItems(items(files), index, Ui.prefs(this).getLong("pos_" + start.getPath(), 0));
         player.addListener(new Player.Listener() {
             @Override public void onMediaItemTransition(MediaItem item, int reason) { title(); }
 
             @Override public void onPlayerError(PlaybackException error) {
                 Toast.makeText(VideoActivity.this, L.t("Cannot play this file"), Toast.LENGTH_LONG).show();
+                if (device != null) return;
                 Opener.external(VideoActivity.this, files.get(player.getCurrentMediaItemIndex()));
             }
         });
         player.prepare();
         player.play();
         title();
+        if (device != null) {
+            buildWaiting(root);
+            watch();
+            neighbours((Remote) start);
+        }
+    }
+
+    private List<MediaItem> items(List<File> of) {
+        List<MediaItem> items = new ArrayList<>();
+        for (File f : of) items.add(MediaItem.fromUri(f instanceof Remote ? RemoteSource.uri((Remote) f) : Uri.fromFile(f)));
+        return items;
+    }
+
+    /** A cut connection is waited out, however long; only a refusal is an error. */
+    private static LoadErrorHandlingPolicy patient() {
+        return new DefaultLoadErrorHandlingPolicy() {
+            @Override public int getMinimumLoadableRetryCount(int type) { return Integer.MAX_VALUE; }
+
+            @Override public long getRetryDelayMsFor(LoadErrorInfo info) {
+                long usual = super.getRetryDelayMsFor(info);
+                return usual == C.TIME_UNSET ? usual : 1500;
+            }
+        };
+    }
+
+    private void buildWaiting(FrameLayout root) {
+        waiting = Ui.medium(this, "", 14, 0xFFFFFFFF);
+        waiting.setBackground(Ui.round(this, 0xCC000000, 0, 12));
+        waiting.setPadding(Ui.dp(this, 18), Ui.dp(this, 11), Ui.dp(this, 18), Ui.dp(this, 11));
+        waiting.setGravity(Gravity.CENTER);
+        waiting.setVisibility(View.GONE);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        lp.topMargin = Ui.dp(this, 96);
+        root.addView(waiting, lp);
+    }
+
+    /** Says why the picture has stopped, while it has. */
+    private void watch() {
+        boolean stopped = player.getPlaybackState() == Player.STATE_BUFFERING;
+        if (!stopped) since = 0;
+        else if (since == 0) since = SystemClock.elapsedRealtime();
+        // A short pause after a jump needs no words; a lost or slow line does.
+        boolean say = stopped && (!Devices.connected(device) || SystemClock.elapsedRealtime() - since > 4000);
+        if (say) waiting.setText(L.t(Devices.connected(device) ? "Loading…" : "No connection. It continues when the network is back."));
+        waiting.setVisibility(say ? View.VISIBLE : View.GONE);
+        main.postDelayed(this::watch, 500);
+    }
+
+    /** The other videos of the folder join the list once it arrives, without stopping this one. */
+    private void neighbours(Remote start) {
+        new Thread(() -> {
+            List<File> all = Opener.siblings(start);
+            main.post(() -> {
+                int at = all.indexOf(start);
+                if (isDestroyed() || at < 0 || all.size() < 2) return;
+                files = all;
+                player.addMediaItems(0, items(all.subList(0, at)));
+                player.addMediaItems(items(all.subList(at + 1, all.size())));
+            });
+        }).start();
     }
 
     private void title() {
@@ -221,6 +310,8 @@ public class VideoActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        main.removeCallbacksAndMessages(null);
+        if (stream != null) stream.close();
         if (player != null) player.release();
         super.onDestroy();
     }

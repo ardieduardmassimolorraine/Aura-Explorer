@@ -544,8 +544,13 @@ final class Panel {
                     for (Item i : out) present.add(i.file);
                     selected.removeIf(f -> !present.contains(f));
                 } else selected.removeIf(f -> !f.exists());
-                show(out, L.t(files == null ? Remote.is(target) ? "The other device is not connected"
-                        : "Android does not allow access to this folder" : "Empty folder"));
+                String away = null;
+                if (files == null && Remote.is(target)) {
+                    String device = Remote.of(target).device;
+                    away = Devices.expected(device) ? L.f("Waiting for %s to come back…", Devices.name(device))
+                            : L.t("The other device is not connected");
+                }
+                show(out, away != null ? away : L.t(files == null ? "Android does not allow access to this folder" : "Empty folder"));
                 if (keepPosition && keep >= 0) layout.scrollToPositionWithOffset(keep, offset);
                 else {
                     Integer pos = scroll.get(target.getPath());

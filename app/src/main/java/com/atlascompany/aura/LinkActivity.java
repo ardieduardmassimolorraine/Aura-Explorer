@@ -53,6 +53,7 @@ public class LinkActivity extends Activity {
         super.onResume();
         LinkSession.watcher = this::show;
         HostSession.watcher = this::show;
+        LinkSession.poke();
         show();
     }
 
@@ -63,6 +64,7 @@ public class LinkActivity extends Activity {
     }
 
     private void show() {
+        HostSession.refresh();
         box.removeAllViews();
         link();
         host();
@@ -89,6 +91,14 @@ public class LinkActivity extends Activity {
             button(L.t("Disconnect"), false, v -> LinkSession.disconnect());
             return;
         }
+        if (LinkSession.state == LinkSession.WAITING) {
+            text(L.f("Waiting for %s to come back…", LinkSession.computer), 18, Ui.text);
+            text(L.t("Check that both are on the same Wi-Fi and Aura is open there. It reconnects by itself."), 13, Ui.subtext);
+            button(L.f("Show %s in a panel", LinkSession.computer), true, v -> Opener.goTo(this, "goto", Remote.root(Devices.LINK)));
+            button(L.t("Disconnect"), false, v -> LinkSession.disconnect());
+            button(L.t("Forget this device"), false, v -> LinkSession.forget(this));
+            return;
+        }
         if (LinkSession.state == LinkSession.CONNECTING) {
             text(L.f("Connecting to %s…", LinkSession.computer), 18, Ui.text);
             button(L.t("Cancel"), false, v -> LinkSession.disconnect());
@@ -97,7 +107,15 @@ public class LinkActivity extends Activity {
         text(L.t("A computer, or a phone showing its code"), 18, Ui.text);
         text(L.t("1.  On the computer, open Aura Explorer for Windows.\n2.  Use the same Wi-Fi on both.\n3.  Scan the code on its screen."), 14, Ui.subtext);
         if (!LinkSession.error.isEmpty()) text(LinkSession.error, 13, 0xFFD4605C);
-        button(L.t("Scan QR code"), true, v -> scan());
+        LinkCode known = LinkSession.paired(this);
+        if (known != null) {
+            button(L.f("Connect to %s again", known.name), true, v -> LinkSession.connect(this, known));
+            button(L.t("Forget this device"), false, v -> {
+                LinkSession.forget(this);
+                show();
+            });
+        }
+        button(L.t("Scan QR code"), known == null, v -> scan());
         button(L.t("Paste code"), false, v -> paste());
         text(L.f("Get the Windows program on your computer at %s", WINDOWS_PAGE), 12, Ui.subtext);
     }
@@ -142,7 +160,12 @@ public class LinkActivity extends Activity {
         allow.setChecked(HostSession.allowChanges);
         allow.setOnCheckedChangeListener((v, checked) -> HostSession.allow(checked));
         box.addView(allow);
-        button(L.t("Stop"), false, v -> HostSession.stop());
+        text(L.t("While this is on, a paired phone comes back by itself."), 12, Ui.subtext);
+        button(L.t("New code (unpairs)"), false, v -> {
+            HostSession.renew(this);
+            show();
+        });
+        button(L.t("Stop"), false, v -> HostSession.stop(this));
     }
 
     private static Bitmap picture(String code) {

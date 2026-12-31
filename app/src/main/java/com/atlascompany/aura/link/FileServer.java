@@ -9,7 +9,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.security.MessageDigest;
-import java.util.HashMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.Map;
 import java.util.function.UnaryOperator;
 
@@ -38,7 +38,7 @@ public final class FileServer {
     private final Listener listener;
     private final Trash trash;
     private final UnaryOperator<String> safeName;
-    private final Map<Integer, Incoming> incoming = new HashMap<>();
+    private final Map<Integer, Incoming> incoming = new ConcurrentHashMap<>();
     private volatile boolean allowChanges = true;
     private int nextId = 1;
 

@@ -1,5 +1,7 @@
 package com.atlascompany.aura;
 
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -51,6 +53,8 @@ public class UiTest {
         write(new File(root, "report.txt"), "copied by drag");
         for (String name : new String[]{"photo.jpg", "photo2.jpg", "clip.mp4", "song.mp3", "doc.pdf", "pass.rar", "tree.zip"})
             Fixtures.copy(name, root);
+        LinkSession.disconnect();
+        HostSession.stop(app);
         Ui.prefs(app).edit().clear().putInt("lang", 1).putInt("zoom", 1).putBoolean("asked_notices", true)
                 .putString("last_0", root.getPath()).putString("last_1", target.getPath()).commit();
     }
@@ -571,6 +575,89 @@ public class UiTest {
         }
     }
 
+    private interface Check { boolean ok(); }
+
+    private static boolean until(long millis, Check check) {
+        long end = SystemClock.uptimeMillis() + millis;
+        while (!check.ok()) {
+            if (SystemClock.uptimeMillis() > end) return false;
+            SystemClock.sleep(200);
+        }
+        return true;
+    }
+
+    @Test public void aDroppedConnectionComesBackByItself() throws Exception {
+        File pc = new File(app.getCacheDir(), "pc-back");
+        Fixtures.wipe(pc);
+        write(new File(pc, "still here.txt"), "hi");
+        com.atlascompany.aura.link.FileServer shared = new com.atlascompany.aura.link.FileServer(pc, f -> { }, File::delete, n -> n);
+        com.atlascompany.aura.link.ComputerSide first = new com.atlascompany.aura.link.ComputerSide("Test PC", name -> { });
+        com.atlascompany.aura.link.ComputerSide second = null;
+        first.share(shared);
+        try {
+            String code = first.code(java.util.Collections.singletonList("127.0.0.1")).toString();
+            app.startActivity(new Intent(app, LinkActivity.class).putExtra("code", code)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+            assertNotNull(find(By.text("Show Test PC in a panel")));
+            byte[] key = first.key();
+            first.close();
+            assertNotNull("it says it is waiting", find(By.text("Waiting for Test PC to come back…")));
+            shot("A5-waiting");
+            second = new com.atlascompany.aura.link.ComputerSide("Test PC", name -> { }, key);
+            second.share(shared);
+            assertTrue("back without scanning", until(40000, () -> LinkSession.state == LinkSession.CONNECTED));
+            tap(By.text("Show Test PC in a panel"));
+            assertNotNull("its files again", find(By.text("still here.txt")));
+            shot("A6-back");
+        } finally {
+            first.close();
+            if (second != null) second.close();
+            LinkSession.disconnect();
+        }
+    }
+
+    @Test public void aVideoOnAnotherDevicePlaysWithoutBeingFetched() throws Exception {
+        File pc = new File(app.getCacheDir(), "pc-film");
+        Fixtures.wipe(pc);
+        pc.mkdirs();
+        File film = new File(pc, "far film.mp4");
+        java.nio.file.Files.copy(new File(root, "clip.mp4").toPath(), film.toPath());
+        byte[] whole = java.nio.file.Files.readAllBytes(film.toPath());
+        Fixtures.wipe(new File(app.getCacheDir(), "remote"));
+        com.atlascompany.aura.link.ComputerSide computer = new com.atlascompany.aura.link.ComputerSide("Test PC", name -> { });
+        computer.share(new com.atlascompany.aura.link.FileServer(pc, f -> { }, File::delete, n -> n));
+        RemoteSource.Factory factory = new RemoteSource.Factory();
+        try {
+            String code = computer.code(java.util.Collections.singletonList("127.0.0.1")).toString();
+            app.startActivity(new Intent(app, LinkActivity.class).putExtra("code", code)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+            tap(By.text("Show Test PC in a panel"));
+
+            // Read from the middle, as after a jump.
+            androidx.media3.datasource.DataSource source = factory.createDataSource();
+            long from = whole.length / 2;
+            android.net.Uri uri = RemoteSource.uri(Remote.root(Devices.LINK).child("far film.mp4", false));
+            assertEquals(whole.length - from, source.open(new androidx.media3.datasource.DataSpec.Builder()
+                    .setUri(uri).setPosition(from).build()));
+            java.io.ByteArrayOutputStream got = new java.io.ByteArrayOutputStream();
+            byte[] buffer = new byte[4096];
+            int n;
+            while ((n = source.read(buffer, 0, buffer.length)) != -1) got.write(buffer, 0, n);
+            source.close();
+            assertArrayEquals(java.util.Arrays.copyOfRange(whole, (int) from, whole.length), got.toByteArray());
+
+            tap(By.text("far film.mp4"));
+            SystemClock.sleep(3000);
+            shot("A7-streaming");
+            File[] fetched = new File(app.getCacheDir(), "remote").listFiles();
+            assertTrue("nothing was downloaded first", fetched == null || fetched.length == 0);
+        } finally {
+            factory.close();
+            computer.close();
+            LinkSession.disconnect();
+        }
+    }
+
     private void tool(String name) {
         tap(By.desc("Menu"));
         tap(By.text("Tools"));
@@ -656,7 +743,7 @@ public class UiTest {
             shot("94-second-phone-panel");
         } finally {
             second.close();
-            HostSession.stop();
+            HostSession.stop(app);
         }
     }
 

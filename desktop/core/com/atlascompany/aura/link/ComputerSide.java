@@ -6,6 +6,7 @@ import java.io.Closeable;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
+import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
@@ -20,7 +21,8 @@ public final class ComputerSide extends Requester implements Closeable {
         void phone(String name);
     }
 
-    private final byte[] key = Wire.random(32);
+    private final byte[] key;
+    private Beacon beacon;
     private final ServerSocket server;
     private final String name;
     private final Listener listener;
@@ -28,23 +30,44 @@ public final class ComputerSide extends Requester implements Closeable {
     private volatile Wire wire;
     private volatile boolean closed;
     private volatile FileServer shared;
+    private final Thread accepting;
 
     public ComputerSide(String name, Listener listener) throws IOException {
+        this(name, listener, null);
+    }
+
+    /** With the key of an earlier pairing, a phone that knows it comes back without scanning again. */
+    public ComputerSide(String name, Listener listener, byte[] pairing) throws IOException {
+        key = pairing != null && pairing.length == 32 ? pairing.clone() : Wire.random(32);
         this.name = name;
         this.listener = listener;
         ServerSocket s = null;
         // A steady port means the firewall only has to be asked once.
         for (int port = 47800; s == null && port < 47808; port++) {
+            ServerSocket candidate = null;
             try {
-                s = new ServerSocket(port);
+                candidate = new ServerSocket();
+                // Right after a restart the old port may still be settling; it is wanted back.
+                candidate.setReuseAddress(true);
+                candidate.bind(new InetSocketAddress(port));
+                s = candidate;
             } catch (IOException taken) {
+                if (candidate != null) candidate.close();
                 s = null;
             }
         }
         server = s != null ? s : new ServerSocket(0);
-        start(this::accept);
+        try {
+            beacon = new Beacon(key, server.getLocalPort());
+        } catch (IOException busy) {
+            beacon = null; // another window already answers; the stored address still works
+        }
+        accepting = start(this::accept);
         start(this::keepAlive);
     }
+
+    /** To be stored privately and handed back next time. */
+    public byte[] key() { return key.clone(); }
 
     public LinkCode code(List<String> hosts) { return new LinkCode(hosts, server.getLocalPort(), key, name); }
 
@@ -56,10 +79,11 @@ public final class ComputerSide extends Requester implements Closeable {
         if (files == null) closeBrowsing();
     }
 
-    private static void start(Runnable r) {
+    private static Thread start(Runnable r) {
         Thread t = new Thread(r);
         t.setDaemon(true);
         t.start();
+        return t;
     }
 
     private void accept() {
@@ -110,10 +134,11 @@ public final class ComputerSide extends Requester implements Closeable {
             w.send(name.getBytes(StandardCharsets.UTF_8));
             while (!closed) w.send(files.answer(w.receive()));
         } finally {
-            files.drop();
             w.close();
             synchronized (this) {
                 browsing.remove(w);
+                // A film closing its line must not throw away a copy still running on another.
+                if (browsing.isEmpty()) files.drop();
             }
         }
     }
@@ -150,9 +175,14 @@ public final class ComputerSide extends Requester implements Closeable {
     @Override public void close() {
         closed = true;
         disconnect();
+        if (beacon != null) beacon.close();
         try {
             server.close();
+            // The port is only free once the waiting thread has let go, and it is wanted again.
+            accepting.join(500);
         } catch (IOException ignored) {
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
     }
 
@@ -171,7 +201,7 @@ public final class ComputerSide extends Requester implements Closeable {
             disconnect();
             throw new IOException("The phone disconnected");
         }
-        if (answer.readByte() != Request.OK) throw new IOException(answer.readUTF());
+        if (answer.readByte() != Request.OK) throw new Refused(answer.readUTF());
         return answer;
     }
 }

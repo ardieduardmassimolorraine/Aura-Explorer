@@ -109,6 +109,11 @@ public class MainActivity extends Activity implements Panel.Host {
         Ui.apply(this);
         themeKey = Ui.themeKey(this);
         super.onCreate(state);
+        if (hasAccess()) {
+            // Before the panels are made, so one that showed another device shows it again.
+            LinkSession.resume(this);
+            HostSession.resume(this);
+        }
         make(state, null);
         if (!hasAccess()) requestAccess();
         else handle(getIntent());
@@ -182,7 +187,8 @@ public class MainActivity extends Activity implements Panel.Host {
         if (path == null && Ui.prefs(this).getInt("start", 0) == 0) path = Ui.prefs(this).getString(key, null);
         if (path != null) {
             File f = new File(path);
-            if (Remote.is(f) && Devices.connected(Remote.folder(path).device)) return Remote.folder(path);
+            if (Remote.is(f) && (Devices.connected(Remote.folder(path).device) || Devices.expected(Remote.folder(path).device)))
+                return Remote.folder(path);
             if (f.isDirectory()) return f;
         }
         return Places.home();
@@ -220,6 +226,10 @@ public class MainActivity extends Activity implements Panel.Host {
         if (!themeKey.equals(Ui.themeKey(this))) rebuild(false);
         resumed = true;
         if (hasAccess()) {
+            // A paired device comes back by itself.
+            LinkSession.resume(this);
+            HostSession.resume(this);
+            LinkSession.poke();
             applyView();
             for (Panel p : panels) if (!p.searching) p.refresh();
             handle(getIntent()); // a request that arrived before access was granted
@@ -1588,6 +1598,11 @@ public class MainActivity extends Activity implements Panel.Host {
     /** A file over there is brought here first; what opens is a copy. */
     private void openThere(Remote file) {
         if (Ui.isArchive(file)) { toast("Copy it to this phone to open it"); return; }
+        if (Ui.kind(file) == Ui.VIDEO && Ui.prefs(this).getBoolean("builtin", true)) {
+            // A film is played from where it is, without fetching it first.
+            startActivity(new Intent(this, VideoActivity.class).putExtra("path", file.getPath()));
+            return;
+        }
         File room = new File(getCacheDir(), "remote/" + Integer.toHexString(file.getPath().hashCode()));
         File copy = new File(room, file.getName());
         run(L.f("Getting %s", file.getName()), (cancel, p) -> {

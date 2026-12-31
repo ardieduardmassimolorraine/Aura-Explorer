@@ -126,6 +126,15 @@ public class LinkTest {
         Thread.sleep(200);
         refused("browsing ends with the link", () -> browser.list(""));
         computer.close();
+
+        // The next day: the same key, so the phone comes back without scanning.
+        ComputerSide again = new ComputerSide("Test PC", connected::set, computer.key());
+        PhoneSide returning = new PhoneSide(shared, f -> { });
+        returning.connect(code, "Test phone");
+        for (int i = 0; i < 100 && connected.get() == null; i++) Thread.sleep(20);
+        check("Test phone".equals(connected.get()), "a paired phone comes back with the old code");
+        returning.close();
+        again.close();
         renaming();
         System.out.println("LINK OK");
     }

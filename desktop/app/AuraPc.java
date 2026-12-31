@@ -51,7 +51,7 @@ import javax.swing.WindowConstants;
 
 /** Aura Explorer for the computer: show the code, the phone scans it, and both sit side by side. */
 public final class AuraPc implements FilePane.Host, ComputerSide.Listener {
-    static final String VERSION = "3.12.0";
+    static final String VERSION = "3.13.0";
     static AuraPc running;
 
     final ComputerSide link;
@@ -125,7 +125,10 @@ public final class AuraPc implements FilePane.Host, ComputerSide.Listener {
     }
 
     private AuraPc() throws IOException {
-        link = new ComputerSide(computerName(), this);
+        java.util.prefs.Preferences saved = java.util.prefs.Preferences.userNodeForPackage(AuraPc.class);
+        link = new ComputerSide(computerName(), this, saved.getByteArray("pairing", null));
+        // Kept, so a phone that was paired once finds this computer again by itself.
+        saved.putByteArray("pairing", link.key());
         share();
         stop = Ux.button(Ux.t("Cancel", "Cancelar"), false, e -> cancel.set(true));
         pages.add(welcome(), "welcome");

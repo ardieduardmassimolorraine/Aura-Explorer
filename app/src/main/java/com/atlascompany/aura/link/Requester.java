@@ -33,6 +33,24 @@ public abstract class Requester {
         public long free;
     }
 
+    /** Part of a file, with the size of the whole of it. */
+    public static final class Piece {
+        public final long size;
+        public final byte[] bytes;
+
+        Piece(long size, byte[] bytes) {
+            this.size = size;
+            this.bytes = bytes;
+        }
+    }
+
+    /** The other device answered, and the answer was no. */
+    public static final class Refused extends IOException {
+        private static final long serialVersionUID = 1L;
+
+        Refused(String why) { super(why); }
+    }
+
     protected interface Body { void write(DataOutputStream out) throws IOException; }
 
     /** Sends one request and returns the answer, throwing if the other side refused. */
@@ -47,6 +65,18 @@ public abstract class Requester {
         for (int i = in.readInt(); i > 0; i--)
             listing.items.add(new Item(in.readUTF(), in.readBoolean(), in.readLong(), in.readLong()));
         return listing;
+    }
+
+    /** Reads from any place in a file, as much as fits in one message. */
+    public Piece read(String path, long from) throws IOException {
+        DataInputStream in = call(Request.READ, out -> {
+            out.writeUTF(path);
+            out.writeLong(from);
+        });
+        long size = in.readLong();
+        byte[] bytes = new byte[in.readInt()];
+        in.readFully(bytes);
+        return new Piece(size, bytes);
     }
 
     /** A fingerprint of part of a file, worked out over there so nothing has to be fetched. */

@@ -43,7 +43,7 @@ public final class PhoneSide implements Closeable {
                 w.send(myName.getBytes(StandardCharsets.UTF_8));
                 computer = new String(w.receive(), StandardCharsets.UTF_8);
                 // The computer pings every few seconds, so silence this long means it is gone.
-                socket.setSoTimeout(30000);
+                socket.setSoTimeout(20000);
                 synchronized (this) {
                     if (closed) {
                         w.close();

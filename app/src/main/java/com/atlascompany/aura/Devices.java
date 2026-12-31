@@ -28,6 +28,11 @@ final class Devices {
         return id.equals(LINK) ? LinkSession.state == LinkSession.CONNECTED : HostSession.joined();
     }
 
+    /** Away for the moment, but it will be back without anything being done. */
+    static boolean expected(String id) {
+        return id.equals(LINK) ? LinkSession.wanted() : HostSession.running();
+    }
+
     static List<String> available() {
         List<String> out = new ArrayList<>();
         for (String id : new String[]{LINK, GUEST}) if (connected(id)) out.add(id);
@@ -37,6 +42,7 @@ final class Devices {
     static String name(String id) {
         if (connected(id)) NAMES.put(id, id.equals(LINK) ? LinkSession.computer : HostSession.guest);
         String name = NAMES.get(id);
+        if (name == null) name = id.equals(LINK) ? LinkSession.computer : HostSession.lastGuest;
         return name == null || name.isEmpty() ? L.t("Other device") : name;
     }
 

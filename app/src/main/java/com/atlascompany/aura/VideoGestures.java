@@ -18,7 +18,7 @@ import androidx.media3.common.Player;
  * and sideways to move through the film. A tap still shows the controls.
  */
 final class VideoGestures extends FrameLayout {
-    private static final int NONE = 0, BRIGHTNESS = 1, VOLUME = 2, SEEK = 3;
+    private static final int NONE = 0, BRIGHTNESS = 1, VOLUME = 2, SEEK = 3, HOLD = 4;
 
     private final Activity activity;
     private final Player player;
@@ -28,6 +28,8 @@ final class VideoGestures extends FrameLayout {
     private final Runnable hide;
     private float downX, downY, startValue;
     private long startPosition, seekTo;
+    private final Runnable hold = this::faster;
+    private float speedBefore;
     private int mode;
     private boolean ignored, doubling;
     private long tapAt;
@@ -51,6 +53,32 @@ final class VideoGestures extends FrameLayout {
         hide = () -> badge.setVisibility(GONE);
     }
 
+    /** A finger kept still plays twice as fast until it lifts. */
+    private void faster() {
+        if (locked || ignored || mode != NONE || !player.isPlaying()) return;
+        mode = HOLD;
+        speedBefore = player.getPlaybackParameters().speed;
+        player.setPlaybackSpeed(Math.max(2, speedBefore));
+        show("2x  ▶▶");
+    }
+
+    @Override public boolean dispatchTouchEvent(MotionEvent e) {
+        int action = e.getActionMasked();
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) removeCallbacks(hold);
+        if (mode == HOLD && (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL)) {
+            player.setPlaybackSpeed(speedBefore);
+            mode = NONE;
+            hide.run();
+            // Whatever is underneath must not take the lifted finger for a tap.
+            MotionEvent cancel = MotionEvent.obtain(e);
+            cancel.setAction(MotionEvent.ACTION_CANCEL);
+            super.dispatchTouchEvent(cancel);
+            cancel.recycle();
+            return true;
+        }
+        return super.dispatchTouchEvent(e);
+    }
+
     @Override public boolean onInterceptTouchEvent(MotionEvent e) {
         int action = e.getActionMasked();
         if (locked) return false;
@@ -68,8 +96,10 @@ final class VideoGestures extends FrameLayout {
             // A second quick tap near one side jumps ten seconds.
             doubling = !ignored && e.getEventTime() - tapAt < 320 && side(downX) != 0 && side(downX) == side(tapX);
             if (doubling) return true;
+            if (!ignored) postDelayed(hold, 500);
         } else if (action == MotionEvent.ACTION_POINTER_DOWN) {
             ignored = true;
+            removeCallbacks(hold);
         } else if (action == MotionEvent.ACTION_MOVE && !ignored && mode == NONE) {
             begin(e);
         }
@@ -88,6 +118,7 @@ final class VideoGestures extends FrameLayout {
             startPosition = seekTo = player.getCurrentPosition();
         }
         if (mode != NONE) {
+            removeCallbacks(hold);
             // Measure from here so the value does not jump by the distance it took to recognise the gesture.
             downX = e.getX();
             downY = e.getY();
@@ -113,6 +144,7 @@ final class VideoGestures extends FrameLayout {
             if (action == MotionEvent.ACTION_MOVE && !ignored) begin(e);
             return true;
         }
+        if (mode == HOLD) return true;
         if (action == MotionEvent.ACTION_MOVE) {
             // Three quarters of the height runs through the whole range.
             float change = (downY - e.getY()) / (getHeight() * 0.75f);

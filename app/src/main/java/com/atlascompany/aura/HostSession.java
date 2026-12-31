@@ -15,12 +15,15 @@ import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.NetworkInterface;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.Collections;
 import java.util.List;
 
 /** Lets a second phone join this one: this phone shows a code, the other scans it, and each sees the other's files. */
 final class HostSession {
     static volatile String guest = "", code = "", error = "";
+    /** Kept while the guest is away, so its panel still names it. */
+    static volatile String lastGuest = "";
     static boolean allowChanges = true;
     /** Called on the main thread whenever something above changes. */
     static Runnable watcher;
@@ -36,11 +39,35 @@ final class HostSession {
 
     static synchronized boolean running() { return side != null || starting; }
 
+    /** Sharing that was left on comes back with the app, under the same code. */
+    static synchronized void resume(Context context) {
+        if (!Ui.prefs(context).getBoolean("host_on", false)) return;
+        if (running()) LinkService.start(context.getApplicationContext());
+        else start(context);
+    }
+
+    /** Throws the old key away: phones paired with it have to scan the new code. */
+    static synchronized void renew(Context context) {
+        stop(context);
+        Ui.prefs(context).edit().remove("host_key").apply();
+        start(context);
+    }
+
+    /** The address may have changed since sharing began. */
+    static synchronized void refresh() {
+        if (side == null) return;
+        List<String> hosts = addresses();
+        code = hosts.isEmpty() ? "" : side.code(hosts).toString();
+        error = hosts.isEmpty() ? L.t("Connect to Wi-Fi or turn on the hotspot first") : "";
+    }
+
     static synchronized void start(Context context) {
         if (running()) return;
         starting = true;
         error = "";
         Context app = context.getApplicationContext();
+        Ui.prefs(app).edit().putBoolean("host_on", true).apply();
+        LinkService.start(app);
         new Thread(() -> {
             try {
                 File home = Places.home();
@@ -50,10 +77,13 @@ final class HostSession {
                     if (!trash.isDirectory() && !trash.mkdirs()) throw new IOException("Cannot create the Trash");
                     if (!file.renameTo(FileServer.unused(trash, file.getName()))) throw new IOException("Could not delete");
                 }, name -> name);
+                String saved = Ui.prefs(app).getString("host_key", null);
                 ComputerSide made = new ComputerSide(Build.MODEL, name -> {
                     guest = name == null ? "" : name;
+                    if (name != null) lastGuest = name;
                     tell();
-                });
+                }, saved == null ? null : Base64.getDecoder().decode(saved));
+                Ui.prefs(app).edit().putString("host_key", Base64.getEncoder().encodeToString(made.key())).apply();
                 synchronized (HostSession.class) {
                     if (!starting) {
                         made.close();
@@ -76,7 +106,8 @@ final class HostSession {
         }).start();
     }
 
-    static synchronized void stop() {
+    static synchronized void stop(Context context) {
+        Ui.prefs(context).edit().putBoolean("host_on", false).apply();
         starting = false;
         ComputerSide old = side;
         side = null;

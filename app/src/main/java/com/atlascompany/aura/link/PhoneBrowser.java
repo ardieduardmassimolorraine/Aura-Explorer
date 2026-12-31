@@ -17,6 +17,7 @@ public final class PhoneBrowser extends Requester implements Closeable {
     static final char BROWSE = '\u0001';
 
     private final Wire wire;
+    private Socket line;
     private volatile boolean open = true;
 
     public PhoneBrowser(LinkCode code, String host, String myName) throws IOException, GeneralSecurityException {
@@ -27,6 +28,7 @@ public final class PhoneBrowser extends Requester implements Closeable {
             wire = Wire.phone(socket, code.key);
             wire.send((BROWSE + myName).getBytes(StandardCharsets.UTF_8));
             wire.receive();
+            line = socket;
         } catch (IOException | GeneralSecurityException e) {
             socket.close();
             throw e;
@@ -34,6 +36,9 @@ public final class PhoneBrowser extends Requester implements Closeable {
     }
 
     @Override public boolean connected() { return open; }
+
+    /** How long one answer is waited for before the line is given up. */
+    public void patience(int millis) throws IOException { line.setSoTimeout(millis); }
 
     @Override protected synchronized DataInputStream call(int what, Body body) throws IOException {
         if (!open) throw new IOException("The computer is not connected");
@@ -49,7 +54,7 @@ public final class PhoneBrowser extends Requester implements Closeable {
             close();
             throw new IOException("The computer disconnected");
         }
-        if (answer.readByte() != Request.OK) throw new IOException(answer.readUTF());
+        if (answer.readByte() != Request.OK) throw new Refused(answer.readUTF());
         return answer;
     }
 

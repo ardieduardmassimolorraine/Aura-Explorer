@@ -10,7 +10,7 @@ adb shell settings put global window_animation_scale 0.5
 # The emulator's own launcher is slow enough to raise "not responding" boxes over the app under test.
 adb shell settings put global hide_error_dialogs 1
 adb logcat -c
-timeout 900 adb shell am instrument -w -r $PKG.test/androidx.test.runner.AndroidJUnitRunner | tee ci-out/instrument.txt
+timeout 1500 adb shell am instrument -w -r $PKG.test/androidx.test.runner.AndroidJUnitRunner | tee ci-out/instrument.txt
 adb pull /sdcard/Download/aura-shots ci-out/shots || true
 adb pull /sdcard/Download/aura-made ci-out/made || true
 adb logcat -d -t 4000 > ci-out/logcat.txt
