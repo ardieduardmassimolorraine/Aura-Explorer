@@ -245,7 +245,7 @@ public class VaultActivity extends Activity {
         int[] count = new int[1];
         work(L.t("Moving to the Vault"), (key, cancel) -> {
             for (String p : paths) take(key, new File(p), cancel, count);
-        }, () -> say(L.f("%d files are now in the Vault", count[0])));
+        }, () -> say(L.f("Moved into the Vault: %d", count[0])));
     }
 
     private void take(byte[] key, File f, AtomicBoolean cancel, int[] count) throws Exception {

@@ -720,11 +720,11 @@ public class UiTest {
         tap(By.desc("Lock"));
         type(0, "not it");
         tap(By.text("Unlock"));
-        assertNotNull("a wrong password is refused", find(By.text("Wrong password")));
+        assertNotNull("a wrong password is refused", device.wait(Until.findObject(By.text("Wrong password")), 30000));
         tap(By.text("OK"));
         type(0, "aura-1234");
         tap(By.text("Unlock"));
-        find(By.text("secret.txt")).longClick();
+        device.wait(Until.findObject(By.text("secret.txt")), 30000).longClick();
         SystemClock.sleep(700);
         tap(By.text("Restore to its folder"));
         assertTrue("back where it was", waitFor(new File(root, "secret.txt")));
@@ -736,6 +736,14 @@ public class UiTest {
         Fixtures.wipe(Vault.dir());
         Vault.lock();
         Vault.create("aura-1234".toCharArray());
+        // The same answer as the standard function, and how long it takes here.
+        byte[] salt = "0123456789abcdef".getBytes("US-ASCII");
+        assertArrayEquals(javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+                .generateSecret(new javax.crypto.spec.PBEKeySpec("pässword".toCharArray(), salt, 1000, 256)).getEncoded(),
+                Vault.stretch("pässword".toCharArray(), salt, 1000));
+        long before = SystemClock.uptimeMillis();
+        Vault.unlock("aura-1234".toCharArray());
+        android.util.Log.e("AuraHang", "unlock took " + (SystemClock.uptimeMillis() - before) + " ms");
         File big = new File(root, "big.bin");
         byte[] bytes = new byte[3 * (1 << 20) + 5];
         new java.util.Random(3).nextBytes(bytes);
@@ -818,7 +826,7 @@ public class UiTest {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
         tap(By.text("Sort the inbox"));
         tap(By.text("Run now"));
-        assertNotNull("says what it would touch", find(By.text("2 files match")));
+        assertNotNull("says what it would touch", find(By.text("Matching files: 2")));
         shot("B4-rule-preview");
         tap(By.text("Run now"));
         assertTrue(waitFor(new File(inbox, "Documents/paper.pdf")));

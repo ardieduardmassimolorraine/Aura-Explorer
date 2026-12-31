@@ -28,9 +28,7 @@ import java.util.function.LongConsumer;
 
 import javax.crypto.Cipher;
 import javax.crypto.Mac;
-import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.GCMParameterSpec;
-import javax.crypto.spec.PBEKeySpec;
 import javax.crypto.spec.SecretKeySpec;
 
 /**
@@ -299,9 +297,26 @@ final class Vault {
         return mac.doFinal(("file " + id).getBytes(StandardCharsets.US_ASCII));
     }
 
-    private static byte[] stretch(char[] password, byte[] salt, int rounds) throws GeneralSecurityException {
-        return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-                .generateSecret(new PBEKeySpec(password, salt, rounds, 256)).getEncoded();
+    /**
+     * PBKDF2-HMAC-SHA256, one block. Written out over the native HMAC: Android's own PBKDF2 runs in
+     * Java and takes many times longer for the same protection.
+     */
+    static byte[] stretch(char[] password, byte[] salt, int rounds) throws GeneralSecurityException {
+        ByteBuffer encoded = StandardCharsets.UTF_8.encode(java.nio.CharBuffer.wrap(password));
+        byte[] secret = new byte[encoded.remaining()];
+        encoded.get(secret);
+        Mac mac = Mac.getInstance("HmacSHA256");
+        mac.init(new SecretKeySpec(secret, "HmacSHA256"));
+        Arrays.fill(secret, (byte) 0);
+        mac.update(salt);
+        byte[] last = mac.doFinal(new byte[]{0, 0, 0, 1});
+        byte[] out = last.clone();
+        for (int i = 1; i < rounds; i++) {
+            mac.update(last);
+            mac.doFinal(last, 0);
+            for (int j = 0; j < out.length; j++) out[j] ^= last[j];
+        }
+        return out;
     }
 
     private static Cipher cipher(int mode, byte[] key, byte[] iv, byte[] about) throws GeneralSecurityException {

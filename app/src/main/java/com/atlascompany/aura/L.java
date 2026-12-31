@@ -269,7 +269,7 @@ final class L {
         add("Opening", "Abriendo");
         add("Restore this file to open it with another app", "Restaura el archivo para abrirlo con otra app");
         add("Moving to the Vault", "Moviendo a la bóveda");
-        add("%d files are now in the Vault", "%d archivos ya están en la bóveda");
+        add("Moved into the Vault: %d", "Movidos a la bóveda: %d");
         add("Unlock the Vault to change its options.", "Desbloquea la bóveda para cambiar sus opciones.");
         add("Change password", "Cambiar contraseña");
         add("Current password", "Contraseña actual");
@@ -313,9 +313,10 @@ final class L {
         add("Run now", "Ejecutar ahora");
         add("Edit", "Editar");
         add("Delete rule", "Borrar regla");
-        add("%d files match", "%d archivos coinciden");
+        add("Matching files: %d", "Archivos que coinciden: %d");
         add("Nothing to do right now.", "Nada que hacer ahora.");
-        add("Done: %d files", "Listo: %d archivos");
+        add("Done: %d", "Listo: %d");
+        add("1 day", "1 día");
         add("Name", "Nombre");
         add("Folder to watch", "Carpeta a vigilar");
         add("Choose folder", "Elegir carpeta");
@@ -332,7 +333,8 @@ final class L {
         add("It runs when Aura opens and about every 15 minutes; Android decides the exact moment.", "Se ejecuta al abrir Aura y cada 15 minutos aprox.; Android decide el momento exacto.");
         add("Save rule", "Guardar regla");
         add("Trash files by itself?", "¿Mandar a la papelera sola?");
-        add("%d files match now. They can be taken back from the Trash.", "%d archivos coinciden ahora. Se pueden recuperar de la papelera.");
+        add("Matching files now: %d. They can be taken back from the Trash.", "Coinciden ahora: %d. Se pueden recuperar de la papelera.");
+        add("Files: %d", "Archivos: %d");
         add("Choose this folder", "Elegir esta carpeta");
         add("Choose the folder to watch", "Elige la carpeta a vigilar");
         add("That folder cannot be automated", "Esa carpeta no se puede automatizar");

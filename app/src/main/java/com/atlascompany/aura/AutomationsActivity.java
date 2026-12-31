@@ -124,7 +124,7 @@ public class AutomationsActivity extends Activity {
         StringBuilder names = new StringBuilder();
         for (int i = 0; i < Math.min(8, found.size()); i++) names.append(found.get(i).getName()).append('\n');
         if (found.size() > 8) names.append("…");
-        Sheet s = new Sheet(this, L.f("%d files match", found.size()));
+        Sheet s = new Sheet(this, L.f("Matching files: %d", found.size()));
         if (found.isEmpty()) s.message(L.t("Nothing to do right now.")).button(L.t("OK"), true, null);
         else s.message(names.toString().trim()).button(L.t("Cancel"), false, null).button(L.t("Run now"), true, () -> run(r));
         s.show();
@@ -140,7 +140,7 @@ public class AutomationsActivity extends Activity {
         new Thread(() -> {
             String said;
             try {
-                said = L.f("Done: %d files", Automations.run(getApplicationContext(), r, cancel));
+                said = L.f("Done: %d", Automations.run(getApplicationContext(), r, cancel));
             } catch (Exception e) {
                 said = L.t(String.valueOf(e.getMessage()));
             }
@@ -174,7 +174,7 @@ public class AutomationsActivity extends Activity {
         String[] ages = new String[days.length];
         int age = 0;
         for (int i = 0; i < days.length; i++) {
-            ages[i] = days[i] == 0 ? L.t("Any age") : L.f("%d days", days[i]);
+            ages[i] = days[i] == 0 ? L.t("Any age") : days[i] == 1 ? L.t("1 day") : L.f("%d days", days[i]);
             if (days[i] == r.days) age = i;
         }
         chips(ages, age, i -> r.days = days[i]);
@@ -202,7 +202,7 @@ public class AutomationsActivity extends Activity {
             };
             if (r.auto && r.action == Automations.TRASH)
                 new Sheet(this, L.t("Trash files by itself?"))
-                        .message(L.f("%d files match now. They can be taken back from the Trash.", Automations.matches(r).size()))
+                        .message(L.f("Matching files now: %d. They can be taken back from the Trash.", Automations.matches(r).size()))
                         .button(L.t("Cancel"), false, null)
                         .button(L.t("Save rule"), true, save)
                         .show();

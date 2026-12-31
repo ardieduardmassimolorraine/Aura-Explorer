@@ -162,7 +162,7 @@ final class Automations {
         } finally {
             if (!touched.isEmpty()) {
                 MediaScannerConnection.scanFile(c, touched.toArray(new String[0]), null, null);
-                History.add(c, L.f("Automation %s", r.name), L.f("%d files", done), "");
+                History.add(c, L.f("Automation %s", r.name), L.f("Files: %d", done), "");
             }
         }
         return done;
