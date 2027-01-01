@@ -89,7 +89,8 @@ public class AutomationsActivity extends Activity {
 
     private String describe(Automations.Rule r) {
         String what = L.t(Automations.ACTIONS[r.action]);
-        if (r.action == Automations.MOVE || r.action == Automations.COPY) what += " " + shorten(r.target);
+        if (r.action == Automations.MOVE || r.action == Automations.COPY || r.action == Automations.BACKUP) what += " " + shorten(r.target);
+        if (r.action == Automations.BACKUP) what += "  ·  " + L.f("every %d days", r.every);
         return shorten(r.folder) + "  →  " + what;
     }
 
@@ -182,7 +183,18 @@ public class AutomationsActivity extends Activity {
         String[] actions = new String[Automations.ACTIONS.length];
         for (int i = 0; i < actions.length; i++) actions[i] = L.t(Automations.ACTIONS[i]);
         chips(actions, r.action, i -> r.action = i);
-        if (r.action == Automations.MOVE || r.action == Automations.COPY)
+        if (r.action == Automations.BACKUP) {
+            label(L.t("How often"));
+            int[] gaps = {1, 7, 30, 90};
+            String[] names = new String[gaps.length];
+            int chosenGap = 2;
+            for (int i = 0; i < gaps.length; i++) {
+                names[i] = gaps[i] == 1 ? L.t("1 day") : L.f("%d days", gaps[i]);
+                if (gaps[i] == r.every) chosenGap = i;
+            }
+            chips(names, chosenGap, i -> r.every = gaps[i]);
+        }
+        if (r.action == Automations.MOVE || r.action == Automations.COPY || r.action == Automations.BACKUP)
             button(r.target.isEmpty() ? L.t("Choose destination") : shorten(r.target), false, () -> pick(path -> r.target = path, r.target));
         label(L.t("When"));
         chips(new String[]{L.t("When you ask"), L.t("By itself")}, r.auto ? 1 : 0, i -> r.auto = i == 1);

@@ -19,8 +19,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Rules such as "screenshots older than a month go to the Trash", run by hand or by themselves. */
 final class Automations {
-    static final int MOVE = 0, COPY = 1, TRASH = 2, SORT = 3;
-    static final String[] ACTIONS = {"Move to a folder", "Copy to a folder", "Move to Trash", "Sort into folders by type"};
+    static final int MOVE = 0, COPY = 1, TRASH = 2, SORT = 3, BACKUP = 4;
+    static final String[] ACTIONS = {"Move to a folder", "Copy to a folder", "Move to Trash", "Sort into folders by type", "Back up as ZIP"};
     /** 0 is any kind; the rest are the Ui kinds in the order of TYPE_NAMES. */
     static final int[] TYPES = {0, Ui.IMAGE, Ui.VIDEO, Ui.AUDIO, Ui.DOC, Ui.ARCHIVE, Ui.APK};
     static final String[] TYPE_NAMES = {"All", "Images", "Videos", "Audio", "Documents", "Archives", "Apps"};
@@ -30,6 +30,9 @@ final class Automations {
         String name = "", folder = "", target = "", contains = "";
         int type, days, action;
         boolean auto;
+        /** For a backup: how many days between copies, and when the last one was made. */
+        int every = 30;
+        long last;
     }
 
     static synchronized List<Rule> list(Context c) {
@@ -48,6 +51,8 @@ final class Automations {
                 r.days = o.optInt("days");
                 r.action = o.optInt("action");
                 r.auto = o.optBoolean("auto");
+                r.every = o.optInt("every", 30);
+                r.last = o.optLong("last");
                 out.add(r);
             }
         } catch (JSONException damaged) {
@@ -62,7 +67,7 @@ final class Automations {
             for (Rule r : rules)
                 all.put(new JSONObject().put("id", r.id).put("name", r.name).put("folder", r.folder).put("target", r.target)
                         .put("contains", r.contains).put("type", r.type).put("days", r.days).put("action", r.action)
-                        .put("auto", r.auto));
+                        .put("auto", r.auto).put("every", r.every).put("last", r.last));
         } catch (JSONException impossible) {
             return;
         }
@@ -91,12 +96,15 @@ final class Automations {
         File folder = new File(r.folder);
         if (r.folder.isEmpty() || !folder.isDirectory()) return "Choose the folder to watch";
         if (protectedPlace(folder)) return "That folder cannot be automated";
-        if (r.action == MOVE || r.action == COPY) {
+        if (r.action == MOVE || r.action == COPY || r.action == BACKUP) {
             if (r.target.isEmpty()) return "Choose where the files go";
             File target = new File(r.target);
             if (target.equals(folder)) return "The two folders are the same";
             if (protectedPlace(target)) return "That folder cannot be automated";
+            if (r.action == BACKUP && (target.getPath() + "/").startsWith(folder.getPath() + "/"))
+                return "Keep the backups outside the folder";
         }
+        if (r.action == BACKUP) return null;
         // A rule that takes everything from the top of the storage is never what was meant.
         if (folder.equals(Places.home()) && r.action != COPY && r.type == 0 && r.contains.isEmpty())
             return "For the whole storage, choose a type or a name";
@@ -113,6 +121,11 @@ final class Automations {
     /** The files the rule would act on now. Folders, hidden files and unfinished downloads are left alone. */
     static List<File> matches(Rule r) {
         List<File> out = new ArrayList<>();
+        // A backup takes the whole folder as one thing.
+        if (r.action == BACKUP) {
+            if (new File(r.folder).isDirectory()) out.add(new File(r.folder));
+            return out;
+        }
         File[] all = new File(r.folder).listFiles();
         if (all == null) return out;
         long now = System.currentTimeMillis();
@@ -145,6 +158,10 @@ final class Automations {
     static int run(Context c, Rule r, AtomicBoolean cancel) throws IOException {
         String wrong = problem(r);
         if (wrong != null) throw new IOException(wrong);
+        if (r.action == BACKUP) {
+            backup(c, r, cancel);
+            return 1;
+        }
         int done = 0;
         List<String> touched = new ArrayList<>();
         try {
@@ -168,6 +185,49 @@ final class Automations {
         return done;
     }
 
+    /** One dated ZIP of the folder. It is read back before it counts, and older ones are never removed. */
+    static File backup(Context c, Rule r, AtomicBoolean cancel) throws IOException {
+        File source = new File(r.folder), target = new File(r.target);
+        if (!target.isDirectory() && !target.mkdirs()) throw new IOException("Cannot create folder " + target.getName());
+        File out = FileOps.unique(new File(target, source.getName() + " "
+                + new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(new java.util.Date()) + ".zip"));
+        File part = new File(target, "." + out.getName() + ".part");
+        try {
+            Archives.zip(java.util.Collections.singletonList(source), part, null, cancel, NOTHING);
+            // Every byte is read once more, which also checks it against the sums inside the ZIP.
+            byte[] buf = new byte[1 << 16];
+            try (java.util.zip.ZipFile made = new java.util.zip.ZipFile(part)) {
+                for (java.util.Enumeration<? extends java.util.zip.ZipEntry> all = made.entries(); all.hasMoreElements(); ) {
+                    java.util.zip.ZipEntry entry = all.nextElement();
+                    java.util.zip.CRC32 sum = new java.util.zip.CRC32();
+                    try (java.io.InputStream in = made.getInputStream(entry)) {
+                        for (int n; (n = in.read(buf)) > 0; ) sum.update(buf, 0, n);
+                    }
+                    if (!entry.isDirectory() && entry.getCrc() >= 0 && sum.getValue() != entry.getCrc())
+                        throw new IOException("The backup did not read back well");
+                    FileOps.check(cancel);
+                }
+            }
+            if (!part.renameTo(out)) throw new IOException("Could not make the backup");
+        } finally {
+            part.delete();
+        }
+        r.last = System.currentTimeMillis();
+        remember(c, r);
+        MediaScannerConnection.scanFile(c, new String[]{out.getPath()}, null, null);
+        History.add(c, L.f("Automation %s", r.name), out.getName(), "");
+        return out;
+    }
+
+    private static synchronized void remember(Context c, Rule done) {
+        List<Rule> all = list(c);
+        for (Rule r : all) if (r.id == done.id) {
+            r.last = done.last;
+            store(c, all);
+            return;
+        }
+    }
+
     private static final FileOps.Progress NOTHING = n -> { };
 
     /** Every rule switched to run by itself. */
@@ -175,6 +235,8 @@ final class Automations {
         if (android.os.Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager()) return;
         for (Rule r : list(c)) {
             if (!r.auto) continue;
+            // A few minutes of slack, so "every day" does not slip later and later.
+            if (r.action == BACKUP && System.currentTimeMillis() - r.last < r.every * 86_400_000L - 600_000L) continue;
             try {
                 run(c, r, new AtomicBoolean());
             } catch (IOException e) {

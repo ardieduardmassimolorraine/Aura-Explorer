@@ -71,6 +71,28 @@ public class SettingsActivity extends Activity {
         });
         action("Empty Trash", this::emptyTrash);
 
+        section("Backup");
+        action("Back up my settings", () -> {
+            try {
+                java.io.File made = Backup.save(this);
+                new Sheet(this, L.t("Backup saved"))
+                        .message("Download/Aura backups/" + made.getName() + "\n\n" + L.t("Send a copy to Drive or to another phone to keep it safe."))
+                        .button(L.t("Share"), false, () -> Opener.share(this, java.util.Collections.singletonList(made)))
+                        .button(L.t("OK"), true, null).show();
+            } catch (java.io.IOException e) {
+                Toast.makeText(this, L.t("Could not make the backup"), Toast.LENGTH_LONG).show();
+            }
+        });
+        action("Restore settings from a backup", () -> {
+            android.content.Intent pick = new android.content.Intent(android.content.Intent.ACTION_GET_CONTENT)
+                    .setType("*/*").addCategory(android.content.Intent.CATEGORY_OPENABLE);
+            try {
+                startActivityForResult(pick, 61);
+            } catch (android.content.ActivityNotFoundException none) {
+                Toast.makeText(this, L.t("This is not an Aura backup"), Toast.LENGTH_LONG).show();
+            }
+        });
+
         section("About");
         TextView about = Ui.label(this, "Aura Explorer " + BuildConfig.VERSION_NAME + "\nAtlas Company  ·  "
                 + L.t("Free, with everything included"), 13, Ui.subtext);
@@ -79,6 +101,26 @@ public class SettingsActivity extends Activity {
 
         Themes.fadeIn(this);
         scroll.post(() -> scroll.scrollTo(0, y));
+    }
+
+    @Override protected void onActivityResult(int request, int result, android.content.Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != 61 || result != RESULT_OK || data == null || data.getData() == null) return;
+        String said;
+        try (java.io.InputStream in = getContentResolver().openInputStream(data.getData())) {
+            java.io.ByteArrayOutputStream all = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            for (int n; (n = in.read(buf)) > 0; ) {
+                all.write(buf, 0, n);
+                if (all.size() > 1 << 20) throw new java.io.IOException("This is not an Aura backup");
+            }
+            Backup.restore(this, all.toString("UTF-8"));
+            said = "Settings restored";
+        } catch (java.io.IOException | RuntimeException e) {
+            said = "This is not an Aura backup";
+        }
+        Toast.makeText(this, L.t(said), Toast.LENGTH_LONG).show();
+        rebuild();
     }
 
     @Override protected void onSaveInstanceState(Bundle out) {

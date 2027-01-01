@@ -120,6 +120,14 @@ public class UiTest {
         return o;
     }
 
+    /** The text of a note: the box below its title. */
+    private UiObject2 noteBody() {
+        find(By.clazz(EditText.class));
+        SystemClock.sleep(500);
+        java.util.List<UiObject2> boxes = device.findObjects(By.clazz(EditText.class));
+        return boxes.isEmpty() ? null : boxes.get(boxes.size() - 1);
+    }
+
     private void open(String name) {
         row(name).click();
         SystemClock.sleep(700);
@@ -393,7 +401,7 @@ public class UiTest {
         shot("61-new-note-name");
         name.setText("plan");
         tap(By.text("OK"));
-        UiObject2 page = find(By.clazz(EditText.class));
+        UiObject2 page = noteBody();
         assertNotNull("notepad", page);
         SystemClock.sleep(1500);
         shot("62-empty-note");
@@ -424,7 +432,7 @@ public class UiTest {
         write(new File(root, "list.md"), "- [ ] milk");
         launch();
         open("list.md");
-        UiObject2 page = find(By.clazz(EditText.class));
+        UiObject2 page = noteBody();
         assertNotNull(page);
         page.click();
         SystemClock.sleep(800);
@@ -1306,6 +1314,113 @@ public class UiTest {
         assertNull(FolderIcons.of(moved));
         assertFalse(new File(moved, ".aura-icon.ico").exists());
         assertTrue("what was not ours stays", new File(moved, "desktop.ini").exists());
+    }
+
+    @Test public void musicTagsAreEditedAndAndroidReadsThem() throws Exception {
+        File song = new File(root, "song.mp3");
+        launch();
+        row("song.mp3").longClick();
+        SystemClock.sleep(700);
+        tap(By.text("More"));
+        tap(By.text("Edit music tags"));
+        assertNotNull("the screen", find(By.text("MUSIC TAGS")));
+        device.findObjects(By.clazz(EditText.class)).get(1).setText("Ardi Atlas");
+        SystemClock.sleep(500);
+        shot("B1-music-tags");
+        UiObject2 save = device.findObject(By.text("Save tags"));
+        if (save == null) {
+            device.pressBack();
+            SystemClock.sleep(600);
+        }
+        tap(By.text("Save tags"));
+        long end = SystemClock.uptimeMillis() + 8000;
+        while (!"Ardi Atlas".equals(AudioTags.read(song).artist) && SystemClock.uptimeMillis() < end) SystemClock.sleep(300);
+        assertEquals("Ardi Atlas", AudioTags.read(song).artist);
+
+        android.graphics.Bitmap picture = android.graphics.Bitmap.createBitmap(400, 400, android.graphics.Bitmap.Config.ARGB_8888);
+        picture.eraseColor(0xFFB00020);
+        java.io.ByteArrayOutputStream jpeg = new java.io.ByteArrayOutputStream();
+        picture.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, jpeg);
+        AudioTags.Tags change = new AudioTags.Tags();
+        change.title = "Canción de prueba";
+        change.cover = jpeg.toByteArray();
+        change.coverWidth = change.coverHeight = 400;
+        File wave = new File(root, "tone.wav");
+        int samples = 16000;
+        java.nio.ByteBuffer w = java.nio.ByteBuffer.allocate(44 + samples * 2).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        w.put("RIFF".getBytes()).putInt(36 + samples * 2).put("WAVEfmt ".getBytes()).putInt(16).putShort((short) 1).putShort((short) 1);
+        w.putInt(8000).putInt(16000).putShort((short) 2).putShort((short) 16).put("data".getBytes()).putInt(samples * 2);
+        java.nio.file.Files.write(wave.toPath(), w.array());
+        for (File f : new File[]{song, wave}) {
+            AudioTags.write(f, change);
+            android.media.MediaMetadataRetriever m = new android.media.MediaMetadataRetriever();
+            m.setDataSource(f.getPath());
+            String length = m.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION);
+            assertTrue(f.getName() + " still plays", length != null && Integer.parseInt(length) > 500);
+            if (f == song) {
+                assertEquals("Canción de prueba", m.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_TITLE));
+                assertNotNull("cover seen by the phone", m.getEmbeddedPicture());
+            }
+            m.release();
+            assertEquals("Canción de prueba", AudioTags.read(f).title);
+        }
+    }
+
+    @Test public void aNoteTakesTheNameOfItsTitle() throws Exception {
+        launch();
+        open("notes.txt");
+        UiObject2 heading = find(By.desc("Title"));
+        assertNotNull("title on the page", heading);
+        heading.setText("Big ideas");
+        SystemClock.sleep(600);
+        shot("B2-note-title");
+        tap(By.desc("Close"));
+        File renamed = new File(root, "Big ideas.txt");
+        assertTrue(waitFor(renamed));
+        assertFalse(new File(root, "notes.txt").exists());
+        assertEquals("Aura Explorer\nEdit this note.", new String(java.nio.file.Files.readAllBytes(renamed.toPath()), "UTF-8"));
+    }
+
+    @Test public void backupsColorsAndTemplates() throws Exception {
+        File projects = new File(root, "Projects");
+        FolderIcons.setColor(projects, 0xFF3B82F6);
+        assertEquals(0xFF3B82F6, FolderIcons.color(projects));
+        launch();
+        row("Projects");
+        SystemClock.sleep(1500);
+        shot("B3-folder-color");
+        FolderIcons.remove(projects);
+        assertEquals(0, FolderIcons.color(projects));
+        assertFalse(new File(projects, "desktop.ini").exists());
+
+        Ui.prefs(app).edit().putString("pins", "/a/b").putString("paired", "secret").commit();
+        File saved = Backup.save(app);
+        String text = new String(java.nio.file.Files.readAllBytes(saved.toPath()), "UTF-8");
+        assertFalse("pairing stays private", text.contains("secret"));
+        Ui.prefs(app).edit().putString("pins", "").putInt("look", 1).commit();
+        Backup.restore(app, text);
+        assertEquals("/a/b", Ui.prefs(app).getString("pins", ""));
+        saved.delete();
+
+        Automations.Rule r = new Automations.Rule();
+        r.name = "Keep";
+        r.folder = projects.getPath();
+        r.target = target.getPath();
+        r.action = Automations.BACKUP;
+        assertNull(Automations.problem(r));
+        File zip = Automations.backup(app, r, new java.util.concurrent.atomic.AtomicBoolean());
+        try (java.util.zip.ZipFile made = new java.util.zip.ZipFile(zip)) {
+            assertNotNull(made.getEntry("Projects/readme.txt"));
+        }
+        assertTrue("the original stays", new File(projects, "readme.txt").exists());
+
+        Templates.Template music = Templates.list(app).get(0);
+        File made = new File(root, "New song");
+        assertTrue(Templates.create(music, made));
+        assertEquals(music.folders.size(), made.listFiles().length);
+        assertFalse("never over an existing folder", Templates.create(music, made));
+        assertTrue(Templates.save(app, "Mine", made));
+        assertEquals("Mine", Templates.list(app).get(Templates.list(app).size() - 1).name);
     }
 
     @Test public void themesAndSpanish() {

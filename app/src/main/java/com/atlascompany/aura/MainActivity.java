@@ -1262,6 +1262,15 @@ public class MainActivity extends Activity implements Panel.Host {
         boolean folders = true;
         for (File f : sel) folders &= f.isDirectory();
         if (folders) s.item(R.drawable.ic_palette, L.t("Folder icon"), () -> folderIcon(sel));
+        if (one && folders) s.item(R.drawable.ic_copy, L.t("Save as template"), () -> saveTemplate(first));
+        boolean songs = true;
+        for (File f : sel) songs &= f.isFile() && AudioTags.supports(f);
+        if (songs) s.item(R.drawable.ic_audio, L.t("Edit music tags"), () -> {
+            ArrayList<String> paths = new ArrayList<>();
+            for (File f : sel) paths.add(f.getPath());
+            current().clearSelection();
+            Opener.screen(this, new Intent(this, TagsActivity.class).putStringArrayListExtra("paths", paths));
+        });
         if (one && pictures) s.item(R.drawable.ic_folder, L.t("Use as icon of this folder"), () -> {
             File parent = first.getParentFile();
             if (parent != null) setIcon(java.util.Collections.singletonList(parent), android.net.Uri.fromFile(first));
@@ -1289,8 +1298,67 @@ public class MainActivity extends Activity implements Panel.Host {
                         toast("Could not set the icon");
                     }
                 })
-                .item(R.drawable.ic_close, L.t("Remove icon"), () -> setIcon(folders, null))
+                .item(R.drawable.ic_palette, L.t("Choose a color"), () -> folderColor(folders))
+                .item(R.drawable.ic_close, L.t("Remove icon and color"), () -> setIcon(folders, null))
                 .show();
+    }
+
+    private static final String[] COLOR_NAMES = {"Red", "Orange", "Gold", "Green", "Teal", "Blue", "Silver", "Graphite"};
+    private static final int[] COLORS = {0xFFE5484D, 0xFFF08A24, 0xFFD9A92E, 0xFF35A66B, 0xFF1FA7A0, 0xFF3B82F6, 0xFFB8C2CF, 0xFF6B7280};
+
+    private void folderColor(List<File> folders) {
+        List<Sheet.Tile> tiles = new ArrayList<>();
+        for (int i = 0; i < COLORS.length; i++) {
+            final int color = COLORS[i];
+            tiles.add(new Sheet.Tile(FileIcon.folder("", color, false, color), L.t(COLOR_NAMES[i]), () -> setColor(folders, color), null));
+        }
+        new Sheet(this, L.t("Choose a color")).tiles(tiles, 4).show();
+    }
+
+    private void setColor(List<File> folders, int color) {
+        current().clearSelection();
+        android.content.Context app = getApplicationContext();
+        worker.execute(() -> {
+            String error = null;
+            try {
+                for (File folder : folders) {
+                    FolderIcons.setColor(folder, color);
+                    History.add(app, L.f("Color set on %s", folder.getName()), Places.name(folder.getParentFile()), "");
+                }
+            } catch (IOException e) {
+                error = "Could not set the icon";
+            }
+            final String message = error;
+            main.post(() -> {
+                if (isDestroyed()) return;
+                if (message != null) toast(message);
+                for (Panel p : panels) p.refresh();
+            });
+        });
+    }
+
+    // ---------- folder templates ----------
+
+    private void saveTemplate(File folder) {
+        current().clearSelection();
+        Sheet.input(this, L.t("Template name"), folder.getName(), false, name -> {
+            if (Templates.save(this, name, folder)) toast("Template saved");
+            else toast("Could not create it");
+        });
+    }
+
+    private void fromTemplate() {
+        Sheet s = new Sheet(this, L.t("From a template"));
+        for (Templates.Template t : Templates.list(this))
+            s.item(R.drawable.ic_folder, t.name, () -> Sheet.input(this, L.t("Folder name"), t.name, false, value -> {
+                String n = value.trim();
+                File made = new File(current().dir, n);
+                if (!validName(n) || !Templates.create(t, made)) toast("Could not create it");
+                else History.add(this, L.f("Created %s", n), Places.name(current().dir), "");
+                current().refresh();
+            }), t.own ? () -> new Sheet(this, t.name)
+                    .item(R.drawable.ic_delete, L.t("Delete template"), () -> Templates.remove(this, t.name)).show() : () -> { });
+        s.show();
     }
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
@@ -1665,7 +1733,9 @@ public class MainActivity extends Activity implements Panel.Host {
                 () -> createNamed(false, "note.txt", L.t("File name")), null));
         tiles.add(new Sheet.Tile(FileIcon.of(new File("note.md"), false, color, false), L.t("Markdown note"),
                 () -> createNamed(false, "note.md", L.t("File name")), null));
-        new Sheet(this, L.t("New")).tiles(tiles, 3).show();
+        if (!Remote.is(current().dir))
+            tiles.add(new Sheet.Tile(FileIcon.folder("", 0xFFB8C2CF, false, color), L.t("From a template"), this::fromTemplate, null));
+        new Sheet(this, L.t("New")).tiles(tiles, tiles.size() == 4 ? 4 : 3).show();
     }
 
     private void createNamed(boolean folder, String suggestion, String hint) {

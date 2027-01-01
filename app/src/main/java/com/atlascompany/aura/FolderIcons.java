@@ -31,6 +31,7 @@ final class FolderIcons {
     static final String ICON = ".aura-icon.ico";
     static final String SETTINGS = "desktop.ini";
     private static final String SECTION = "[.ShellClassInfo]";
+    private static final String OWN = "[Aura]";
 
     /** The picture a folder asks for, or null. */
     static File of(File dir) {
@@ -66,6 +67,38 @@ final class FolderIcons {
         rewrite(dir, "IconResource=" + ICON + ",0");
     }
 
+    /** The color a folder asks for, or 0. Windows ignores these lines; Aura reads them anywhere. */
+    static int color(File dir) {
+        File ini = new File(dir, SETTINGS);
+        if (!ini.isFile() || ini.length() > 64 * 1024) return 0;
+        try {
+            boolean inside = false;
+            for (String raw : lines(read(ini))) {
+                String line = raw.trim();
+                if (line.startsWith("[")) inside = line.equalsIgnoreCase(OWN);
+                else if (inside && key(line).equals("color")) {
+                    String value = line.substring(line.indexOf('=') + 1).trim().replace("#", "");
+                    if (value.matches("[0-9a-fA-F]{6}")) return 0xFF000000 | Integer.parseInt(value, 16);
+                }
+            }
+        } catch (IOException unreadable) {
+            // A plain folder then.
+        }
+        return 0;
+    }
+
+    /** A color takes the place of a picture of ours. */
+    static void setColor(File dir, int color) throws IOException {
+        remove(dir);
+        File ini = new File(dir, SETTINGS);
+        String old = ini.isFile() ? read(ini) : "";
+        Charset charset = ini.isFile() ? charsetOf(ini) : StandardCharsets.ISO_8859_1;
+        StringBuilder text = new StringBuilder(charset == StandardCharsets.UTF_16LE ? "\uFEFF" : "");
+        for (String line : lines(old)) text.append(line).append("\r\n");
+        text.append(OWN).append("\r\n").append(String.format(Locale.ROOT, "Color=#%06X", color & 0xFFFFFF)).append("\r\n");
+        write(ini, text.toString().getBytes(charset));
+    }
+
     /** Back to a plain folder. A picture the person put there themselves is left alone. */
     static void remove(File dir) throws IOException {
         rewrite(dir, null);
@@ -78,10 +111,15 @@ final class FolderIcons {
         String old = ini.isFile() ? read(ini) : "";
         Charset charset = ini.isFile() ? charsetOf(ini) : StandardCharsets.ISO_8859_1;
         List<String> out = new ArrayList<>();
-        boolean inside = false, placed = false;
+        boolean inside = false, placed = false, own = false;
         for (String raw : lines(old)) {
             String line = raw.trim();
             if (line.startsWith("[")) {
+                own = line.equalsIgnoreCase(OWN);
+                if (own) {
+                    inside = false;
+                    continue;
+                }
                 inside = line.equalsIgnoreCase(SECTION);
                 out.add(raw);
                 if (inside && icon != null && !placed) {
@@ -91,6 +129,8 @@ final class FolderIcons {
                 continue;
             }
             String key = key(line);
+            // Our own section goes with any change of icon or color.
+            if (own) continue;
             if (inside && (key.equals("iconresource") || key.equals("iconfile") || key.equals("iconindex"))) continue;
             out.add(raw);
         }

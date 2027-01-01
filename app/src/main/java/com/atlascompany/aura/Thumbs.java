@@ -99,7 +99,13 @@ final class Thumbs {
         PICTURES.execute(() -> {
             if (!key.equals(v.getTag())) return;
             File icon = FolderIcons.of(folder);
-            if (icon == null) return;
+            if (icon == null) {
+                int color = FolderIcons.color(folder);
+                if (color != 0) MAIN.post(() -> {
+                    if (key.equals(v.getTag())) v.setImageDrawable(FileIcon.folder("", color, selected, panelColor));
+                });
+                return;
+            }
             Bitmap b;
             try {
                 b = FolderIcons.load(icon);

@@ -160,6 +160,7 @@ public class EditorActivity extends Activity {
         }
         buildFind(root);
         root.addView(Ui.divider(this));
+        if (note) buildTitle(root);
 
         editor = new EditText(this);
         editor.setTextColor(Ui.text);
@@ -216,10 +217,63 @@ public class EditorActivity extends Activity {
         if (keys != null && !isFinishing()) keys.showSoftInput(editor, InputMethodManager.SHOW_IMPLICIT);
     }
 
+    /** In a note the name is a title on the page, as in Obsidian; the bar says where the note lives. */
+    private EditText heading;
+
     private void showName() {
+        if (note) {
+            title.setText(Places.name(file.getParentFile()));
+            if (heading != null) heading.setText(bareName());
+        } else title.setText(file.getName());
+    }
+
+    private String bareName() {
         String n = file.getName();
         int dot = n.lastIndexOf('.');
-        title.setText(note && dot > 0 ? n.substring(0, dot) : n);
+        return dot > 0 ? n.substring(0, dot) : n;
+    }
+
+    private void buildTitle(LinearLayout root) {
+        heading = new EditText(this);
+        heading.setText(bareName());
+        heading.setHint(L.t("Title"));
+        heading.setContentDescription(L.t("Title"));
+        heading.setTextColor(Ui.text);
+        heading.setHintTextColor(Ui.alpha(Ui.subtext, 0x80));
+        heading.setTextSize(24);
+        heading.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        heading.setBackground(null);
+        heading.setSingleLine();
+        heading.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_NEXT);
+        heading.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        heading.setPadding(Ui.dp(this, 20), Ui.dp(this, 14), Ui.dp(this, 20), Ui.dp(this, 2));
+        heading.setOnFocusChangeListener((v, has) -> { if (!has) commitTitle(); });
+        heading.setOnEditorActionListener((v, action, event) -> {
+            editor.requestFocus();
+            return true;
+        });
+        root.addView(heading, new LinearLayout.LayoutParams(-1, -2));
+        // Opening a note starts on its text, not on its title.
+        root.setFocusableInTouchMode(true);
+    }
+
+    /** The file takes the name written as the title, if that name is free. */
+    private void commitTitle() {
+        if (heading == null) return;
+        String wanted = heading.getText().toString().trim();
+        if (wanted.equals(bareName())) return;
+        String end = file.getName().substring(bareName().length());
+        File to = new File(file.getParentFile(), wanted + end);
+        save(false);
+        if (wanted.isEmpty() || wanted.startsWith(".") || wanted.contains("/") || wanted.contains("\\")
+                || (to.exists() && !to.getName().equalsIgnoreCase(file.getName())) || !file.renameTo(to)) {
+            Toast.makeText(this, L.t("Could not rename"), Toast.LENGTH_SHORT).show();
+            heading.setText(bareName());
+            return;
+        }
+        History.add(this, L.f("Renamed %s", file.getName()), to.getName(), "");
+        file = to;
+        stamp = file.lastModified();
     }
 
     private TextWatcher watcher() {
@@ -468,6 +522,7 @@ public class EditorActivity extends Activity {
 
     private void setReading(boolean on) {
         if (on) {
+            commitTitle();
             save(false);
             InputMethodManager keys = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
             if (keys != null) keys.hideSoftInputFromWindow(editor.getWindowToken(), 0);
@@ -752,6 +807,7 @@ public class EditorActivity extends Activity {
     }
 
     @Override protected void onPause() {
+        commitTitle();
         if (note && changed) save(false);
         super.onPause();
     }
@@ -764,6 +820,7 @@ public class EditorActivity extends Activity {
     @Override public void onBackPressed() {
         if (findBar != null && findBar.getVisibility() == View.VISIBLE) { toggleFind(); return; }
         if (note) {
+            commitTitle();
             if (!changed || save(false)) { finish(); return; }
         } else if (!changed || editor.getText().toString().equals(saved)) {
             finish();
