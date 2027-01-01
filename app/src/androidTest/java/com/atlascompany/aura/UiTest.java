@@ -846,6 +846,25 @@ public class UiTest {
         }
     }
 
+    @Test public void disconnectingWhileItReconnectsNeverFreezes() throws Exception {
+        launch();
+        // A paired device that is not there: the keeper goes round its waiting loop.
+        String code = new com.atlascompany.aura.link.LinkCode(java.util.Collections.singletonList("127.0.0.1"), 9,
+                new byte[32], "Gone").toString();
+        Thread churn = new Thread(() -> {
+            for (int i = 0; i < 150; i++) {
+                Ui.prefs(app).edit().putString("paired", code).putBoolean("link_on", true).apply();
+                LinkSession.resume(app);
+                SystemClock.sleep(i % 7);
+                LinkSession.disconnect();
+            }
+        });
+        churn.setDaemon(true);
+        churn.start();
+        churn.join(60_000);
+        assertFalse("stuck", churn.isAlive());
+    }
+
     @Test public void aPausedJobWaitsAndThenFinishes() throws Exception {
         java.util.concurrent.atomic.AtomicBoolean done = new java.util.concurrent.atomic.AtomicBoolean();
         java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);

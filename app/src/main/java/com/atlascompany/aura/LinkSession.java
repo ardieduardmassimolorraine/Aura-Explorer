@@ -36,7 +36,7 @@ final class LinkSession {
     private static LinkCode last;
     private static PhoneBrowser browser;
     /** Raised to make an older keeper thread give up. */
-    private static int generation;
+    private static volatile int generation;
 
     /** A second line to the same computer, for looking at its files. Not for the main thread. */
     static PhoneBrowser browser() throws Exception {
@@ -119,7 +119,8 @@ final class LinkSession {
         keeper.start();
     }
 
-    private static synchronized boolean stale(int mine) { return mine != generation; }
+    /** Takes no lock: the keeper asks this while holding PAUSE, and disconnect() holds the class when it wakes it. */
+    private static boolean stale(int mine) { return mine != generation; }
 
     /** Connects, answers until the line drops, and tries again. */
     private static void keep(LinkCode code, boolean fresh, int mine) {
