@@ -820,6 +820,32 @@ public class UiTest {
         assertEquals(5, new File(back, "pack/one.txt").length());
     }
 
+    @Test public void whatIsPackedComesOutExactlyTheSame() throws Exception {
+        File pack = new File(root, "exact");
+        java.util.Random random = new java.util.Random(11);
+        String[] names = {"empty", "canci\u00f3n \u00f1.flac", "sub/deeper/\u540d\u524d.pdf", "sub/big.bin"};
+        int[] sizes = {0, 12345, 77, 5 * 1024 * 1024 + 3};
+        for (int i = 0; i < names.length; i++) {
+            File f = new File(pack, names[i]);
+            f.getParentFile().mkdirs();
+            byte[] data = new byte[sizes[i]];
+            random.nextBytes(data);
+            try (FileOutputStream out = new FileOutputStream(f)) { out.write(data); }
+        }
+        new File(pack, "nothing inside").mkdirs();
+        java.util.concurrent.atomic.AtomicBoolean go = new java.util.concurrent.atomic.AtomicBoolean();
+        for (String type : new String[]{"zip", "7z"}) for (String password : new String[]{"", "secret"}) {
+            String what = type + (password.isEmpty() ? "" : " locked");
+            File out = new File(root, "exact-" + password + "." + type), back = new File(target, "back " + what);
+            Archives.pack(java.util.Collections.singletonList(pack), out, password, go, n -> { });
+            Archives.extract(out, back, password, go, n -> { });
+            for (int i = 0; i < names.length; i++)
+                assertArrayEquals(what + " " + names[i], java.nio.file.Files.readAllBytes(new File(pack, names[i]).toPath()),
+                        java.nio.file.Files.readAllBytes(new File(back, "exact/" + names[i]).toPath()));
+            assertTrue(what + " keeps the empty folder", new File(back, "exact/nothing inside").isDirectory());
+        }
+    }
+
     @Test public void aPausedJobWaitsAndThenFinishes() throws Exception {
         java.util.concurrent.atomic.AtomicBoolean done = new java.util.concurrent.atomic.AtomicBoolean();
         java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);

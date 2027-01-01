@@ -257,7 +257,11 @@ public class VaultActivity extends Activity {
             f.delete();
             return;
         }
+        long length = f.length(), modified = f.lastModified();
         Vault.add(key, f, cancel, n -> { });
+        // Another app may still be writing it: then the original stays where it is.
+        if (f.length() != length || f.lastModified() != modified)
+            throw new java.io.IOException("The file changed while it was being locked away: " + f.getName());
         Thumbs.forget(this, f);
         if (!f.delete()) throw new java.io.IOException("Copied, but could not remove " + f.getName());
         MediaScannerConnection.scanFile(this, new String[]{f.getPath()}, null, null);

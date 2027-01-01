@@ -77,12 +77,16 @@ final class FileOps {
         if (target.exists() && conflict == SKIP) return;
         if (target.isDirectory()) throw new IOException("A folder already uses the name " + target.getName());
         File part = unique(new File(target.getParentFile(), ".aura-part-" + System.nanoTime()));
+        long expected = src.length(), copied = 0;
         try {
-            try (InputStream in = new FileInputStream(src); OutputStream out = new FileOutputStream(part)) {
+            try (InputStream in = new FileInputStream(src); FileOutputStream out = new FileOutputStream(part)) {
                 byte[] buf = new byte[1 << 18];
                 int n;
-                while ((n = in.read(buf)) > 0) { check(cancel); out.write(buf, 0, n); p.add(n); }
+                while ((n = in.read(buf)) > 0) { check(cancel); out.write(buf, 0, n); copied += n; p.add(n); }
+                // Before an original is removed, its copy must be on the disk, not only in memory.
+                if (move) out.getFD().sync();
             }
+            if (copied < expected || part.length() != copied) throw new IOException("The copy is not complete: " + src.getName());
             part.setLastModified(src.lastModified());
             Files.move(part.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
         } finally {

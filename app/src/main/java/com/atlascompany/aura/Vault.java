@@ -270,9 +270,12 @@ final class Vault {
         File part = FileOps.unique(new File(folder, ".aura-part-" + e.id));
         boolean done = false;
         try {
-            try (OutputStream out = new FileOutputStream(part)) {
+            try (FileOutputStream out = new FileOutputStream(part)) {
                 decrypt(fileKey(key, e.id), blob(e.id), out, cancel, progress);
+                // The caller may take it out of the Vault next, so it has to be on the disk first.
+                out.getFD().sync();
             }
+            if (part.length() != e.size) throw new IOException("This file in the Vault is damaged");
             File target = FileOps.unique(new File(folder, e.name));
             if (!part.renameTo(target)) throw new IOException("Could not save the file");
             target.setLastModified(e.modified);

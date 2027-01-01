@@ -38,7 +38,7 @@ jobs:
           $sources = Get-ChildItem app/src/main/java/com/atlascompany/aura/link/*.java, desktop/core/com/atlascompany/aura/link/*.java, desktop/app/*.java | ForEach-Object FullName
           javac -encoding utf-8 --release 17 -cp input/zxing-core.jar -d out $sources
           jar --create --file input/aura.jar --main-class AuraPc -C out . -C desktop/res .
-          jpackage --type app-image --input input --main-jar aura.jar --main-class AuraPc --name "Aura Explorer" --app-version 3.15.0 --vendor "Atlas Company" --icon desktop/aura.ico --add-modules java.desktop --dest app
+          jpackage --type app-image --input input --main-jar aura.jar --main-class AuraPc --name "Aura Explorer" --app-version 3.16.0 --vendor "Atlas Company" --icon desktop/aura.ico --add-modules java.desktop --dest app
           Compress-Archive -Path "app/Aura Explorer" -DestinationPath out-windows/AuraExplorer-PC-Windows.zip
 
       - name: Start it once and take a picture
@@ -81,6 +81,7 @@ jobs:
           set -o pipefail
           javac -d /tmp/link app/src/main/java/com/atlascompany/aura/link/*.java desktop/core/com/atlascompany/aura/link/*.java desktop/test/LinkTest.java 2>&1 | tee build.log
           timeout 120 java -cp /tmp/link LinkTest 2>&1 | tee -a build.log
+          timeout 600 sh ci/safety/run.sh 2>&1 | tee -a build.log
 
       - uses: actions/download-artifact@v4
         with:
@@ -159,9 +160,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v3.15.0-build${{ github.run_number }}"
+          TAG="v3.16.0-build${{ github.run_number }}"
           gh release create "$TAG" AuraExplorer.apk windows/AuraExplorer-PC-Windows.zip --target "$GITHUB_SHA" \
-            --title "Aura Explorer 3.15.0" --notes "Atlas Company. Open AuraExplorer.apk on your phone. Only if version 3.5 or earlier is installed, uninstall it this one time first (your files are not touched). For your Windows computer download AuraExplorer-PC-Windows.zip, unzip it and open Aura Explorer.exe."
+            --title "Aura Explorer 3.16.0" --notes "Atlas Company. Open AuraExplorer.apk on your phone. Only if version 3.5 or earlier is installed, uninstall it this one time first (your files are not touched). For your Windows computer download AuraExplorer-PC-Windows.zip, unzip it and open Aura Explorer.exe."
 
       - name: Save test results
         if: always()
