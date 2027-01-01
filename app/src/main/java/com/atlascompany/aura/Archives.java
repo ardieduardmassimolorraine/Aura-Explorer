@@ -93,7 +93,8 @@ final class Archives {
         }
         params.setFileNameInZip(name);
         params.setCompressionMethod(CompressionMethod.DEFLATE);
-        if (encrypt) {
+        // An empty file has nothing to hide, and encrypted it makes an entry the extractor rejects.
+        if (encrypt && f.length() > 0) {
             params.setEncryptFiles(true);
             params.setEncryptionMethod(EncryptionMethod.AES);
         }
@@ -309,6 +310,7 @@ final class Archives {
         private OutputStream out;
         boolean failed;
         String reason;
+        private String last = "";
 
         Extractor(IInArchive in, File archive, File dest, String password, String from, AtomicBoolean cancel, FileOps.Progress p) {
             this.in = in; this.archive = archive; this.dest = dest; this.password = password; this.from = from;
@@ -348,6 +350,7 @@ final class Archives {
                 reason = "Cannot write " + path;
                 throw new SevenZipException(reason, e);
             }
+            last = outFile.getName();
             progress.on(outFile.getName());
             return data -> {
                 if (cancel.get()) throw new SevenZipException("Cancelled");
@@ -370,7 +373,10 @@ final class Archives {
 
         @Override public void setOperationResult(ExtractOperationResult result) throws SevenZipException {
             closeCurrent();
-            if (result != ExtractOperationResult.OK) failed = true;
+            if (result != ExtractOperationResult.OK) {
+                failed = true;
+                android.util.Log.w("AuraVault", "extract " + archive.getName() + " -> " + result + " after " + last);
+            }
         }
 
         @Override public void prepareOperation(ExtractAskMode mode) { }

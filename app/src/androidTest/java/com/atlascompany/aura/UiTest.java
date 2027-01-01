@@ -834,16 +834,26 @@ public class UiTest {
         }
         new File(pack, "nothing inside").mkdirs();
         java.util.concurrent.atomic.AtomicBoolean go = new java.util.concurrent.atomic.AtomicBoolean();
+        // Every kind is tried, and all the ones that fail are named together.
+        StringBuilder wrong = new StringBuilder();
         for (String type : new String[]{"zip", "7z"}) for (String password : new String[]{"", "secret"}) {
             String what = type + (password.isEmpty() ? "" : " locked");
             File out = new File(root, "exact-" + password + "." + type), back = new File(target, "back " + what);
-            Archives.pack(java.util.Collections.singletonList(pack), out, password, go, n -> { });
-            Archives.extract(out, back, password, go, n -> { });
-            for (int i = 0; i < names.length; i++)
-                assertArrayEquals(what + " " + names[i], java.nio.file.Files.readAllBytes(new File(pack, names[i]).toPath()),
-                        java.nio.file.Files.readAllBytes(new File(back, "exact/" + names[i]).toPath()));
-            assertTrue(what + " keeps the empty folder", new File(back, "exact/nothing inside").isDirectory());
+            try {
+                Archives.pack(java.util.Collections.singletonList(pack), out, password, go, n -> { });
+                Archives.extract(out, back, password, go, n -> { });
+                for (int i = 0; i < names.length; i++) {
+                    File there = new File(back, "exact/" + names[i]);
+                    if (!there.isFile() || !java.util.Arrays.equals(java.nio.file.Files.readAllBytes(new File(pack, names[i]).toPath()),
+                            java.nio.file.Files.readAllBytes(there.toPath()))) wrong.append(what).append(": ").append(names[i]).append("; ");
+                }
+                if (!new File(back, "exact/nothing inside").isDirectory()) wrong.append(what).append(": empty folder; ");
+            } catch (IOException e) {
+                android.util.Log.w("AuraVault", what, e);
+                wrong.append(what).append(": ").append(e.getMessage()).append("; ");
+            }
         }
+        assertEquals("", wrong.toString());
     }
 
     @Test public void disconnectingWhileItReconnectsNeverFreezes() throws Exception {
