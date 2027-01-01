@@ -35,7 +35,7 @@ public class SettingsActivity extends Activity {
 
     private void make(int y) {
         LinearLayout root = Ui.column(this);
-        root.setBackgroundColor(Ui.bg);
+        Ui.page(root);
         root.addView(Ui.header(this, L.t("SETTINGS")));
         scroll = new ScrollView(this);
         scroll.setVerticalScrollBarEnabled(false);

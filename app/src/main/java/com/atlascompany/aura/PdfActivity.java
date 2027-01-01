@@ -42,7 +42,7 @@ public class PdfActivity extends Activity {
             return;
         }
         LinearLayout root = Ui.column(this);
-        root.setBackgroundColor(Ui.bg);
+        Ui.page(root);
         LinearLayout bar = Ui.row(this);
         bar.addView(Ui.iconButton(this, R.drawable.ic_up, "Back", v -> finish()));
         TextView name = Ui.label(this, file.getName() + "  ·  " + pdf.getPageCount(), 15, Ui.text);

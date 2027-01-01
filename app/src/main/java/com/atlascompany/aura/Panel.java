@@ -527,7 +527,7 @@ final class Panel {
             File[] files = target.listFiles();
             List<Item> out = new ArrayList<>();
             if (files != null) for (File f : files) {
-                if (!hidden && f.getName().startsWith(".") && !target.equals(Places.trash())) continue;
+                if (!hidden && (f.getName().startsWith(".") || f.getName().equalsIgnoreCase(FolderIcons.SETTINGS)) && !target.equals(Places.trash())) continue;
                 Item i = item(f);
                 i.pinned = pins.contains(f.getPath());
                 out.add(i);

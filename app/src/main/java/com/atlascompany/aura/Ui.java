@@ -27,6 +27,10 @@ final class Ui {
         final int bg, surface, raised, text, subtext, line, style, accent;
         /** One color for each panel; the first is the theme's own. */
         final int[] panels;
+        /** The dark end of each panel's gradient; only the textured looks have it. */
+        int[] deep;
+
+        Theme rich(int... dark) { deep = dark; return this; }
 
         Theme(String name, boolean light, int style, int bg, int surface, int raised, int text, int subtext, int line, int accent,
               int second, int third, int fourth) {
@@ -36,12 +40,14 @@ final class Ui {
         }
     }
 
-    /** One dark look and one light look. */
+    /** The looks to choose from. */
     static final Theme[] THEMES = {
             new Theme("Midnight", false, R.style.Midnight, 0xFF0B1022, 0xFF141B36, 0xFF171F3F, 0xFFF4F6FF, 0xFFA9B2D0, 0xFF2B3560, 0xFF4FD2FF, 0xFFD9B46A, 0xFF62C6A2, 0xFFC98A5B),
             new Theme("Daylight", true, R.style.Daylight, 0xFFF7F8F9, 0xFFFFFFFF, 0xFFECEFF2, 0xFF1C2024, 0xFF66707A, 0xFFE2E6EA, 0xFF2D6AAD, 0xFF8A6512, 0xFF1F7F5F, 0xFFA85A2A),
             new Theme("Onyx", false, R.style.Onyx, 0xFF000000, 0xFF101114, 0xFF181A1F, 0xFFF2F2F0, 0xFFA2A6AE, 0xFF282B32, 0xFFD4AF6A, 0xFF6FB6E8, 0xFF62C6A2, 0xFFC98A5B),
             new Theme("Ivory", true, R.style.Ivory, 0xFFF6F1E7, 0xFFFFFCF5, 0xFFEDE6D7, 0xFF24201A, 0xFF6E665A, 0xFFE2D9C6, 0xFF1F4E79, 0xFF8A6512, 0xFF2F6F55, 0xFF9C4F2A),
+            new Theme("Carbon Red", false, R.style.CarbonRed, 0xFF0C0D10, 0xFF1B1D23, 0xFF1E2027, 0xFFF6F6F7, 0xFFA4A7B0, 0xFF2A2C34, 0xFFFF4D63, 0xFFC9D1DC, 0xFFFFB454, 0xFF7FC4E8)
+                    .rich(0xFFB20E29, 0xFF737F91, 0xFFB46710, 0xFF2B6893),
     };
 
     /** The colors of the panels follow the theme. */
@@ -54,6 +60,22 @@ final class Ui {
     static int folderBack(int color) { return light ? color : shade(color, -0.34f); }
 
     static Theme theme = THEMES[0];
+
+    static boolean rich() { return theme.deep != null; }
+
+    /** The dark end of a color's gradient. */
+    static int deep(int color) {
+        if (theme.deep != null) for (int i = 0; i < 4; i++) if (theme.panels[i] == color) return theme.deep[i];
+        return shade(color, -0.36f);
+    }
+
+    /** The background of a whole screen; a textured look lets the window's own show through. */
+    static void page(View v) {
+        if (rich()) v.setBackground(null);
+        else v.setBackgroundColor(bg);
+    }
+
+    static int statusColor() { return rich() ? 0 : bg; }
     static int bg, surface, raised, text, subtext, accent, line;
     static boolean light;
 
@@ -88,9 +110,10 @@ final class Ui {
         colors(a);
         a.setTheme(light ? R.style.AppLight : R.style.AppDark);
         a.getTheme().applyStyle(theme.style, true);
-        a.getWindow().setStatusBarColor(bg);
+        a.getWindow().setStatusBarColor(statusColor());
         a.getWindow().setNavigationBarColor(bg);
-        a.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(bg));
+        a.getWindow().setBackgroundDrawable(rich() ? new Backdrop(bg, a.getResources().getDisplayMetrics().density)
+                : new android.graphics.drawable.ColorDrawable(bg));
         int flags = 0;
         if (light) {
             flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
@@ -130,6 +153,16 @@ final class Ui {
         d.setColor(fill);
         d.setCornerRadius(dp(c, radius));
         if (stroke != 0) d.setStroke(dp(c, 1), stroke);
+        if (rich() && fill != 0) {
+            if (fill == surface || fill == raised) {
+                d.setOrientation(GradientDrawable.Orientation.TL_BR);
+                d.setColors(new int[]{shade(fill, 0.04f), shade(fill, -0.30f)});
+                if (stroke == 0) d.setStroke(dp(c, 1), 0x17FFFFFF);
+            } else for (int i = 0; i < 4; i++) if (fill == theme.panels[i]) {
+                d.setOrientation(GradientDrawable.Orientation.TL_BR);
+                d.setColors(new int[]{shade(fill, 0.04f), theme.deep[i]});
+            }
+        }
         return d;
     }
 
@@ -142,6 +175,15 @@ final class Ui {
     /** A flat panel with a hairline around it; the hairline takes the accent on the active one. */
     static void card(View v, boolean active) {
         v.setBackground(round(v.getContext(), bg, active ? alpha(accent, 0xB0) : line, 8));
+    }
+
+    /** A soft light of a color under a raised view, where the look calls for it. */
+    static void glow(View v, int color, boolean on) {
+        v.setElevation(on && rich() ? dp(v.getContext(), 9) : 0);
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            v.setOutlineAmbientShadowColor(color);
+            v.setOutlineSpotShadowColor(color);
+        }
     }
 
     static void ripple(View v, boolean borderless) {

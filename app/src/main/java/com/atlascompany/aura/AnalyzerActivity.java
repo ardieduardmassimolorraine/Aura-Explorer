@@ -143,7 +143,7 @@ public class AnalyzerActivity extends Activity {
         root = dir = Remote.is(new File(path)) ? Remote.folder(path) : new File(path);
 
         LinearLayout page = Ui.column(this);
-        page.setBackgroundColor(Ui.bg);
+        Ui.page(page);
         // The header is part of the list, so it scrolls away and leaves the room to the files.
         LinearLayout top = Ui.column(this);
         LinearLayout bar = Ui.header(this, L.t("STORAGE"));

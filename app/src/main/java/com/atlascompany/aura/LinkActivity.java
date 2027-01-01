@@ -34,7 +34,7 @@ public class LinkActivity extends Activity {
         Ui.apply(this);
         super.onCreate(state);
         ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(Ui.bg);
+        Ui.page(scroll);
         scroll.setFillViewport(true);
         LinearLayout page = Ui.column(this);
         scroll.addView(page);

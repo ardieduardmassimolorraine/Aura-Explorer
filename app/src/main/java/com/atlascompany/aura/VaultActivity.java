@@ -42,7 +42,7 @@ public class VaultActivity extends Activity {
         if (!Ui.prefs(this).getBoolean("vault_shots", false)) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         incoming = getIntent().getStringArrayListExtra("add");
         LinearLayout page = Ui.column(this);
-        page.setBackgroundColor(Ui.bg);
+        Ui.page(page);
         LinearLayout bar = Ui.header(this, L.t("VAULT"));
         ImageView lock = Ui.iconButton(this, R.drawable.ic_lock, "Lock", v -> {
             Vault.lock();
@@ -245,7 +245,11 @@ public class VaultActivity extends Activity {
         int[] count = new int[1];
         work(L.t("Moving to the Vault"), (key, cancel) -> {
             for (String p : paths) take(key, new File(p), cancel, count);
-        }, () -> say(L.f("Moved into the Vault: %d", count[0])));
+        }, () -> {
+            // Only how many: writing their names down would give away what was hidden.
+            History.add(this, L.f("Moved into the Vault: %d", count[0]), "", "");
+            say(L.f("Moved into the Vault: %d", count[0]));
+        });
     }
 
     private void take(byte[] key, File f, AtomicBoolean cancel, int[] count) throws Exception {

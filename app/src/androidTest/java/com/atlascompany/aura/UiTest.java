@@ -1274,6 +1274,40 @@ public class UiTest {
         assertTrue("carried in one go", waitFor(new File(target, "report.txt")));
     }
 
+    @Test public void aFolderKeepsItsOwnIconInsideItself() throws Exception {
+        Ui.prefs(app).edit().putInt("look", 4).remove("zoom").commit();
+        File projects = new File(root, "Projects");
+        File ini = new File(projects, "desktop.ini");
+        // As Windows would have left it: two bytes a letter, with a note of its own.
+        java.nio.file.Files.write(ini.toPath(), "\uFEFF[.ShellClassInfo]\r\nInfoTip=A\u00f1os\r\n".getBytes("UTF-16LE"));
+        android.graphics.Bitmap picture = android.graphics.Bitmap.createBitmap(300, 200, android.graphics.Bitmap.Config.ARGB_8888);
+        picture.eraseColor(0xFF2E9E6B);
+
+        FolderIcons.set(projects, picture);
+        File icon = FolderIcons.of(projects);
+        assertNotNull("the folder names its icon", icon);
+        android.graphics.Bitmap back = FolderIcons.load(icon);
+        assertNotNull("the phone can read the icon file", back);
+        assertEquals(256, back.getWidth());
+        String text = new String(java.nio.file.Files.readAllBytes(ini.toPath()), "UTF-16LE");
+        assertTrue(text, text.contains("InfoTip=A\u00f1os") && text.contains("IconResource=.aura-icon.ico,0"));
+
+        launch();
+        row("Projects");
+        SystemClock.sleep(1500);
+        assertNull("kept out of sight", device.findObject(By.text("desktop.ini")));
+        shot("A4-folder-icon");
+
+        File moved = new File(target, "Projects");
+        assertTrue(projects.renameTo(moved));
+        assertNotNull("the icon goes with the folder", FolderIcons.of(moved));
+
+        FolderIcons.remove(moved);
+        assertNull(FolderIcons.of(moved));
+        assertFalse(new File(moved, ".aura-icon.ico").exists());
+        assertTrue("what was not ours stays", new File(moved, "desktop.ini").exists());
+    }
+
     @Test public void themesAndSpanish() {
         for (int theme = 1; theme < Ui.THEMES.length; theme++) {
             Ui.prefs(app).edit().putInt("look", theme).commit();

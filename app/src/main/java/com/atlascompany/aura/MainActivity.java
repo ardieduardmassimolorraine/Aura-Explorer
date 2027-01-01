@@ -330,7 +330,7 @@ public class MainActivity extends Activity implements Panel.Host {
 
     private void build() {
         LinearLayout shell = Ui.row(this);
-        shell.setBackgroundColor(Ui.bg);
+        Ui.page(shell);
         shell.setBaselineAligned(false);
 
         // Lying down, the buttons move to a narrow strip on the side and the files get the whole height.
@@ -458,6 +458,7 @@ public class MainActivity extends Activity implements Panel.Host {
             add.setImageResource(R.drawable.ic_add);
             add.setColorFilter(Ui.on(color));
             add.setBackground(Ui.round(this, color, 0, 15));
+            Ui.glow(add, color, true);
             int p = Ui.dp(this, 10);
             add.setPadding(p, p, p, p);
             add.setContentDescription(L.t("New"));
@@ -526,7 +527,9 @@ public class MainActivity extends Activity implements Panel.Host {
         int color = panels[i].color;
         android.graphics.drawable.GradientDrawable d = Ui.round(this, on ? Ui.panelTint(i) : Ui.surface, 0, 18);
         d.setStroke(Ui.dp(this, on ? 2 : 1), on ? color : Ui.line);
+        if (on && Ui.rich()) d.setColor(androidx.core.graphics.ColorUtils.compositeColors(Ui.panelTint(i), Ui.surface));
         tabs[i].setBackground(d);
+        Ui.glow(tabs[i], color, on);
         tabNumbers[i].setTextColor(color);
         tabNames[i].setTextColor(Ui.alpha(Ui.text, 0xC8));
         tabs[i].setSelected(on);
@@ -540,7 +543,7 @@ public class MainActivity extends Activity implements Panel.Host {
     private void paintChrome() {
         title.setTextColor(Ui.text);
         subtitle.setTextColor(Ui.subtext);
-        getWindow().setStatusBarColor(Ui.bg);
+        getWindow().setStatusBarColor(Ui.statusColor());
         int flags = 0;
         if (lying()) flags = View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
         else if (Ui.light) {
@@ -894,7 +897,7 @@ public class MainActivity extends Activity implements Panel.Host {
             paintTab(i);
             // Side by side, a thin line shows which panel the buttons act on.
             if (wide()) {
-                panels[i].view.setBackground(Ui.round(this, Ui.bg, i == active ? Ui.alpha(panels[i].color, 0xB0) : Ui.line, 14));
+                panels[i].view.setBackground(Ui.round(this, Ui.rich() ? 0 : Ui.bg, i == active ? Ui.alpha(panels[i].color, 0xB0) : Ui.line, 14));
             }
         }
         title.setText(selecting ? L.f("%d selected", n) : "AURA EXPLORER");
@@ -1256,10 +1259,88 @@ public class MainActivity extends Activity implements Panel.Host {
                 });
             }
         }
+        boolean folders = true;
+        for (File f : sel) folders &= f.isDirectory();
+        if (folders) s.item(R.drawable.ic_palette, L.t("Folder icon"), () -> folderIcon(sel));
+        if (one && pictures) s.item(R.drawable.ic_folder, L.t("Use as icon of this folder"), () -> {
+            File parent = first.getParentFile();
+            if (parent != null) setIcon(java.util.Collections.singletonList(parent), android.net.Uri.fromFile(first));
+        });
         s.item(R.drawable.ic_folder, L.t("New folder with these"), () -> gather(sel));
         s.item(R.drawable.ic_share, L.t("Share"), () -> share(sel));
         s.item(R.drawable.ic_select_all, L.t("Select all"), () -> current().selectAll());
         s.show();
+    }
+
+    /** The folders waiting for the picture the person is choosing. */
+    private final List<File> iconFor = new ArrayList<>();
+    private static final int PICK_ICON = 41;
+
+    private void folderIcon(List<File> folders) {
+        new Sheet(this, L.t("Folder icon"))
+                .message(L.t("It is saved inside the folder, so it goes wherever the folder goes."))
+                .item(R.drawable.ic_image, L.t("Choose a picture"), () -> {
+                    iconFor.clear();
+                    iconFor.addAll(folders);
+                    Intent pick = new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE);
+                    try {
+                        startActivityForResult(pick, PICK_ICON);
+                    } catch (android.content.ActivityNotFoundException none) {
+                        toast("Could not set the icon");
+                    }
+                })
+                .item(R.drawable.ic_close, L.t("Remove icon"), () -> setIcon(folders, null))
+                .show();
+    }
+
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != PICK_ICON || result != RESULT_OK || data == null || data.getData() == null || iconFor.isEmpty()) return;
+        setIcon(new ArrayList<>(iconFor), data.getData());
+        iconFor.clear();
+    }
+
+    /** Gives the folders this picture, or takes their icon away when there is none. */
+    private void setIcon(List<File> folders, android.net.Uri picture) {
+        current().clearSelection();
+        android.content.Context app = getApplicationContext();
+        worker.execute(() -> {
+            String error = null;
+            try {
+                android.graphics.Bitmap b = null;
+                if (picture != null) {
+                    b = readPicture(picture);
+                    if (b == null) throw new IOException("Could not set the icon");
+                }
+                for (File folder : folders) {
+                    if (b == null) FolderIcons.remove(folder);
+                    else FolderIcons.set(folder, b);
+                    History.add(app, L.f(b == null ? "Icon removed from %s" : "Icon set on %s", folder.getName()), Places.name(folder.getParentFile()), "");
+                }
+            } catch (Exception | OutOfMemoryError e) {
+                error = "Could not set the icon";
+            }
+            final String message = error;
+            main.post(() -> {
+                if (isDestroyed()) return;
+                if (message != null) toast(message);
+                for (Panel p : panels) p.refresh();
+            });
+        });
+    }
+
+    private android.graphics.Bitmap readPicture(android.net.Uri from) throws IOException {
+        android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+        o.inJustDecodeBounds = true;
+        try (java.io.InputStream in = getContentResolver().openInputStream(from)) {
+            android.graphics.BitmapFactory.decodeStream(in, null, o);
+        }
+        o.inSampleSize = 1;
+        while (Math.min(o.outWidth, o.outHeight) / (o.inSampleSize * 2) >= 256) o.inSampleSize *= 2;
+        o.inJustDecodeBounds = false;
+        try (java.io.InputStream in = getContentResolver().openInputStream(from)) {
+            return android.graphics.BitmapFactory.decodeStream(in, null, o);
+        }
     }
 
     private void clip(List<File> files, boolean move) {
@@ -1603,6 +1684,7 @@ public class MainActivity extends Activity implements Panel.Host {
                 try { ok = folder ? f.mkdir() : f.createNewFile(); } catch (IOException ignored) { }
             }
             if (!ok) toast("Could not create it");
+            else History.add(this, L.f("Created %s", f.getName()), Places.name(f.getParentFile()), "");
             current().refresh();
             if (ok && !folder) Opener.screen(this, new Intent(this, EditorActivity.class).putExtra("path", f.getPath()));
         });

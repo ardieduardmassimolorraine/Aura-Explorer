@@ -117,7 +117,7 @@ public class EditorActivity extends Activity {
         wrap = note || Ui.prefs(this).getBoolean("wrap", true);
 
         LinearLayout root = Ui.column(this);
-        root.setBackgroundColor(Ui.bg);
+        Ui.page(root);
         LinearLayout bar = Ui.row(this);
         bar.addView(Ui.iconButton(this, note ? R.drawable.ic_back : R.drawable.ic_close, "Close", v -> onBackPressed()));
         LinearLayout names = Ui.column(this);
@@ -166,7 +166,7 @@ public class EditorActivity extends Activity {
         editor.setHintTextColor(Ui.alpha(Ui.subtext, 0x88));
         editor.setTextSize(size);
         editor.setGravity(Gravity.TOP);
-        editor.setBackgroundColor(Ui.bg);
+        Ui.page(editor);
         if (note) {
             editor.setHint(L.t("Write here…"));
             editor.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE

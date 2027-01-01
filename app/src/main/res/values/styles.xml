@@ -14,6 +14,7 @@
     <style name="Daylight"><item name="android:colorAccent">#2D6AAD</item></style>
     <style name="Onyx"><item name="android:colorAccent">#D4AF6A</item></style>
     <style name="Ivory"><item name="android:colorAccent">#1F4E79</item></style>
+    <style name="CarbonRed"><item name="android:colorAccent">#FF4D63</item></style>
     <style name="Nebula"><item name="android:colorAccent">#B79CFF</item></style>
     <style name="Mint"><item name="android:colorAccent">#1F7F5F</item></style>
 

@@ -27,7 +27,7 @@ public class AutomationsActivity extends Activity {
         Ui.apply(this);
         super.onCreate(state);
         LinearLayout page = Ui.column(this);
-        page.setBackgroundColor(Ui.bg);
+        Ui.page(page);
         page.addView(Ui.header(this, L.t("AUTOMATIONS")));
         box = Ui.column(this);
         ScrollView scroll = new ScrollView(this);

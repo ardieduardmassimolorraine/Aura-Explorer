@@ -110,7 +110,7 @@ public class CompareActivity extends Activity {
         if (state != null) tab = state.getInt("tab");
 
         LinearLayout page = Ui.column(this);
-        page.setBackgroundColor(Ui.bg);
+        Ui.page(page);
         LinearLayout bar = Ui.header(this, L.t("COMPARE"));
         bar.addView(Ui.iconButton(this, R.drawable.ic_refresh, "Refresh", v -> scan()));
         page.addView(bar);

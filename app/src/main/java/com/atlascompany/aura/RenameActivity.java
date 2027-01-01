@@ -45,7 +45,7 @@ public class RenameActivity extends Activity {
         files.sort((a, b) -> a.getName().compareToIgnoreCase(b.getName()));
 
         LinearLayout root = Ui.column(this);
-        root.setBackgroundColor(Ui.bg);
+        Ui.page(root);
         root.addView(Ui.header(this, L.f("RENAME %d ITEMS", files.size())));
 
         LinearLayout form = Ui.column(this);

@@ -19,7 +19,7 @@ public class HistoryActivity extends Activity {
 
     private void show() {
         LinearLayout page = Ui.column(this);
-        page.setBackgroundColor(Ui.bg);
+        Ui.page(page);
         LinearLayout bar = Ui.header(this, L.t("HISTORY"));
         List<History.Line> all = History.list(this);
         if (!all.isEmpty()) bar.addView(Ui.iconButton(this, R.drawable.ic_delete, "Clear history", v ->

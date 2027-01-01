@@ -63,7 +63,8 @@ final class Thumbs {
         Bitmap cached = CACHE.get(key);
         if (cached != null) {
             // A selected picture stays visible and only gains the check mark.
-            picture(v, cached);
+            if (dir) whole(v, cached);
+            else picture(v, cached);
             v.setForeground(selected ? FileIcon.check(panelColor) : null);
             return;
         }
@@ -72,9 +73,13 @@ final class Thumbs {
         v.setBackground(null);
         v.setScaleType(ImageView.ScaleType.FIT_CENTER);
         v.setImageDrawable(FileIcon.of(file, dir, panelColor, selected));
+        if (dir) {
+            if (!Remote.is(file)) ownIcon(v, file, key, selected, panelColor);
+            return;
+        }
         int kind = Ui.kind(file);
         boolean has = kind == Ui.IMAGE || kind == Ui.VIDEO || kind == Ui.APK || (kind == Ui.AUDIO && Build.VERSION.SDK_INT >= 29);
-        if (selected || dir || !has || Remote.is(file) || !Ui.prefs(c).getBoolean("thumbs", true)) return;
+        if (selected || !has || Remote.is(file) || !Ui.prefs(c).getBoolean("thumbs", true)) return;
         (kind == Ui.VIDEO ? VIDEOS : PICTURES).execute(() -> {
             if (!key.equals(v.getTag())) return;
             Bitmap b;
@@ -87,6 +92,35 @@ final class Thumbs {
             CACHE.put(key, b);
             MAIN.post(() -> { if (key.equals(v.getTag())) picture(v, b); });
         });
+    }
+
+    /** A folder that carries its own icon shows it in place of the plain one. */
+    private static void ownIcon(ImageView v, File folder, String key, boolean selected, int panelColor) {
+        PICTURES.execute(() -> {
+            if (!key.equals(v.getTag())) return;
+            File icon = FolderIcons.of(folder);
+            if (icon == null) return;
+            Bitmap b;
+            try {
+                b = FolderIcons.load(icon);
+            } catch (RuntimeException | OutOfMemoryError e) {
+                return;
+            }
+            if (b == null) return;
+            CACHE.put(key, b);
+            MAIN.post(() -> {
+                if (!key.equals(v.getTag())) return;
+                whole(v, b);
+                v.setForeground(selected ? FileIcon.check(panelColor) : null);
+            });
+        });
+    }
+
+    private static void whole(ImageView v, Bitmap b) {
+        v.setBackground(null);
+        v.setClipToOutline(false);
+        v.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        v.setImageBitmap(b);
     }
 
     /** A preview is made once and kept on disk, so the folder opens at once the next time. */

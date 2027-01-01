@@ -11,7 +11,7 @@ import java.util.List;
 
 /** What was done with files, kept on the phone so it can be looked up days later. */
 final class History {
-    private static final int KEPT = 500;
+    private static final int KEPT = 3000;
 
     static final class Line {
         final long when;

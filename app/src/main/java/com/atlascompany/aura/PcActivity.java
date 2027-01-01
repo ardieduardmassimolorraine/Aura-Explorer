@@ -59,7 +59,7 @@ public class PcActivity extends Activity {
         if (state != null) path = state.getString("path", "");
 
         LinearLayout root = Ui.column(this);
-        root.setBackgroundColor(Ui.bg);
+        Ui.page(root);
         root.addView(Ui.header(this, LinkSession.computer.isEmpty() ? L.t("PC FILES") : LinkSession.computer));
 
         LinearLayout top = Ui.row(this);

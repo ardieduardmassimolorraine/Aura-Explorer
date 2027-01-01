@@ -42,7 +42,7 @@ public class CategoryActivity extends Activity {
         sort = 0;
 
         LinearLayout root = Ui.column(this);
-        root.setBackgroundColor(Ui.bg);
+        Ui.page(root);
         LinearLayout bar = Ui.header(this, L.t(getIntent().getStringExtra("title")).toUpperCase());
         bar.addView(Ui.iconButton(this, R.drawable.ic_sort, "Sort by", v -> {
             String[] names = {"Newest", "Largest", "Name"};

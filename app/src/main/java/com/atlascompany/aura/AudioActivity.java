@@ -54,7 +54,7 @@ public class AudioActivity extends Activity {
         pending = state == null ? getIntent().getStringExtra("path") : null;
 
         LinearLayout root = Ui.column(this);
-        root.setBackgroundColor(Ui.bg);
+        Ui.page(root);
         root.addView(Ui.header(this, "AUDIO"));
 
         art = new ImageView(this);

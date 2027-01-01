@@ -49,7 +49,7 @@ public class HomeActivity extends Activity {
         super.onCreate(state);
         // Everything scrolls together, header included, so a phone lying down keeps its whole height.
         ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(Ui.bg);
+        Ui.page(scroll);
         scroll.setVerticalScrollBarEnabled(false);
         scroll.setFillViewport(true);
         LinearLayout page = Ui.column(this);

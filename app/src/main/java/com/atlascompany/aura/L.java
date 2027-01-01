@@ -276,6 +276,16 @@ final class L {
         add("The picture is too big for this phone", "La imagen es demasiado grande para este teléfono");
         add("Onyx", "Ónix");
         add("Ivory", "Marfil");
+        add("Carbon Red", "Carbono rojo");
+        add("Folder icon", "Icono de carpeta");
+        add("It is saved inside the folder, so it goes wherever the folder goes.", "Se guarda dentro de la carpeta, así va a donde vaya la carpeta.");
+        add("Choose a picture", "Elegir una imagen");
+        add("Remove icon", "Quitar icono");
+        add("Use as icon of this folder", "Usar como icono de esta carpeta");
+        add("Could not set the icon", "No se pudo poner el icono");
+        add("Icon set on %s", "Icono puesto en %s");
+        add("Icon removed from %s", "Icono quitado de %s");
+        add("Created %s", "Creado: %s");
         add("VAULT", "BÓVEDA");
         add("Vault", "Bóveda");
         add("Lock", "Bloquear");

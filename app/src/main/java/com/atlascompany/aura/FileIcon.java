@@ -96,6 +96,10 @@ final class FileIcon extends Drawable {
         path.lineTo(46, 30);
         path.lineTo(2, 30);
         path.close();
+        if (Ui.rich()) {
+            drawGlossyFolder(c);
+            return;
+        }
         fill(Ui.folderBack(color));
         c.drawPath(path, paint);
         int front = Ui.folderFront(color);
@@ -103,6 +107,21 @@ final class FileIcon extends Drawable {
         fill(front);
         paint.setShader(face);
         c.drawRoundRect(2, 15, 46, 44, 4.5f, 4.5f, paint);
+    }
+
+    /** The textured looks: a deep back, a front that runs from light to dark, and its own light below. */
+    private void drawGlossyFolder(Canvas c) {
+        int deep = Ui.deep(color);
+        fill(deep);
+        c.drawPath(path, paint);
+        if (face == null) face = new LinearGradient(6, 15, 34, 46, Ui.shade(color, 0.16f), deep, Shader.TileMode.CLAMP);
+        fill(color);
+        paint.setShader(face);
+        paint.setShadowLayer(3.2f, 0, 1.6f, Ui.alpha(color, 0x80));
+        c.drawRoundRect(2, 14, 46, 43, 5f, 5f, paint);
+        paint.clearShadowLayer();
+        outline(0x59FFFFFF, 0.8f);
+        c.drawLine(6.5f, 14.7f, 41.5f, 14.7f, paint);
     }
 
     /** A bound pad: rings across the top and ruled lines, so a note is known at a glance. */

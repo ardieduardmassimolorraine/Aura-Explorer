@@ -16,7 +16,9 @@ final class TasksSheet {
         Sheet sheet = new Sheet(a, L.t("Tasks"));
         LinearLayout box = Ui.column(a);
         sheet.view(box);
-        sheet.button(L.t("Clear finished"), false, Tasks::clearFinished).button(L.t("OK"), true, null);
+        sheet.button(L.t("Clear finished"), false, Tasks::clearFinished)
+                .button(L.t("History"), false, () -> Opener.screen(a, new android.content.Intent(a, HistoryActivity.class)))
+                .button(L.t("OK"), true, null);
         sheet.show();
         Handler main = new Handler(Looper.getMainLooper());
         Runnable tick = new Runnable() {

@@ -68,7 +68,7 @@ public class ArchiveActivity extends Activity {
         archive = new File(path);
 
         LinearLayout root = Ui.column(this);
-        root.setBackgroundColor(Ui.bg);
+        Ui.page(root);
         root.addView(Ui.header(this, archive.getName()));
 
         info = Ui.label(this, L.t("Reading…"), 12.5f, Ui.subtext);

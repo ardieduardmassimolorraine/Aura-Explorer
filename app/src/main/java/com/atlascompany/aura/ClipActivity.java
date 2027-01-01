@@ -19,7 +19,7 @@ public class ClipActivity extends Activity {
         Ui.apply(this);
         super.onCreate(state);
         LinearLayout page = Ui.column(this);
-        page.setBackgroundColor(Ui.bg);
+        Ui.page(page);
         LinearLayout bar = Ui.header(this, L.t("CLIPBOARD"));
         bar.addView(Ui.iconButton(this, R.drawable.ic_delete, "Clear clipboard list", v -> {
             Clips.clear(this);
