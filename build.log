@@ -1,0 +1,246 @@
+ok  the code can be read back
+ok  a wrong key gets nothing (No address answered)
+ok  and is not counted as a phone
+ok  both ends know each other
+ok  listing
+ok  download is identical
+ok  fingerprint worked out over there
+ok  upload never overwrites
+ok  upload is identical
+ok  new folder
+ok  rename
+ok  delete goes to the Trash
+ok  reading outside the storage (Not allowed)
+ok  listing outside the storage (Not allowed)
+ok  a name with a path in it (Invalid name)
+ok  deleting the whole storage (Not found)
+ok  changes when they are off (Changes are turned off on the other device)
+ok  reading still works, no half files left
+ok  cancelling an upload (Cancelled)
+ok  leaves nothing behind
+ok  browsing while the computer shares nothing (null)
+ok  the phone lists the computer, hidden files aside
+ok  phone downloads from the computer
+ok  phone uploads to the computer
+ok  phone renames on the computer
+ok  phone moves files on the computer
+ok  a folder cannot go inside itself (Cannot put a folder inside itself)
+ok  phone deletes into the computer's bin
+ok  hidden files stay private (Not allowed)
+ok  outside the shared folder (Not allowed)
+ok  text where none is taken (This device takes no text)
+ok  text travels both ways
+ok  after the phone leaves (The phone disconnected)
+ok  the computer notices
+ok  browsing ends with the link (The computer disconnected)
+ok  a paired phone comes back with the old code
+ok  find and replace keeps the extension
+ok  expressions with groups
+ok  numbering and lower case: holiday 002.jpg
+ok  applied
+ok  two names can swap
+ok  repeated names are refused
+ok  taken names are refused
+ok  nothing changes when one name is bad (Some names cannot be used)
+ok  all or nothing
+LINK OK
+ok  the computer tells its addresses
+ok  a closed port is explained
+ok  first copy brings everything
+ok  names and folders arrive
+ok  a big file arrives whole
+ok  an empty folder arrives
+ok  nothing is copied twice
+ok  a change there comes here
+ok  the replaced file is in the trash
+ok  a change here goes there
+ok  a new folder goes there
+ok  the computer's old file is in its trash
+ok  no spare copy is left
+ok  and then it rests
+ok  a change on both sides is noticed
+ok  both are kept on both sides
+ok  deleting on one side keeps the other side
+ok  and what was deleted does not come back
+ok  still not after another round
+    problem: This name is not allowed on the computer: what?.txt
+ok  a name Windows refuses is reported, not sent
+ok  a folder that is not there changes nothing
+SyncTest: 21 checks passed
+SAFETY OK: 40 checks, 9 files
+TAGS OK: 31 checks
+Note: app/src/main/java/com/atlascompany/aura/Cloud.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+ok  the sign-in page asks with a challenge
+ok  the code becomes a lasting token
+ok  Dropbox gets every byte, in pieces
+ok  odd names are written safely and nothing is replaced
+ok  Google's code is read
+ok  waits until allowed
+ok  Drive gets every byte
+ok  a refusal is reported
+CloudTest: 8 checks passed
+Starting a Gradle Daemon (subsequent builds will be faster)
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :app:generateDebugBuildConfig
+> Task :app:javaPreCompileDebug
+> Task :app:generateDebugResValues
+> Task :app:checkDebugAarMetadata
+> Task :app:mapDebugSourceSetPaths
+> Task :app:generateDebugResources
+> Task :app:packageDebugResources
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDebug
+> Task :app:mergeDebugResources
+> Task :app:parseDebugLocalResources
+> Task :app:processDebugMainManifest
+> Task :app:processDebugManifest
+> Task :app:mergeDebugShaders
+> Task :app:compileDebugShaders NO-SOURCE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:mergeDebugAssets
+> Task :app:processDebugManifestForPackage
+> Task :app:compressDebugAssets
+> Task :app:desugarDebugFileDependencies
+> Task :app:processDebugJavaRes NO-SOURCE
+> Task :app:mergeDebugJniLibFolders
+> Task :app:checkDebugDuplicateClasses
+> Task :app:processDebugResources
+> Task :app:mergeDebugNativeLibs
+> Task :app:mergeDebugJavaResource
+> Task :app:mergeExtDexDebug
+
+> Task :app:compileDebugJavaWithJavac
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+
+> Task :app:dexBuilderDebug
+> Task :app:mergeDebugGlobalSynthetics
+> Task :app:mergeLibDexDebug
+> Task :app:validateSigningDebug
+> Task :app:writeDebugAppMetadata
+> Task :app:writeDebugSigningConfigVersions
+
+> Task :app:stripDebugDebugSymbols
+Unable to strip the following libraries, packaging them as they are: lib7-Zip-JBinding.so. Run with --info option to learn more.
+
+> Task :app:mergeProjectDexDebug
+> Task :app:packageDebug
+> Task :app:createDebugApkListingFileRedirect
+> Task :app:assembleDebug
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1798895865990.json
+[Incubating] Problems report is available at: file:///home/runner/work/Aura-Explorer/Aura-Explorer/build/reports/problems/problems-report.html
+
+BUILD SUCCESSFUL in 25s
+35 actionable tasks: 35 executed
+signed with 3ba9477edb1d7db6f84f4c6f9a8383a1dde899c1013bd9d1a296213a2e78a14a
+total 43664
+-rw-r--r-- 1 runner runner 2500891 Jan  2 13:18 aes.zip
+-rw-r--r-- 1 runner runner 1500232 Jan  2 13:18 broken.rar
+-rw-r--r-- 1 runner runner 2500741 Jan  2 13:18 broken.zip
+-rw-r--r-- 1 runner runner  303659 Jan  2 13:18 clip.mp4
+-rw-r--r-- 1 runner runner     561 Jan  2 13:18 doc.pdf
+-rw-r--r-- 1 runner runner 2500513 Jan  2 13:18 enc.7z
+-rw-r--r-- 1 runner runner 2505646 Jan  2 13:18 headers.rar
+-rw-r--r-- 1 runner runner 2500777 Jan  2 13:18 legacy.zip
+-rw-r--r-- 1 runner runner     245 Jan  2 13:18 manifest.sha256
+-rw-r--r-- 1 runner runner 2505332 Jan  2 13:18 pass.rar
+-rw-r--r-- 1 runner runner   25841 Jan  2 13:18 photo.jpg
+-rw-r--r-- 1 runner runner   25914 Jan  2 13:18 photo2.jpg
+-rw-r--r-- 1 runner runner 2500445 Jan  2 13:18 plain.7z
+-rw-r--r-- 1 runner runner 2500387 Jan  2 13:18 plain.rar
+-rw-r--r-- 1 runner runner 2500340 Jan  2 13:18 rar4.rar
+-rw-r--r-- 1 runner runner 2506825 Jan  2 13:18 rar4pass.rar
+-rw-r--r-- 1 runner runner     239 Jan  2 13:18 slip.zip
+-rw-r--r-- 1 runner runner 2505106 Jan  2 13:18 solid.rar
+-rw-r--r-- 1 runner runner  240603 Jan  2 13:18 song.mp3
+-rw-r--r-- 1 runner runner 1048576 Jan  2 13:18 split.part1.rar
+-rw-r--r-- 1 runner runner 1048576 Jan  2 13:18 split.part2.rar
+-rw-r--r-- 1 runner runner  408282 Jan  2 13:18 split.part3.rar
+-rw-r--r-- 1 runner runner 2500918 Jan  2 13:18 targz.bin
+-rw-r--r-- 1 runner runner 2508800 Jan  2 13:18 tree.tar
+-rw-r--r-- 1 runner runner 2513079 Jan  2 13:18 tree.tar.bz2
+-rw-r--r-- 1 runner runner 2501520 Jan  2 13:18 tree.tar.xz
+-rw-r--r-- 1 runner runner 2500741 Jan  2 13:18 tree.zip
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :app:generateDebugBuildConfig UP-TO-DATE
+> Task :app:javaPreCompileDebug UP-TO-DATE
+> Task :app:checkDebugAarMetadata UP-TO-DATE
+> Task :app:generateDebugResValues UP-TO-DATE
+> Task :app:mapDebugSourceSetPaths UP-TO-DATE
+> Task :app:generateDebugResources UP-TO-DATE
+> Task :app:mergeDebugResources UP-TO-DATE
+> Task :app:packageDebugResources UP-TO-DATE
+> Task :app:parseDebugLocalResources UP-TO-DATE
+> Task :app:createDebugCompatibleScreenManifests UP-TO-DATE
+> Task :app:extractDeepLinksDebug UP-TO-DATE
+> Task :app:processDebugMainManifest UP-TO-DATE
+> Task :app:processDebugManifest UP-TO-DATE
+> Task :app:processDebugManifestForPackage UP-TO-DATE
+> Task :app:processDebugResources UP-TO-DATE
+> Task :app:compileDebugJavaWithJavac UP-TO-DATE
+> Task :app:mergeDebugShaders UP-TO-DATE
+> Task :app:compileDebugShaders NO-SOURCE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:mergeDebugAssets UP-TO-DATE
+> Task :app:compressDebugAssets UP-TO-DATE
+> Task :app:desugarDebugFileDependencies UP-TO-DATE
+> Task :app:dexBuilderDebug UP-TO-DATE
+> Task :app:mergeDebugGlobalSynthetics UP-TO-DATE
+> Task :app:processDebugJavaRes NO-SOURCE
+> Task :app:mergeDebugJavaResource UP-TO-DATE
+> Task :app:checkDebugDuplicateClasses UP-TO-DATE
+> Task :app:mergeExtDexDebug UP-TO-DATE
+> Task :app:mergeLibDexDebug UP-TO-DATE
+> Task :app:mergeProjectDexDebug UP-TO-DATE
+> Task :app:mergeDebugJniLibFolders UP-TO-DATE
+> Task :app:mergeDebugNativeLibs UP-TO-DATE
+> Task :app:stripDebugDebugSymbols UP-TO-DATE
+> Task :app:validateSigningDebug UP-TO-DATE
+> Task :app:writeDebugAppMetadata UP-TO-DATE
+> Task :app:writeDebugSigningConfigVersions UP-TO-DATE
+> Task :app:preDebugAndroidTestBuild SKIPPED
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:processDebugAndroidTestManifest
+> Task :app:generateDebugAndroidTestBuildConfig
+> Task :app:javaPreCompileDebugAndroidTest
+> Task :app:checkDebugAndroidTestAarMetadata
+> Task :app:generateDebugAndroidTestResValues
+> Task :app:mapDebugAndroidTestSourceSetPaths
+> Task :app:generateDebugAndroidTestResources
+> Task :app:mergeDebugAndroidTestResources
+> Task :app:mergeDebugAndroidTestShaders
+> Task :app:compileDebugAndroidTestShaders NO-SOURCE
+> Task :app:generateDebugAndroidTestAssets UP-TO-DATE
+> Task :app:mergeDebugAndroidTestAssets
+> Task :app:processDebugAndroidTestResources
+> Task :app:packageDebug
+> Task :app:createDebugApkListingFileRedirect UP-TO-DATE
+> Task :app:assembleDebug
+> Task :app:compileDebugAndroidTestJavaWithJavac
+> Task :app:desugarDebugAndroidTestFileDependencies
+> Task :app:compressDebugAndroidTestAssets
+> Task :app:dexBuilderDebugAndroidTest
+> Task :app:processDebugAndroidTestJavaRes NO-SOURCE
+> Task :app:mergeDebugAndroidTestGlobalSynthetics
+> Task :app:checkDebugAndroidTestDuplicateClasses
+> Task :app:mergeDebugAndroidTestJniLibFolders
+> Task :app:mergeDebugAndroidTestJavaResource
+> Task :app:mergeDebugAndroidTestNativeLibs NO-SOURCE
+> Task :app:mergeLibDexDebugAndroidTest
+> Task :app:stripDebugAndroidTestDebugSymbols NO-SOURCE
+> Task :app:validateSigningDebugAndroidTest
+> Task :app:mergeProjectDexDebugAndroidTest
+> Task :app:writeDebugAndroidTestSigningConfigVersions
+> Task :app:mergeExtDexDebugAndroidTest
+> Task :app:packageDebugAndroidTest
+> Task :app:createDebugAndroidTestApkListingFileRedirect
+> Task :app:assembleDebugAndroidTest
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_6-1798895913253.json
+
+BUILD SUCCESSFUL in 3s
+62 actionable tasks: 28 executed, 34 up-to-date
