@@ -93,6 +93,19 @@ public class SettingsActivity extends Activity {
             }
         });
 
+        section("Cloud");
+        java.util.List<String> on = CloudAccounts.connected(this);
+        action(on.contains(CloudAccounts.DROPBOX) ? "Disconnect Dropbox" : "Connect Dropbox", () -> CloudAccounts.dropbox(this, this::rebuild));
+        action(on.contains(CloudAccounts.DRIVE) ? "Disconnect Google Drive" : "Connect Google Drive", () -> CloudAccounts.drive(this, this::rebuild));
+        if (!on.isEmpty()) {
+            android.widget.CheckBox auto = new android.widget.CheckBox(this);
+            auto.setText(L.t("Also upload automatic backups"));
+            auto.setTextColor(Ui.text);
+            auto.setChecked(Ui.prefs(this).getBoolean("cloud_auto", false));
+            auto.setOnCheckedChangeListener((v, checked) -> Ui.prefs(this).edit().putBoolean("cloud_auto", checked).apply());
+            card.addView(auto);
+        }
+
         section("About");
         TextView about = Ui.label(this, "Aura Explorer " + BuildConfig.VERSION_NAME + "\nAtlas Company  ·  "
                 + L.t("Free, with everything included"), 13, Ui.subtext);

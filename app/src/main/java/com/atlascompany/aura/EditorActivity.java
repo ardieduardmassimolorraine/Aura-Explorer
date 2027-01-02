@@ -272,6 +272,7 @@ public class EditorActivity extends Activity {
             return;
         }
         History.add(this, L.f("Renamed %s", file.getName()), to.getName(), "");
+        Places.moved(this, file, to);
         file = to;
         stamp = file.lastModified();
     }

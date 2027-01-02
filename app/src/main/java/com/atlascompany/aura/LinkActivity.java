@@ -53,13 +53,16 @@ public class LinkActivity extends Activity {
         super.onResume();
         LinkSession.watcher = this::show;
         HostSession.watcher = this::show;
+        KeptFolders.watcher = this::show;
         LinkSession.poke();
+        KeptFolders.wake(this);
         show();
     }
 
     @Override protected void onPause() {
         LinkSession.watcher = null;
         HostSession.watcher = null;
+        KeptFolders.watcher = null;
         super.onPause();
     }
 
@@ -67,6 +70,7 @@ public class LinkActivity extends Activity {
         HostSession.refresh();
         box.removeAllViews();
         link();
+        kept();
         host();
         boolean on = LinkSession.state == LinkSession.CONNECTED || HostSession.running();
         if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -88,6 +92,7 @@ public class LinkActivity extends Activity {
             box.addView(allow);
             button(L.f("Show %s in a panel", LinkSession.computer), true, v -> Opener.goTo(this, "goto", Remote.root(Devices.LINK)));
             button(L.t("Browse in one list"), false, v -> startActivity(new Intent(this, PcActivity.class)));
+            button(L.t("Keep a folder on this phone"), false, v -> chooseFolder(""));
             button(L.t("Disconnect"), false, v -> LinkSession.disconnect());
             return;
         }
@@ -95,6 +100,8 @@ public class LinkActivity extends Activity {
             text(L.f("Waiting for %s to come back…", LinkSession.computer), 18, Ui.text);
             text(L.t("Check that both are on the same Wi-Fi and Aura is open there. It reconnects by itself."), 13, Ui.subtext);
             button(L.f("Show %s in a panel", LinkSession.computer), true, v -> Opener.goTo(this, "goto", Remote.root(Devices.LINK)));
+            if (!LinkSession.trouble.isEmpty()) text(LinkSession.trouble, 13, 0xFFD4605C);
+            button(L.t("Add the computer's address"), false, v -> address());
             button(L.t("Disconnect"), false, v -> LinkSession.disconnect());
             button(L.t("Forget this device"), false, v -> LinkSession.forget(this));
             return;
@@ -110,6 +117,7 @@ public class LinkActivity extends Activity {
         LinkCode known = LinkSession.paired(this);
         if (known != null) {
             button(L.f("Connect to %s again", known.name), true, v -> LinkSession.connect(this, known));
+            button(L.t("Add the computer's address"), false, v -> address());
             button(L.t("Forget this device"), false, v -> {
                 LinkSession.forget(this);
                 show();
@@ -118,6 +126,66 @@ public class LinkActivity extends Activity {
         button(L.t("Scan QR code"), known == null, v -> scan());
         button(L.t("Paste code"), false, v -> paste());
         text(L.f("Get the Windows program on your computer at %s", WINDOWS_PAGE), 12, Ui.subtext);
+    }
+
+    private void address() {
+        Sheet.input(this, L.t("Address of the computer (Tailscale shows it)"), "", false, value -> {
+            String at = value.trim();
+            if (at.matches("[A-Za-z0-9][A-Za-z0-9.-]*")) LinkSession.addAddress(this, at);
+            else Toast.makeText(this, L.t("That is not an address"), Toast.LENGTH_LONG).show();
+        });
+    }
+
+    private void kept() {
+        java.util.List<KeptFolders.Folder> all = KeptFolders.list(this);
+        if (all.isEmpty()) return;
+        View rule = Ui.divider(this);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Math.max(1, Ui.dp(this, 1)));
+        lp.setMargins(0, Ui.dp(this, 22), 0, Ui.dp(this, 10));
+        box.addView(rule, lp);
+        text(L.t("Kept on this phone"), 18, Ui.text);
+        for (KeptFolders.Folder f : all) {
+            String name = new java.io.File(f.local).getName();
+            text(name + "   ·   " + f.computer, 15, Ui.text);
+            text(KeptFolders.status(f), 12, Ui.subtext);
+            button(L.f("Open %s", name), false, v -> {
+                java.io.File folder = new java.io.File(f.local);
+                if (!folder.isDirectory()) folder.mkdirs();
+                Opener.goTo(this, "goto", folder);
+            });
+            button(L.f("Stop keeping %s", name), false, v -> new Sheet(this, L.f("Stop keeping %s", name))
+                    .message(L.t("The copies stay on this phone and on the computer."))
+                    .button(L.t("Cancel"), false, null)
+                    .button(L.t("OK"), true, () -> { KeptFolders.remove(this, f); show(); }).show());
+        }
+    }
+
+    /** Walks the computer's folders until one is chosen. */
+    private void chooseFolder(String at) {
+        new Thread(() -> {
+            try {
+                java.util.List<String> names = new java.util.ArrayList<>();
+                for (com.atlascompany.aura.link.Requester.Item i : LinkSession.browser().list(at).items)
+                    if (i.folder) names.add(i.name);
+                java.util.Collections.sort(names, String.CASE_INSENSITIVE_ORDER);
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    Sheet s = new Sheet(this, at.isEmpty() ? L.t("Choose a folder") : at);
+                    for (String name : names)
+                        s.item(R.drawable.ic_folder, name, () -> chooseFolder(at.isEmpty() ? name : at + "/" + name));
+                    if (!at.isEmpty()) s.button(L.t("Keep this folder"), true, () -> keep(at));
+                    s.button(L.t("Cancel"), false, null).show();
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> Toast.makeText(this, e.getMessage(), Toast.LENGTH_LONG).show());
+            }
+        }).start();
+    }
+
+    private void keep(String remote) {
+        String wrong = KeptFolders.add(this, remote);
+        if (wrong != null) Toast.makeText(this, L.t(wrong), Toast.LENGTH_LONG).show();
+        show();
     }
 
     /** Another phone joins this one. */

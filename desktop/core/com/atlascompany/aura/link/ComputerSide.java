@@ -21,6 +21,9 @@ public final class ComputerSide extends Requester implements Closeable {
         void phone(String name);
     }
 
+    /** Every address this device has right now; null when it does not tell. */
+    public volatile java.util.function.Supplier<List<String>> addresses;
+
     private final byte[] key;
     private Beacon beacon;
     private final ServerSocket server;
@@ -132,7 +135,10 @@ public final class ComputerSide extends Requester implements Closeable {
         try {
             socket.setSoTimeout(0);
             w.send(name.getBytes(StandardCharsets.UTF_8));
-            while (!closed) w.send(files.answer(w.receive()));
+            while (!closed) {
+                byte[] request = w.receive();
+                w.send(request.length == 1 && request[0] == Request.ADDRESSES && addresses != null ? where() : files.answer(request));
+            }
         } finally {
             w.close();
             synchronized (this) {
@@ -141,6 +147,16 @@ public final class ComputerSide extends Requester implements Closeable {
                 if (browsing.isEmpty()) files.drop();
             }
         }
+    }
+
+    private byte[] where() throws IOException {
+        List<String> all = addresses.get();
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        DataOutputStream out = new DataOutputStream(bytes);
+        out.writeByte(Request.OK);
+        out.writeInt(all.size());
+        for (String one : all) out.writeUTF(one);
+        return bytes.toByteArray();
     }
 
     private synchronized void closeBrowsing() {

@@ -942,6 +942,10 @@ final class Panel {
                 h.info.setText(i.dir ? (i.count == 1 && !Remote.is(i.file) ? Ui.items(1) : weight.split("  ·  ")[weight.split("  ·  ").length - 1]) : weight);
                 h.when.setText(i.modified <= 0 ? "" : new java.text.SimpleDateFormat("dd/MM/yy", java.util.Locale.ROOT).format(new java.util.Date(i.modified)));
             } else h.info.setText(weight + "  ·  " + Ui.date(ctx, i.modified));
+            if (!grid && !searching && !Remote.is(i.file)) {
+                java.util.List<String> tags = FileTags.of(i.file);
+                if (!tags.isEmpty()) h.info.setText(android.text.TextUtils.join(", ", tags) + "  ·  " + h.info.getText());
+            }
             boolean marked = sel || i.file.equals(hover) || flashing.contains(i.file.getName());
             if (grid) {
                 android.graphics.drawable.GradientDrawable card = Ui.round(ctx, Ui.surface, 0, 20);

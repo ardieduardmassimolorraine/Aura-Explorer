@@ -43,7 +43,8 @@ public class CategoryActivity extends Activity {
 
         LinearLayout root = Ui.column(this);
         Ui.page(root);
-        LinearLayout bar = Ui.header(this, L.t(getIntent().getStringExtra("title")).toUpperCase());
+        String tag = getIntent().getStringExtra("tag");
+        LinearLayout bar = Ui.header(this, (tag != null ? tag : L.t(getIntent().getStringExtra("title"))).toUpperCase());
         bar.addView(Ui.iconButton(this, R.drawable.ic_sort, "Sort by", v -> {
             String[] names = {"Newest", "Largest", "Name"};
             Sheet s = new Sheet(this, L.t("Sort by"));
@@ -79,6 +80,13 @@ public class CategoryActivity extends Activity {
     }
 
     private void load() {
+        String tag = getIntent().getStringExtra("tag");
+        if (tag != null) {
+            rows.clear();
+            for (File f : FileTags.with(tag)) rows.add(new Index.Entry(f, f.isDirectory() ? 0 : f.length(), f.lastModified()));
+            sortRows();
+            return;
+        }
         io.execute(() -> {
             show(Index.quick(this));
             List<Index.Entry> scanned = Index.scan(this);
@@ -160,7 +168,8 @@ public class CategoryActivity extends Activity {
                 ((TextView) texts.getChildAt(1)).setText(Ui.size(e.size) + "  ·  " + Ui.date(CategoryActivity.this, e.modified));
             }
             row.setOnClickListener(v -> {
-                if (Ui.isArchive(e.file)) Opener.goTo(CategoryActivity.this, "extract", e.file);
+                if (e.file.isDirectory()) Opener.goTo(CategoryActivity.this, "goto", e.file);
+                else if (Ui.isArchive(e.file)) Opener.goTo(CategoryActivity.this, "extract", e.file);
                 else Opener.open(CategoryActivity.this, e.file);
             });
             row.setOnLongClickListener(v -> { options(e.file); return true; });

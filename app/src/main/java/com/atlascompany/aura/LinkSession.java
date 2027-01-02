@@ -37,6 +37,8 @@ final class LinkSession {
     private static PhoneBrowser browser;
     /** Raised to make an older keeper thread give up. */
     private static volatile int generation;
+    /** Why the last attempt failed, for the Connect screen. */
+    static volatile String trouble = "";
 
     /** A second line to the same computer, for looking at its files. Not for the main thread. */
     static PhoneBrowser browser() throws Exception {
@@ -129,6 +131,10 @@ final class LinkSession {
         int failures = 0;
         while (!stale(mine)) {
             PhoneSide line = null;
+            synchronized (LinkSession.class) {
+                if (mine != generation) return;
+                if (last != null) at = last;
+            }
             try {
                 line = new PhoneSide(Places.home(), file ->
                         MediaScannerConnection.scanFile(app, new String[]{file.getPath()}, null, null));
@@ -147,9 +153,12 @@ final class LinkSession {
                     Ui.prefs(app).edit().putString("paired", at.toString()).apply();
                     computer = line.computer();
                     error = "";
+                    trouble = "";
                     state = CONNECTED;
                 }
                 tell();
+                learnAddresses(mine);
+                KeptFolders.wake(app);
                 ever = true;
                 failures = 0;
                 line.serve();
@@ -160,13 +169,14 @@ final class LinkSession {
                         side = null;
                         state = OFF;
                         computer = "";
-                        error = L.t("Could not connect. Check that both are on the same Wi-Fi and that Windows allowed it.");
+                        error = explain(e);
                         Ui.prefs(app).edit().putBoolean("link_on", false).apply();
                     }
                     tell();
                     return;
                 }
                 failures++;
+                trouble = explain(e);
             } finally {
                 if (line != null) line.close();
             }
@@ -187,6 +197,10 @@ final class LinkSession {
                     hosts.remove(found.getAddress().getHostAddress());
                     hosts.add(0, found.getAddress().getHostAddress());
                     at = new LinkCode(hosts, found.getPort(), at.key, at.name);
+                    synchronized (LinkSession.class) {
+                        if (mine != generation) return;
+                        last = at;
+                    }
                 }
             }
             synchronized (PAUSE) {
@@ -198,6 +212,50 @@ final class LinkSession {
                 }
             }
         }
+    }
+
+    private static String explain(Exception e) {
+        StringBuilder out = new StringBuilder(L.t("Could not connect. Aura must be open on the computer."));
+        if (!(e instanceof PhoneSide.Unreachable)) return out.toString();
+        PhoneSide.Unreachable u = (PhoneSide.Unreachable) e;
+        String[] why = {"no answer: another network, or the Windows firewall", "answered, but Aura is not open there",
+                "the code is old: scan it again", "could not be reached from this network"};
+        for (int i = 0; i < u.hosts.size(); i++) out.append("\n").append(u.hosts.get(i)).append(": ").append(L.t(why[u.why.get(i)]));
+        return out.toString();
+    }
+
+    /** Keeps every address the computer has, so that it is also found from another network. */
+    private static void learnAddresses(int mine) {
+        Thread asking = new Thread(() -> {
+            try {
+                List<String> told = browser().addresses();
+                synchronized (LinkSession.class) {
+                    if (mine != generation || last == null || told.isEmpty()) return;
+                    java.util.LinkedHashSet<String> all = new java.util.LinkedHashSet<>();
+                    all.add(last.hosts.get(0));
+                    all.addAll(told);
+                    all.addAll(last.hosts);
+                    List<String> hosts = new ArrayList<>(all);
+                    while (hosts.size() > 8) hosts.remove(hosts.size() - 1);
+                    last = new LinkCode(hosts, last.port, last.key, last.name);
+                    Ui.prefs(app).edit().putString("paired", last.toString()).apply();
+                }
+            } catch (Exception older) {
+                // An older program, or browsing is off: the addresses in the code still work.
+            }
+        });
+        asking.setDaemon(true);
+        asking.start();
+    }
+
+    /** An address typed by the person, such as the one Tailscale shows for the computer. */
+    static void addAddress(Context c, String address) {
+        LinkCode code = paired(c);
+        if (code == null) return;
+        List<String> hosts = new ArrayList<>(code.hosts);
+        hosts.remove(address);
+        hosts.add(0, address);
+        connect(c, new LinkCode(hosts, code.port, code.key, code.name));
     }
 
     /** Tries again at once, for when the user is looking. */

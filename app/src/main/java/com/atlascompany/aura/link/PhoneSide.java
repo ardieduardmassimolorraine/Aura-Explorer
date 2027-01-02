@@ -7,6 +7,8 @@ import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
+import java.util.ArrayList;
+import java.util.List;
 
 /** The phone's end of the link: connects to the computer and answers what it asks about the files. */
 public final class PhoneSide implements Closeable {
@@ -31,13 +33,25 @@ public final class PhoneSide implements Closeable {
     /** The address that answered, for opening a second line to the same computer. */
     public String host() { return host; }
 
+    /** Nobody answered; says what happened at each address. */
+    public static final class Unreachable extends IOException {
+        private static final long serialVersionUID = 1L;
+        public static final int SILENT = 0, REFUSED = 1, OTHER_CODE = 2, FAILED = 3;
+        public final List<String> hosts = new ArrayList<>();
+        public final List<Integer> why = new ArrayList<>();
+
+        Unreachable() { super("No address answered"); }
+    }
+
     /** Tries each address in the code until one answers, then proves both sides know the key. */
     public void connect(LinkCode code, String myName) throws IOException, GeneralSecurityException {
-        IOException last = new IOException("No address");
+        Unreachable nobody = new Unreachable();
         for (String address : code.hosts) {
             Socket socket = new Socket();
+            boolean reached = false;
             try {
                 socket.connect(new InetSocketAddress(address, code.port), 3500);
+                reached = true;
                 socket.setSoTimeout(8000);
                 Wire w = Wire.phone(socket, code.key);
                 w.send(myName.getBytes(StandardCharsets.UTF_8));
@@ -55,10 +69,15 @@ public final class PhoneSide implements Closeable {
                 return;
             } catch (IOException e) {
                 socket.close();
-                last = e;
+                if (closed) throw e;
+                nobody.hosts.add(address);
+                // Reached but hung up at the proof: something else listens there, or the code is old.
+                nobody.why.add(reached ? e instanceof java.net.SocketTimeoutException ? Unreachable.FAILED : Unreachable.OTHER_CODE
+                        : e instanceof java.net.SocketTimeoutException ? Unreachable.SILENT
+                        : e instanceof java.net.ConnectException ? Unreachable.REFUSED : Unreachable.FAILED);
             }
         }
-        throw last;
+        throw nobody;
     }
 
     /** Answers until the line drops or close() is called. */

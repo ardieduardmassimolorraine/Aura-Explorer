@@ -26,7 +26,7 @@ final class Backup {
     private static final java.util.Set<String> KEPT = new HashSet<>(Arrays.asList(
             "look", "lang", "zoom", "columns", "panels", "start", "drop", "ask_transfer", "hidden", "folder_sizes",
             "thumbs", "builtin", "anim", "pins", "places", "workspaces", "rules", "templates", "wrap", "note_size",
-            "text_size", "sort"));
+            "text_size", "sort", "tags"));
 
     private static boolean kept(String key) { return KEPT.contains(key) || key.startsWith("sort:"); }
 

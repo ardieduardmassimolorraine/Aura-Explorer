@@ -117,6 +117,7 @@ final class Places {
 
     /** A renamed or moved folder keeps its place. */
     static void moved(Context c, File from, File to) {
+        FileTags.moved(from, to);
         List<Place> all = list(c);
         int i = indexOf(all, from);
         if (i < 0) return;

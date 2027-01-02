@@ -24,6 +24,8 @@ public class App extends Application {
     @Override public void onCreate() {
         super.onCreate();
         guardVault();
+        FileTags.start(this);
+        FileOps.moves = FileTags::moved;
         com.atlascompany.aura.link.FileServer.clipboard = (from, text) -> Clips.receive(this, from, text);
         Thread.UncaughtExceptionHandler system = Thread.getDefaultUncaughtExceptionHandler();
         Thread.setDefaultUncaughtExceptionHandler((thread, error) -> {

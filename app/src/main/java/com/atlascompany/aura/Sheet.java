@@ -162,6 +162,13 @@ final class Sheet {
         return box;
     }
 
+    java.util.List<CheckBox> checks() {
+        java.util.List<CheckBox> out = new java.util.ArrayList<>();
+        for (int i = 0; i < body.getChildCount(); i++)
+            if (body.getChildAt(i) instanceof CheckBox) out.add((CheckBox) body.getChildAt(i));
+        return out;
+    }
+
     /** A button that closes the sheet and then runs the action (which may be null). */
     Sheet button(String text, boolean primary, Runnable action) {
         TextView b = addButton(text, primary);

@@ -45,6 +45,11 @@ final class FileOps {
         return sum;
     }
 
+    interface Moved { void moved(File from, File to); }
+
+    /** Told where something went, so that what is remembered about it can follow. */
+    static volatile Moved moves;
+
     /** Returns what arrived, or null if nothing did. */
     static File transfer(File src, File destDir, boolean move, int conflict, AtomicBoolean cancel, Progress p) throws IOException {
         if (src.isDirectory() && isInside(destDir, src))
@@ -57,8 +62,9 @@ final class FileOps {
             if (conflict == SKIP) return null;
             if (conflict == KEEP_BOTH) target = unique(target);
         }
-        if (move && !target.exists() && src.renameTo(target)) return target;
-        copy(src, target, move, conflict, cancel, p);
+        if (!(move && !target.exists() && src.renameTo(target))) copy(src, target, move, conflict, cancel, p);
+        Moved told = moves;
+        if (move && told != null && !src.exists()) told.moved(src, target);
         return target;
     }
 

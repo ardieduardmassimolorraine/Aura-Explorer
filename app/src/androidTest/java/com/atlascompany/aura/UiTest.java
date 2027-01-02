@@ -135,6 +135,12 @@ public class UiTest {
 
     private void tap(BySelector by) {
         UiObject2 o = find(by);
+        if (o == null) {
+            // A long menu scrolls; what is wanted may be just below its edge.
+            int w = device.getDisplayWidth(), h = device.getDisplayHeight();
+            device.swipe(w / 2, h * 8 / 10, w / 2, h * 4 / 10, 30);
+            o = find(by);
+        }
         if (o == null) shot("failed-missing");
         assertNotNull("not on screen: " + by, o);
         o.click();
@@ -1562,5 +1568,84 @@ public class UiTest {
         SystemClock.sleep(700);
         assertNotNull("a file can be shared from the bar", find(By.text("Share")));
         shot("90-file-bar");
+    }
+
+    @Test public void tagsFollowAFileWhenItIsRenamed() {
+        launch();
+        row("report.txt").longClick();
+        SystemClock.sleep(700);
+        tap(By.text("More"));
+        tap(By.text("Tags"));
+        tap(By.text("Work"));
+        shot("C1-tag-sheet");
+        tap(By.text("OK"));
+        assertTrue("tagged", until(5000, () -> FileTags.of(new File(root, "report.txt")).contains("Work")));
+        SystemClock.sleep(700);
+        shot("C2-tagged-in-list");
+
+        row("report.txt").longClick();
+        SystemClock.sleep(700);
+        tap(By.text("Rename"));
+        find(By.clazz(EditText.class)).setText("renamed.txt");
+        tap(By.text("OK"));
+        assertTrue(waitFor(new File(root, "renamed.txt")));
+        assertTrue("the tag went along", until(5000, () -> FileTags.of(new File(root, "renamed.txt")).contains("Work")));
+
+        tap(By.text("Places"));
+        tap(By.text("Tags"));
+        tap(By.textStartsWith("Work"));
+        assertNotNull("listed under its tag", find(By.text("renamed.txt")));
+        shot("C3-by-tag");
+    }
+
+    @Test public void aComputerFolderIsKeptOnThePhone() throws Exception {
+        File pc = new File(app.getCacheDir(), "pc-kept");
+        Fixtures.wipe(pc);
+        write(new File(pc, "Album/one.txt"), "first");
+        write(new File(pc, "Album/deeper/two.txt"), "second");
+        File kept = new File(sd, "Aura Sync/Test PC/Album");
+        Fixtures.wipe(new File(sd, "Aura Sync"));
+        com.atlascompany.aura.link.ComputerSide computer = new com.atlascompany.aura.link.ComputerSide("Test PC", name -> { });
+        computer.share(new com.atlascompany.aura.link.FileServer(pc, f -> { }, File::delete, n -> n));
+        try {
+            String code = computer.code(java.util.Collections.singletonList("127.0.0.1")).toString();
+            app.startActivity(new Intent(app, LinkActivity.class).putExtra("code", code)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+            tap(By.text("Keep a folder on this phone"));
+            tap(By.text("Album"));
+            shot("C4-choose-folder");
+            tap(By.text("Keep this folder"));
+            assertTrue("copied", waitFor(new File(kept, "one.txt")));
+            assertTrue("with what is inside", waitFor(new File(kept, "deeper/two.txt")));
+            assertNotNull("says it is up to date", device.wait(Until.findObject(By.textStartsWith("Up to date")), 10000));
+            shot("C5-kept");
+
+            write(new File(kept, "from phone.txt"), "made here");
+            assertTrue("goes to the computer", until(40_000, () -> new File(pc, "Album/from phone.txt").length() == 9));
+            write(new File(pc, "Album/one.txt"), "first, changed");
+            assertTrue("comes to the phone", until(40_000, () -> new File(kept, "one.txt").length() == 14));
+
+            computer.close();
+            assertNotNull("still there without the computer",
+                    device.wait(Until.findObject(By.textStartsWith("On this phone.")), 20000));
+            shot("C6-computer-off");
+            tap(By.text("Open Album"));
+            assertNotNull("opens with the computer off", find(By.text("one.txt")));
+        } finally {
+            computer.close();
+            for (KeptFolders.Folder f : KeptFolders.list(app)) KeptFolders.remove(app, f);
+            LinkSession.disconnect();
+        }
+    }
+
+    @Test public void aFailedConnectionSaysWhy() {
+        String code = new com.atlascompany.aura.link.LinkCode(java.util.Collections.singletonList("127.0.0.1"), 1,
+                new byte[32], "Test PC").toString();
+        app.startActivity(new Intent(app, LinkActivity.class).putExtra("code", code)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        assertNotNull("says what happened at the address", find(By.textContains("127.0.0.1: answered, but Aura is not open there")));
+        assertNotNull("an address can be typed", find(By.text("Add the computer's address")));
+        shot("C7-why");
+        LinkSession.disconnect();
     }
 }

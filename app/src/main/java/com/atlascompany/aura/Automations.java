@@ -159,7 +159,7 @@ final class Automations {
         String wrong = problem(r);
         if (wrong != null) throw new IOException(wrong);
         if (r.action == BACKUP) {
-            backup(c, r, cancel);
+            CloudAccounts.sendBackups(c, backup(c, r, cancel));
             return 1;
         }
         int done = 0;
@@ -233,6 +233,7 @@ final class Automations {
     /** Every rule switched to run by itself. */
     static synchronized void runAutomatic(Context c) {
         if (android.os.Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager()) return;
+        CloudAccounts.sendBackups(c, null);
         for (Rule r : list(c)) {
             if (!r.auto) continue;
             // A few minutes of slack, so "every day" does not slip later and later.

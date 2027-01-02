@@ -51,7 +51,7 @@ import javax.swing.WindowConstants;
 
 /** Aura Explorer for the computer: show the code, the phone scans it, and both sit side by side. */
 public final class AuraPc implements FilePane.Host, ComputerSide.Listener {
-    static final String VERSION = "3.18.0";
+    static final String VERSION = "3.19.0";
     static AuraPc running;
 
     final ComputerSide link;
@@ -75,6 +75,7 @@ public final class AuraPc implements FilePane.Host, ComputerSide.Listener {
     private FileServer served;
     private BufferedImage qr;
     private String qrFor = "";
+    private final JLabel reach = Ux.label(" ", Ux.font(12), Ux.SUB);
     private final JComponent qrView = new JComponent() {
         @Override protected void paintComponent(Graphics g) {
             Graphics2D g2 = Ux.smooth(g);
@@ -127,6 +128,7 @@ public final class AuraPc implements FilePane.Host, ComputerSide.Listener {
     private AuraPc() throws IOException {
         java.util.prefs.Preferences saved = java.util.prefs.Preferences.userNodeForPackage(AuraPc.class);
         link = new ComputerSide(computerName(), this, saved.getByteArray("pairing", null));
+        link.addresses = AuraPc::addresses;
         // Kept, so a phone that was paired once finds this computer again by itself.
         saved.putByteArray("pairing", link.key());
         share();
@@ -195,19 +197,27 @@ public final class AuraPc implements FilePane.Host, ComputerSide.Listener {
         }
     }
 
-    /** This computer's addresses on the local network, real adapters first. */
+    /** A private network that reaches across the internet, such as Tailscale, uses 100.64.0.0/10. */
+    static boolean tunnel(InetAddress a) {
+        byte[] b = a.getAddress();
+        return b.length == 4 && (b[0] & 0xFF) == 100 && (b[1] & 0xC0) == 64;
+    }
+
+    /** This computer's addresses: the local network first, then Tailscale, then virtual adapters. */
     static List<String> addresses() {
-        List<String> real = new ArrayList<>(), other = new ArrayList<>();
+        List<String> real = new ArrayList<>(), far = new ArrayList<>(), other = new ArrayList<>();
         try {
             for (NetworkInterface n : Collections.list(NetworkInterface.getNetworkInterfaces())) {
                 if (!n.isUp() || n.isLoopback()) continue;
                 String label = (n.getDisplayName() + " " + n.getName()).toLowerCase(Locale.ROOT);
                 boolean virtual = label.matches(".*(virtual|vmware|vbox|hyper-v|wsl|docker|vethernet|tap-).*");
                 for (InetAddress a : Collections.list(n.getInetAddresses()))
-                    if (a instanceof Inet4Address && a.isSiteLocalAddress()) (virtual ? other : real).add(a.getHostAddress());
+                    if (a instanceof Inet4Address && (a.isSiteLocalAddress() || tunnel(a)))
+                        (tunnel(a) ? far : virtual ? other : real).add(a.getHostAddress());
             }
         } catch (SocketException ignored) {
         }
+        real.addAll(far);
         real.addAll(other);
         return real;
     }
@@ -215,11 +225,28 @@ public final class AuraPc implements FilePane.Host, ComputerSide.Listener {
     private void refreshCode() {
         if (link.connected()) return;
         List<String> hosts = addresses();
+        reach.setText(hosts.isEmpty() ? " " : Ux.t("This computer: ", "Esta computadora: ") + String.join("  ·  ", hosts)
+                + Ux.t("   port ", "   puerto ") + link.code(hosts).port);
         String text = hosts.isEmpty() ? "" : link.code(hosts).toString();
         if (text.equals(qrFor)) return;
         qrFor = text;
         qr = hosts.isEmpty() ? null : Qr.of(text, 320);
         qrView.repaint();
+    }
+
+    private static File startup() {
+        return new File(System.getenv("APPDATA"), "Microsoft\\Windows\\Start Menu\\Programs\\Startup\\Aura Explorer.cmd");
+    }
+
+    /** A two-line file in the Startup folder, which the person can also see and delete. */
+    private void startWithWindows(String program, boolean on) {
+        try {
+            if (!on) Files.deleteIfExists(startup().toPath());
+            else Files.write(startup().toPath(), ("@chcp 65001 >nul\r\n@start \"\" \"" + program + "\"\r\n")
+                    .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            failed(e.getMessage());
+        }
     }
 
     private JComponent welcome() {
@@ -241,7 +268,20 @@ public final class AuraPc implements FilePane.Host, ComputerSide.Listener {
         words.add(Box.createVerticalStrut(14));
         words.add(Ux.label(Ux.t("If Windows asks about the firewall, press Allow.", "Si Windows pregunta por el firewall, presiona Permitir."), Ux.font(12), Ux.SUB));
         words.add(Box.createVerticalStrut(4));
-        words.add(Ux.label(Ux.t("The connection is encrypted and stays inside your network.", "La conexión va cifrada y no sale de tu red."), Ux.font(12), Ux.SUB));
+        words.add(Ux.label(Ux.t("Set this Wi-Fi as a Private network in Windows. The connection is encrypted.",
+                "Marca este Wi-Fi como red Privada en Windows. La conexión va cifrada."), Ux.font(12), Ux.SUB));
+        words.add(Box.createVerticalStrut(4));
+        words.add(Ux.label(Ux.t("From another network: install Tailscale here and on the phone, with the same account.",
+                "Desde otra red: instala Tailscale aquí y en el teléfono, con la misma cuenta."), Ux.font(12), Ux.SUB));
+        words.add(Box.createVerticalStrut(12));
+        words.add(reach);
+        String program = System.getProperty("jpackage.app-path");
+        if (program != null && System.getenv("APPDATA") != null) {
+            words.add(Box.createVerticalStrut(8));
+            javax.swing.JCheckBox start = option(Ux.t("Open Aura when this computer starts", "Abrir Aura al encender esta computadora"),
+                    startup().exists(), on -> startWithWindows(program, on));
+            words.add(start);
+        }
         words.add(Box.createVerticalStrut(20));
         words.add(Ux.button(Ux.t("Copy code as text", "Copiar el código como texto"), false, e -> {
             if (!qrFor.isEmpty()) Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(qrFor), null);

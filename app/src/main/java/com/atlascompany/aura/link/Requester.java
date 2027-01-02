@@ -79,6 +79,14 @@ public abstract class Requester {
         return new Piece(size, bytes);
     }
 
+    /** Where the other device can be reached, so that it is found again from another network. */
+    public List<String> addresses() throws IOException {
+        DataInputStream in = call(Request.ADDRESSES, out -> { });
+        List<String> all = new ArrayList<>();
+        for (int i = in.readInt(); i > 0; i--) all.add(in.readUTF());
+        return all;
+    }
+
     /** A fingerprint of part of a file, worked out over there so nothing has to be fetched. */
     public String hash(String path, long from, long length) throws IOException {
         return call(Request.HASH, out -> {

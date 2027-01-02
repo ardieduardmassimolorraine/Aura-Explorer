@@ -1202,6 +1202,12 @@ public class MainActivity extends Activity implements Panel.Host {
             far.item(R.drawable.ic_archive, L.t("Compress to ZIP"), this::compress);
             if (one && first.isFile() && Ui.isArchive(first)) far.item(R.drawable.ic_archive, L.t("Extract"), () -> extractThere(Remote.of(first)));
             if (one && first.isDirectory()) far.item(R.drawable.ic_move, L.t("Open in other panel"), () -> { current().clearSelection(); openInOther(first); });
+            if (one && first.isDirectory() && Remote.of(first).device.equals(Devices.LINK))
+                far.item(R.drawable.ic_copy, L.t("Keep on this phone"), () -> {
+                    String wrong = KeptFolders.add(this, Remote.of(first).rel);
+                    current().clearSelection();
+                    toast(wrong != null ? wrong : "It will be kept in Aura Sync, on this phone");
+                });
             far.item(R.drawable.ic_select_all, L.t("Select all"), () -> current().selectAll());
             far.show();
             return;
@@ -1249,6 +1255,7 @@ public class MainActivity extends Activity implements Panel.Host {
             s.item(R.drawable.ic_text, L.t("Edit as text"), () ->
                     Opener.screen(this, new Intent(this, EditorActivity.class).putExtra("path", first.getPath())));
         }
+        s.item(R.drawable.ic_palette, L.t("Tags"), () -> tagSheet(new ArrayList<>(sel), null));
         s.item(R.drawable.ic_info, L.t("Details"), () -> Details.show(this, sel));
         if (one) {
             if (first.isDirectory()) {
@@ -1277,7 +1284,76 @@ public class MainActivity extends Activity implements Panel.Host {
         });
         s.item(R.drawable.ic_folder, L.t("New folder with these"), () -> gather(sel));
         s.item(R.drawable.ic_share, L.t("Share"), () -> share(sel));
+        boolean onlyFiles = true;
+        for (File f : sel) onlyFiles &= f.isFile();
+        if (onlyFiles) for (String where : CloudAccounts.connected(this))
+            s.item(R.drawable.ic_up, L.f("Upload to %s", where), () -> {
+                List<File> files = new ArrayList<>(sel);
+                current().clearSelection();
+                run(L.f("Upload to %s", where), (cancel, p) -> {
+                    for (File f : files) {
+                        FileOps.check(cancel);
+                        CloudAccounts.send(getApplicationContext(), where, f);
+                    }
+                }, () -> toast("Done"));
+            });
         s.item(R.drawable.ic_select_all, L.t("Select all"), () -> current().selectAll());
+        s.show();
+    }
+
+    /** Ticked tags are put on everything chosen; `ticked` keeps the choice while a new one is typed. */
+    private void tagSheet(List<File> files, java.util.Set<String> ticked) {
+        java.util.TreeSet<String> every = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        every.addAll(FileTags.counts().keySet());
+        for (String usual : new String[]{"Important", "Work", "Personal"}) every.add(L.t(usual));
+        java.util.Set<String> on = ticked;
+        if (on == null) {
+            on = new java.util.LinkedHashSet<>(FileTags.of(files.get(0)));
+            for (File f : files) on.retainAll(FileTags.of(f));
+        }
+        every.addAll(on);
+        final java.util.Set<String> chosen = on;
+        final java.util.Set<String> had = new java.util.HashSet<>(FileTags.of(files.get(0)));
+        for (File f : files) had.retainAll(FileTags.of(f));
+        Sheet s = new Sheet(this, L.t("Tags"));
+        for (String tag : every)
+            s.check(tag).setChecked(chosen.contains(tag));
+        java.util.List<android.widget.CheckBox> boxes = s.checks();
+        Runnable read = () -> {
+            for (android.widget.CheckBox box : boxes)
+                if (box.isChecked()) chosen.add(box.getText().toString());
+                else chosen.remove(box.getText().toString());
+        };
+        s.button(L.t("New tag"), false, () -> {
+            read.run();
+            Sheet.input(this, L.t("New tag"), "", false, value -> {
+                String name = value.trim();
+                if (!name.isEmpty()) chosen.add(name);
+                tagSheet(files, chosen);
+            });
+        });
+        s.button(L.t("OK"), true, () -> {
+            read.run();
+            for (File f : files) {
+                // Tags that only some of them had are left as they were.
+                java.util.LinkedHashSet<String> tags = new java.util.LinkedHashSet<>(FileTags.of(f));
+                tags.removeAll(had);
+                tags.addAll(chosen);
+                FileTags.set(this, f, new ArrayList<>(tags));
+            }
+            current().clearSelection();
+            for (Panel p : panels) p.refresh();
+        });
+        s.show();
+    }
+
+    private void showTags() {
+        java.util.Map<String, Integer> counts = FileTags.counts();
+        Sheet s = new Sheet(this, L.t("Tags"));
+        if (counts.isEmpty()) s.message(L.t("Hold a file or folder and choose Tags."));
+        for (java.util.Map.Entry<String, Integer> e : counts.entrySet())
+            s.item(R.drawable.ic_palette, e.getKey() + "   ·   " + e.getValue(), () -> Opener.screen(this,
+                    new Intent(this, CategoryActivity.class).putExtra("tag", e.getKey()).putExtra("title", "Tags")));
         s.show();
     }
 
@@ -1469,6 +1545,7 @@ public class MainActivity extends Activity implements Panel.Host {
         s.tiles(tiles, 4);
         if (!Remote.is(here) && !Places.has(this, here) && !here.equals(home))
             s.item(R.drawable.ic_add, L.t("Add this folder"), () -> { Places.add(this, here); places(); });
+        s.item(R.drawable.ic_palette, L.t("Tags"), this::showTags);
         s.item(R.drawable.ic_folder, L.t("Add another folder…"), () -> pickPlace(Remote.is(here) ? home : here));
         s.item(R.drawable.ic_refresh, L.t("Restore default places"), () -> { Places.restore(this); places(); });
         s.show();
@@ -1616,6 +1693,7 @@ public class MainActivity extends Activity implements Panel.Host {
                 if (to.getParentFile() != null && !to.getParentFile().isDirectory() && !to.getParentFile().mkdirs())
                     throw new IOException("Could not put it back");
                 if (!now.renameTo(to)) throw new IOException("Could not put it back");
+                FileTags.moved(now, to);
             }
         };
     }
@@ -2017,7 +2095,10 @@ public class MainActivity extends Activity implements Panel.Host {
         t.undo = (cancel, p) -> {
             for (File[] pair : moved) {
                 File back = FileOps.unique(pair[0]);
-                if (pair[1].exists() && !pair[1].renameTo(back)) throw new java.io.IOException(L.t("Could not move it back"));
+                if (pair[1].exists()) {
+                    if (!pair[1].renameTo(back)) throw new java.io.IOException(L.t("Could not move it back"));
+                    FileTags.moved(pair[1], back);
+                }
                 // The folder made for them goes too, once it is empty.
                 pair[1].getParentFile().delete();
             }
