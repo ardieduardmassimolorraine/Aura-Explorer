@@ -98,7 +98,7 @@ public class LinkActivity extends Activity {
         }
         if (LinkSession.state == LinkSession.WAITING) {
             text(L.f("Waiting for %s to come back…", LinkSession.computer), 18, Ui.text);
-            text(L.t("Check that both are on the same Wi-Fi and Aura is open there. It reconnects by itself."), 13, Ui.subtext);
+            text(L.t("Aura must be open there, with both on the same Wi-Fi or both on Tailscale. It reconnects by itself."), 13, Ui.subtext);
             button(L.f("Show %s in a panel", LinkSession.computer), true, v -> Opener.goTo(this, "goto", Remote.root(Devices.LINK)));
             if (!LinkSession.trouble.isEmpty()) text(LinkSession.trouble, 13, 0xFFD4605C);
             button(L.t("Add the computer's address"), false, v -> address());

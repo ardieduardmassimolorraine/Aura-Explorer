@@ -38,7 +38,7 @@ public class CategoryActivity extends Activity {
         Ui.apply(this);
         super.onCreate(state);
         category = getIntent().getIntExtra("category", Ui.IMAGE);
-        gallery = category == Ui.IMAGE || category == Ui.VIDEO;
+        gallery = getIntent().getStringExtra("tag") == null && (category == Ui.IMAGE || category == Ui.VIDEO);
         sort = 0;
 
         LinearLayout root = Ui.column(this);
