@@ -24,8 +24,10 @@ status=0
 grep -q "^OK (" ci-out/instrument.txt || status=1
 grep -q "FAILURES!!!\|Process crashed\|INSTRUMENTATION_FAILED" ci-out/instrument.txt && status=1
 
-# A second opinion on the ZIPs the app made, from 7-Zip on the computer.
-( 7z t ci-out/made/made.zip && 7z t -psecret ci-out/made/made-aes.zip ) > ci-out/zip-check.txt 2>&1 || status=1
+# A second opinion on the ZIPs the app made, from 7-Zip on the computer. A run of chosen tests may make none.
+if [ -z "$only" ] || [ -f ci-out/made/made.zip ]; then
+  ( 7z t ci-out/made/made.zip && 7z t -psecret ci-out/made/made-aes.zip ) > ci-out/zip-check.txt 2>&1 || status=1
+fi
 rm -rf ci-out/made
 echo "status=$status" | tee ci-out/status.txt
 exit $status
