@@ -1,3 +1,1 @@
-# UI tests to run for the next build. Empty this list to run all of them. See TESTED.md.
-# The other 26 of run 58 passed; only the one that failed is repeated.
-tagsFollowAFileWhenItIsRenamed
+# UI tests to run for the next build, one name per line. Empty means all of them. See TESTED.md.

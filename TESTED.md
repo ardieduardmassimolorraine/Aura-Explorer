@@ -11,6 +11,8 @@ Rule: a test that passed is not run again unless the code it covers changed.
 | 3.16 | emulator | 82 of 82; Vault and file safety 40 checks; link test |
 | 3.17 | emulator | 83 of 83; Carbon Red theme and folder icon seen on screen |
 | 3.18 | emulator | 86 of 86; music tags 31 checks; tags screen, note title, folder color seen |
+| 3.19 | emulator | 26 chosen tests, then the tag list after its fix: all passed |
+| 3.19 | computer | Link test; folder sync 21 checks; cloud uploads 8 checks against a stand-in; Vault and file safety 40; music tags 31 |
 
 ## Never tried on a real device
 
